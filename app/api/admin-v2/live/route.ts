@@ -26,6 +26,7 @@ const schema=z.object({
   } else if(v.enabled && (!playback.hlsUrl && !playback.embedUrl)){
     ctx.addIssue({code:'custom',path:['playback_url'],message:'Pour activer le direct, fournissez un lien HLS ou un lecteur intégré compatible.'});
   }
+  if(playback.hlsUrl.length>1400)ctx.addIssue({code:'custom',path:['playback_url'],message:'Le lien HLS doit contenir au maximum 1400 caractères.'});
   if(v.starts_at&&v.ends_at&&Date.parse(v.ends_at)<=Date.parse(v.starts_at)){
     ctx.addIssue({code:'custom',path:['ends_at'],message:'La fin doit être après le début.'});
   }
