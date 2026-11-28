@@ -1,6 +1,6 @@
 import {premiumCatalog} from '../../../../lib/payments/catalog';
 import type {NextRequest} from 'next/server';
-import {checkoutAvailable,paymentConfig} from '../../../../lib/payments/singpay';
+import {paymentConfig} from '../../../../lib/payments/singpay';
 import {handleRoute,ok} from '../../../../lib/api/response';
 export const dynamic='force-dynamic';
 export const GET=handleRoute(async(req:NextRequest)=>{
