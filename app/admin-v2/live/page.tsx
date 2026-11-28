@@ -112,6 +112,7 @@ export default function RegieDirect() {
  }
 
  async function activateLive(mode:'youtube'|'restream'='youtube') {
+  if(lock.current)return;lock.current=true;
   setSaving(true);setError('');setSuccess('');
   try {
    const response=await fetch('/api/admin-v2/restream/activate',{
@@ -123,19 +124,20 @@ export default function RegieDirect() {
    await reload();
    setSuccess('Le lecteur est maintenant publié sur TV+ Afrique. Le signal est produit dans Restream.');
   } catch(e) {setError(e instanceof Error?e.message:'Erreur de réseau.');}
-  finally {setSaving(false);}
+  finally {lock.current=false;setSaving(false);}
  }
 
  async function disconnect() {
+  if(lock.current)return;
   if (!await askConfirm('Déconnecter Restream de la régie TV+ Afrique ? Le flux public déjà enregistré ne sera pas modifié.')) return;
-  setSaving(true); setError(''); setSuccess('');
+  if(lock.current)return;lock.current=true;setSaving(true); setError(''); setSuccess('');
   try {
    const response = await fetch(api, { method:'DELETE', headers:{ 'Content-Type':'application/json' } });
    const body = await response.json() as ApiResponse<{disconnected:boolean}>;
    if (!response.ok) throw new Error(body.error?.message || 'Déconnexion impossible.');
    await reload(); setSuccess('Compte Restream déconnecté.'); 
   } catch(e) { setError(e instanceof Error ? e.message : 'Erreur réseau.'); }
-  finally { setSaving(false); }
+  finally {lock.current=false;setSaving(false); }
  }
 
  return <div className="v2-regie restream-simple">
@@ -225,6 +227,8 @@ export default function RegieDirect() {
      <label className="v2-field"><span>Titre public</span><input required maxLength={120} value={settings.title} disabled={saving} onChange={e=>setSettings(old=>old?{...old,title:e.target.value}:old)}/></label>
      <label className="v2-field"><span>Description</span><textarea rows={3} maxLength={1200} value={settings.description} disabled={saving} onChange={e=>setSettings(old=>old?{...old,description:e.target.value}:old)}/></label>
      <label className="v2-field"><span>Message hors antenne</span><input maxLength={350} value={settings.standby_message} disabled={saving} onChange={e=>setSettings(old=>old?{...old,standby_message:e.target.value}:old)}/></label>
+     <label className="v2-field"><span>Début programmé (heure de Libreville, facultatif)</span><input type="datetime-local" value={settings.starts_at?new Date(Date.parse(settings.starts_at)+3600000).toISOString().slice(0,16):''} disabled={saving} onChange={e=>setSettings(old=>old?{...old,starts_at:e.target.value?new Date(e.target.value+':00+01:00').toISOString():null}:old)}/></label>
+     <label className="v2-field"><span>Fin programmée (heure de Libreville, facultatif)</span><input type="datetime-local" value={settings.ends_at?new Date(Date.parse(settings.ends_at)+3600000).toISOString().slice(0,16):''} disabled={saving} onChange={e=>setSettings(old=>old?{...old,ends_at:e.target.value?new Date(e.target.value+':00+01:00').toISOString():null}:old)}/></label>
      <label className="restream-toggle"><input type="checkbox" checked={playerEnabled} disabled={saving} onChange={e=>setPlayerEnabled(e.target.checked)}/><span><strong>Publier le lecteur sur le site</strong><small>La diffusion effective dépend du fournisseur. Désactivez pour retirer le signal public.</small></span></label>
      <button type="submit" className="admin-btn admin-btn-primary" disabled={saving||(!!playerCode&&!validPlayer)||(playerEnabled&&!validPlayer)}>{saving?<LoaderCircle className="restream-spin" size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':'Enregistrer la configuration'}</button>
     </form>
