@@ -3,13 +3,17 @@ import {useNotifications,useResultNotifications} from '../../../components/notif
 
 import PaginatedList from '../../../components/admin/PaginatedList';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
  ArrowUpRight, CheckCircle2, CircleAlert, ExternalLink, Link2, LoaderCircle,
  MonitorPlay, Radio, RefreshCw, ShieldCheck, Unplug, Users, Video,
 } from 'lucide-react';
-import { resolveLivePlayback } from '../../../lib/video/live-platforms';
+import LiveWatchPlayer from '../../../components/video/LiveWatchPlayer';
+import LiveTargetsPanel from '../../../components/admin/LiveTargetsPanel';
+import {offlineLiveSource} from '../../../lib/video/public-live-source';
+import '../../../components/video/live-watch.css';
+import { resolveLivePlayback,LIVE_PLAYER_PLATFORMS } from '../../../lib/video/live-platforms';
 
 type Channel = { id: number; name: string; url: string };
 type Account = {
@@ -34,6 +38,9 @@ export default function RegieDirect() {
  const [account, setAccount] = useState<Account | null>(null);
  const [settings, setSettings] = useState<Settings | null>(null);
  const [playerCode, setPlayerCode] = useState('');
+ const [platform,setPlatform]=useState('restream');
+ const [host,setHost]=useState('tvplusclonebfmtv.vercel.app');
+ const lock=useRef(false);
  const [playerEnabled, setPlayerEnabled] = useState(false);
  const [loading, setLoading] = useState(true);
  const [saving, setSaving] = useState(false);
@@ -58,15 +65,16 @@ export default function RegieDirect() {
   if (results[1].status === 'fulfilled') {
    const data = results[1].value;
    setSettings(data);
-   setPlayerCode(['restream','youtube'].includes(data.player_platform) ? data.playback_url : '');
-   setPlayerEnabled(['restream','youtube'].includes(data.player_platform) && data.enabled);
+   setPlayerCode(data.playback_url||'');
+   setPlatform(data.player_platform||'restream');
+   setPlayerEnabled(data.enabled);
   }
   const failures = results.filter(x=>x.status === 'rejected') as PromiseRejectedResult[];
   if (failures.length) throw new Error(failures.map(x => x.reason instanceof Error ? x.reason.message : 'Erreur réseau.').join(' '));
  }, []);
 
  useEffect(() => {
-  setCallback(window.location.origin+callbackPath);
+  setCallback(window.location.origin+callbackPath);setHost(window.location.hostname);
   const feedback = new URLSearchParams(window.location.search).get('restream');
   if (feedback === 'connected') setSuccess('Compte Restream connecté avec succès.');
   if (feedback === 'setup') setError('La connexion Restream doit être activée dans les paramètres serveur.');
@@ -77,20 +85,20 @@ export default function RegieDirect() {
    .finally(() => setLoading(false));
  }, [reload]);
 
- const preview = resolveLivePlayback(playerCode.includes('player.restream.io')?'restream':'youtube',playerCode);
- const validPlayer = Boolean(preview.embedUrl);
+ const preview = resolveLivePlayback(platform,playerCode,host);
+ const validPlayer = Boolean(preview.supported&&(preview.embedUrl||preview.hlsUrl));
+ const previewSource={...offlineLiveSource,enabled:validPlayer,mode:preview.embedUrl?'iframe' as const:'hls' as const,hlsUrl:preview.hlsUrl,embedUrl:preview.embedUrl,externalUrl:preview.externalUrl,title:settings?.title||'Aperçu TV+ Afrique'};
 
  async function savePlayer(event: FormEvent<HTMLFormElement>) {
-  event.preventDefault(); if (!settings) return;
+  event.preventDefault(); if (!settings||lock.current) return;
+  lock.current=true;
   setSaving(true); setError(''); setSuccess('');
   try {
-   if (playerEnabled && !validPlayer) throw new Error('Collez un lien valide vers la vidéo YouTube Live diffusée depuis Restream.');
+   if (playerEnabled && !validPlayer) throw new Error('Renseignez un lien public HTTPS ou un code iframe compatible.');
    const response = await fetch('/api/admin-v2/live', {
     method:'PATCH', headers:{ 'Content-Type':'application/json' },
     body:JSON.stringify({
-     ...settings, title:'TV+ Afrique en direct', description:'Diffusion TV+ Afrique depuis Restream.',
-     player_platform:playerCode.includes('player.restream.io')?'restream':'youtube', playback_url:playerCode.trim(), enabled:playerEnabled,
-     starts_at:null, ends_at:null,
+     ...settings,player_platform:platform,playback_url:playerCode.trim(),enabled:playerEnabled,
     }),
    });
    const body = await response.json() as ApiResponse<Settings>;
@@ -98,9 +106,9 @@ export default function RegieDirect() {
     const field = Object.values(body.error?.details?.fieldErrors || {}).flat().find(Boolean);
     throw new Error(field || body.error?.message || 'Enregistrement impossible.');
    }
-   setSettings(body.data); setSuccess('Lecteur enregistré. Le signal provient de Restream.');
+   setSettings(body.data);setPlayerCode(body.data.playback_url);setSuccess(playerEnabled?'Lecteur public enregistré.':'Lecteur désactivé.');
   } catch(e) { setError(e instanceof Error ? e.message : 'Erreur de réseau.'); }
-  finally { setSaving(false); }
+  finally { lock.current=false;setSaving(false); }
  }
 
  async function activateLive(mode:'youtube'|'restream'='youtube') {
@@ -134,8 +142,8 @@ export default function RegieDirect() {
   <header className="v2-head">
    <div>
     <p className="v2-newsroom-eyebrow">TV+ AFRIQUE · DIFFUSION</p>
-    <h1 className="v2-title">Restream</h1>
-    <p className="v2-lede">Connectez votre compte Restream pour gérer les chaînes du direct depuis TV+ Afrique.</p>
+    <h1 className="v2-title">Régie du direct</h1>
+    <p className="v2-lede">Configurez le lecteur public et les sources de diffusion. Le visionnage est libre, sans compte.</p>
    </div>
    <Link href="/direct" className="admin-btn admin-btn-ghost" target="_blank">
     Voir le direct <ExternalLink size={16}/>
@@ -206,63 +214,24 @@ export default function RegieDirect() {
   </section>}
 
   <section className="v2-card restream-site-panel" aria-labelledby="restream-site-title">
-   <div className="restream-section-heading">
-    <div><h2 id="restream-site-title">Lecteur permanent TV+ Afrique</h2><p>Paramétrez et prévisualisez le signal de la régie. Le lecteur public Premium utilise un mécanisme distinct de droits et de jetons temporaires.</p></div>
-    <MonitorPlay size={22}/>
-   </div>
-   <div className="restream-current-source"><strong>Diffusion et accès Premium sont deux étapes différentes.</strong> Le lecteur configuré ici sert à la régie ; un lien Restream ou YouTube public ne constitue pas un contrôle d'accès payant. Vérifiez le broker vidéo et les paiements dans <a href="/admin-v2/premium">Abonnements Premium</a> avant toute commercialisation.</div>
-   {settings?.enabled && !['youtube','restream'].includes(settings.player_platform) &&
-    <div className="restream-current-source">Une ancienne source de diffusion est encore enregistrée. Elle ne sera plus affichée sur le site. Publiez le lecteur Restream pour remplacer son paramétrage.</div>}
-   {settings?.enabled && settings.player_platform === 'restream' && <div className="v2-success" role="status">
-    <CheckCircle2 size={16}/> Le lecteur permanent Restream est installé : il diffusera automatiquement les directs dans lesquels tu actives ce canal.
-   </div>}
-   {account?.connected ? <>
-    <div className="restream-auto-panel">
-     {account.inProgressCount ? <p className="restream-live-found"><Radio size={15}/> {account.liveEventTitle ? 'Direct Restream détecté : ' + account.liveEventTitle : 'Une diffusion Restream est en cours'}</p>
-      : <p className="restream-live-warning">Aucun événement en cours détecté. Lance le live dans Restream avec la destination YouTube activée, puis actualise.</p>}
-     {account.youtubeLiveUrl ? <>
-      <p>Le direct YouTube transmis par Restream est détecté. Tu peux l'afficher sur TV+ Afrique sans abonnement Business.</p>
-      <button type="button" className="admin-btn admin-btn-primary" disabled={saving}
-       onClick={()=>void activateLive('youtube')}>
-       <MonitorPlay size={17}/> {saving?'Activation…':'Afficher le direct sur TV+'}
-      </button>
-     </> : <>
-      <p><strong>Relie YouTube à ton direct dans Restream.</strong> Active la chaîne YouTube comme destination, puis clique sur « Actualiser » lorsque le live démarre.</p>
-      <a href="https://support.restream.io/en/articles/3703373-stream-to-youtube" target="_blank" rel="noopener noreferrer">Comment connecter YouTube à Restream <ExternalLink size={14}/></a>
-      <small>Le lecteur officiel Restream pourra être installé une fois ton abonnement Business actif. YouTube reste utilisable en attendant.</small>
-     </>}
-    </div>
-    <details className="restream-manual">
-     <summary>Installer le lecteur Restream permanent (ou garder YouTube temporairement)</summary>
-     <div className="restream-site-grid">
-      <form onSubmit={savePlayer} className="restream-site-form">
-     <label className="v2-field"><span>Code iframe du lecteur Restream ou lien YouTube Live temporaire</span>
-      <textarea rows={3} maxLength={3500} spellCheck={false}
-       placeholder={'<iframe src="https://player.restream.io/..."></iframe>'}
-       value={playerCode} onChange={e=>setPlayerCode(e.target.value)}/>
-      <small>Avec le forfait Business, copie ici une seule fois le code du canal « Embed Player » de Restream. Ce code reste le même pour chaque direct où le canal est activé. En attendant, tu peux garder YouTube.</small>
-     </label>
-     {playerCode && <p className={validPlayer?'restream-valid':'restream-invalid'}>
-      {validPlayer?'Lien du direct reconnu.':"Adresse non reconnue : utilise le code iframe de player.restream.io ou l’adresse d’une vidéo YouTube Live."}
-     </p>}
-     <label className="restream-toggle">
-      <input type="checkbox" checked={playerEnabled} onChange={e=>setPlayerEnabled(e.target.checked)}/>
-      <span><strong>Installer ce lecteur sur le site</strong><small>Après configuration du canal Restream, le passage hors ligne / en direct est automatique, sans actualiser le site.</small></span>
-     </label>
-     <button type="submit" className="admin-btn admin-btn-primary" disabled={saving || !settings || (playerEnabled && !validPlayer)}>
-      {saving ? <LoaderCircle className="restream-spin" size={16}/> : <CheckCircle2 size={16}/>}
-      {saving ? 'Enregistrement…' : 'Enregistrer le lecteur'}
-     </button>
+   <div className="restream-section-heading"><div><h2 id="restream-site-title">Lecteur public TV+ Afrique</h2><p>Choisissez la source de visionnage, testez le signal puis publiez le lecteur. La connexion Restream est facultative.</p></div><MonitorPlay size={22}/></div>
+   <div className="restream-current-source"><strong>{settings?.enabled?'Lecteur publié':'Lecteur non publié'}</strong> · Le signal est transmis directement par le fournisseur vidéo. Ne collez jamais une clé de diffusion, un lien WHIP, RTMP ou SRT dans le champ public.</div>
+   {account?.connected&&(account.youtubeLiveUrl||account.embedPlayerUrl)&&<div className="restream-auto-panel"><p>Lecteurs détectés dans Restream</p><div className="tv-live-regie-actions">{account.embedPlayerUrl&&<button type="button" className="admin-btn admin-btn-primary" disabled={saving} onClick={()=>void activateLive('restream')}>Publier Restream</button>}{account.youtubeLiveUrl&&<button type="button" className="admin-btn admin-btn-ghost" disabled={saving} onClick={()=>void activateLive('youtube')}>Publier YouTube Live</button>}</div></div>}
+   {settings?<div className="tv-live-regie-grid">
+    <form className="tv-live-regie-fields" onSubmit={savePlayer} aria-busy={saving}>
+     <label className="v2-field"><span>Type de lecteur</span><select value={platform} onChange={e=>setPlatform(e.target.value)} disabled={saving}>{LIVE_PLAYER_PLATFORMS.filter(([value])=>value!=='tiktok').map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+     <label className="v2-field"><span>Adresse publique HTTPS ou code iframe</span><textarea rows={4} maxLength={3500} spellCheck={false} value={playerCode} onChange={e=>setPlayerCode(e.target.value)} disabled={saving} placeholder={platform==='hls'?'https://cdn-video.example/live/index.m3u8':'Collez le lien public ou le code iframe'}/><small>OBS et vMix envoient le signal à Restream ou à un serveur externe. Ici, renseignez son URL de lecture, jamais son adresse d’ingestion.</small></label>
+     {playerCode&&<p className={validPlayer?'restream-valid':'restream-invalid'} role="status">{validPlayer?'Format reconnu : '+(preview.hlsUrl?'HLS / M3U8':'lecteur intégré'):'Format ou fournisseur non autorisé. Vérifiez le type de lecteur et le lien.'}</p>}
+     <label className="v2-field"><span>Titre public</span><input required maxLength={120} value={settings.title} disabled={saving} onChange={e=>setSettings(old=>old?{...old,title:e.target.value}:old)}/></label>
+     <label className="v2-field"><span>Description</span><textarea rows={3} maxLength={1200} value={settings.description} disabled={saving} onChange={e=>setSettings(old=>old?{...old,description:e.target.value}:old)}/></label>
+     <label className="v2-field"><span>Message hors antenne</span><input maxLength={350} value={settings.standby_message} disabled={saving} onChange={e=>setSettings(old=>old?{...old,standby_message:e.target.value}:old)}/></label>
+     <label className="restream-toggle"><input type="checkbox" checked={playerEnabled} disabled={saving} onChange={e=>setPlayerEnabled(e.target.checked)}/><span><strong>Publier le lecteur sur le site</strong><small>La diffusion effective dépend du fournisseur. Désactivez pour retirer le signal public.</small></span></label>
+     <button type="submit" className="admin-btn admin-btn-primary" disabled={saving||(!!playerCode&&!validPlayer)||(playerEnabled&&!validPlayer)}>{saving?<LoaderCircle className="restream-spin" size={16}/>:<CheckCircle2 size={16}/>} {saving?'Enregistrement…':'Enregistrer la configuration'}</button>
     </form>
-    <aside className="restream-site-preview">
-     {validPlayer ? <iframe title="Aperçu du direct TV+ Afrique" src={preview.embedUrl} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/> :
-      <div className="restream-no-preview"><MonitorPlay size={30}/><strong>Aperçu du direct</strong><span>Ajoute le code permanent Restream ou le lien temporaire de ton YouTube Live.</span></div>}
-     <Link href="/direct" target="_blank">Ouvrir la page Direct <ExternalLink size={14}/></Link>
-    </aside>
-     </div>
-    </details>
-   </> : <p className="restream-empty">Connectez d'abord votre compte Restream pour configurer son lecteur public.</p>}
+    <aside><h3>Aperçu du lecteur</h3><LiveWatchPlayer key={platform+':'+preview.playbackUrl} source={previewSource} preview/><p className="tv-live-regie-help">Le test ouvre le flux dans votre navigateur. Il ne lance pas OBS et ne garantit pas que la diffusion soit en cours. Seules les sources autorisées sont intégrables.</p><Link href="/direct" target="_blank" rel="noopener noreferrer">Ouvrir le direct public <ExternalLink size={14}/></Link></aside>
+   </div>:<p role="status">{loading?'Chargement des paramètres…':'Paramètres indisponibles. Actualisez la régie.'}</p>}
   </section>
-  <div className="restream-bottom-note"><ShieldCheck size={16}/> Les jetons d'accès Restream sont chiffrés côté serveur. Les chaînes sont consultées via l’API officielle ; le site utilise un lecteur Restream ou la destination YouTube Live officielle selon l'abonnement.</div>
+  <LiveTargetsPanel/>
+  <div className="restream-bottom-note"><ShieldCheck size={16}/> Les jetons Restream et les identifiants d’ingestion restent côté serveur. Le public ne reçoit que l’adresse de visionnage autorisée.</div>
  </div>;
 }
