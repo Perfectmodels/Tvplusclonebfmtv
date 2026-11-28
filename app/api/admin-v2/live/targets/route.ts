@@ -41,8 +41,8 @@ const publicRow=(r:Record<string,unknown>)=>({
 
 /** La permission est vérifiée via la session ; le rôle service n'est utilisé qu'après. */
 export const GET=handleRoute(async()=>{
- const {db}=await requireV2Api('schedule.manage');
- const {data,error}=await db.from('live_stream_targets').select(columns).order('position').order('created_at');
+ await requireV2Api('schedule.manage');
+ const {data,error}=await getAdminSupabase().from('live_stream_targets').select(columns).order('position').order('created_at');
  if(error)throw new ApiError('Configurations de diffusion indisponibles.',503,'UNAVAILABLE');
  return ok({items:(data??[]).map(publicRow)});
 });
