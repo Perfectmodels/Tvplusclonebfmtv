@@ -13,7 +13,7 @@ export default function LiveWatchPlayer({source,preview=false}:{source:PublicLiv
   const el=video.current;if(!active||!source.hlsUrl||source.embedUrl||!el)return;
   let disposed=false,instance:{destroy:()=>void}|undefined;
   const fail=()=>{if(!disposed)setError('Le signal est momentanément indisponible. Réessayez.');};
-  const start=()=>{if(!disposed){setPhase('ready');if(!preview)void el.play().catch(()=>{});}};
+  const start=()=>{if(!disposed){setError('');setPhase('ready');if(!preview)void el.play().catch(()=>{});}};
   if(el.canPlayType('application/vnd.apple.mpegurl')){el.src=source.hlsUrl;el.addEventListener('loadedmetadata',start);}
   else void import('hls.js').then(({default:Hls})=>{
    if(disposed)return;if(!Hls.isSupported()){setError('Ce navigateur ne prend pas en charge le flux HLS.');return;}
@@ -28,7 +28,7 @@ export default function LiveWatchPlayer({source,preview=false}:{source:PublicLiv
  async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else if(screen.current?.requestFullscreen)await screen.current.requestFullscreen();else{const el=video.current as (HTMLVideoElement&{webkitEnterFullscreen?:()=>void})|null;el?.webkitEnterFullscreen?.();}}catch{}}
  return <div className="tv-live-player">
   <div ref={screen} className="tv-live-screen">
-   {!source.enabled?<div className="tv-live-placeholder"><TvPlusLogo/><Radio size={32}/><strong>En attente du signal</strong><p>{source.standbyMessage}</p></div>:!started?<button className="tv-live-preview-start" onClick={()=>setStarted(true)} type="button"><Play size={34}/> Tester le lecteur</button>:source.embedUrl?<iframe key={source.embedUrl+attempt} title={source.title} src={source.embedUrl} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" onLoad={()=>setPhase('ready')}/>:<video key={attempt} ref={video} controls playsInline muted preload="metadata" onPlaying={()=>setPhase('playing')} onPause={()=>setPhase('paused')} onWaiting={()=>setPhase('loading')}/>}
+   {!source.enabled?<div className="tv-live-placeholder"><TvPlusLogo/><Radio size={32}/><strong>En attente du signal</strong><p>{source.standbyMessage}</p></div>:!started?<button className="tv-live-preview-start" onClick={()=>setStarted(true)} type="button"><Play size={34}/> Tester le lecteur</button>:source.embedUrl?<iframe key={source.embedUrl+attempt} title={source.title} src={source.embedUrl} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" onLoad={()=>{setError('');setPhase('ready');}}/>:<video key={attempt} ref={video} controls playsInline muted preload="metadata" onPlaying={()=>{setError('');setPhase('playing');}} onPause={()=>setPhase('paused')} onWaiting={()=>setPhase('loading')}/>}
    {active&&phase==='loading'&&!error&&<div className="tv-live-loading" role="status"><LoaderCircle className="tv-spin" size={24}/> Connexion au lecteur…</div>}
    {error&&active&&<div className="tv-live-error" role="alert"><AlertCircle size={28}/><p>{error}</p><button type="button" onClick={()=>{setError('');setAttempt(n=>n+1)}}><RefreshCw size={15}/> Réessayer</button></div>}
   </div>
