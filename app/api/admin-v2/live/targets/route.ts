@@ -2,7 +2,8 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireV2Api } from '../../../../../lib/auth/v2-admin';
-import { getAdminSupabase } from '../../../../../lib/supabase/server';
+import {createClient} from '@supabase/supabase-js';
+function getAdminSupabase(){const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)throw new ApiError('Coffre-fort de diffusion non configuré.',503,'UNAVAILABLE');return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 import { isSafePublicWatchUrl,isValidIngestEndpoint } from '../../../../../lib/video/live-platforms';
 import { ApiError,created,handleRoute,ok } from '../../../../../lib/api/response';
 
@@ -40,8 +41,8 @@ const publicRow=(r:Record<string,unknown>)=>({
 
 /** La permission est vérifiée via la session ; le rôle service n'est utilisé qu'après. */
 export const GET=handleRoute(async()=>{
- await requireV2Api('schedule.manage');
- const {data,error}=await getAdminSupabase().from('live_stream_targets').select(columns).order('position').order('created_at');
+ const {db}=await requireV2Api('schedule.manage');
+ const {data,error}=await db.from('live_stream_targets').select(columns).order('position').order('created_at');
  if(error)throw new ApiError('Configurations de diffusion indisponibles.',503,'UNAVAILABLE');
  return ok({items:(data??[]).map(publicRow)});
 });
