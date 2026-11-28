@@ -48,6 +48,7 @@ export const GET=handleRoute(async()=>{
 
 async function save(request:NextRequest,isUpdate:boolean) {
  await requireV2Api('schedule.manage');
+ if(request.headers.get('origin')!==request.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  let input:unknown;
  try {input=await request.json();}catch{throw new ApiError('JSON invalide.',400,'BAD_REQUEST');}
  const p=profileSchema.safeParse(input);
@@ -68,6 +69,7 @@ export const POST=handleRoute(async(request:NextRequest)=>created(await save(req
 export const PATCH=handleRoute(async(request:NextRequest)=>ok(await save(request,true)));
 export const DELETE=handleRoute(async(request:NextRequest)=>{
  await requireV2Api('schedule.manage');
+ if(request.headers.get('origin')!==request.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  const p=z.object({id:z.string().uuid()}).safeParse(await request.json());
  if(!p.success)throw new ApiError('Identifiant invalide.',400,'BAD_REQUEST');
  const {data,error}=await getAdminSupabase().rpc('tvplus_delete_live_target',{p_id:p.data.id});
