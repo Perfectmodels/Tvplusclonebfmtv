@@ -35,7 +35,7 @@ export function resolvePublicLiveSource(config: unknown): PublicLiveSource {
     : offlineLiveSource.standbyMessage;
 
   if (value.enabled !== true || (!hlsUrl && !embedUrl)) {
-    return { ...offlineLiveSource, standbyMessage };
+    return { ...offlineLiveSource, standbyMessage, title:typeof value.title==='string'?value.title:offlineLiveSource.title, description:typeof value.description==='string'?value.description:'' };
   }
   return {
     enabled: true,

@@ -37,7 +37,7 @@ export const LIVE_PLAYER_PLATFORMS = [
  ['vimeo','Vimeo Live (page vidéo)'],
  ['dailymotion','Dailymotion (page vidéo)'],
  ['tiktok','TikTok LIVE (lien externe)'],
- ['custom','Autre : HLS ou lecteur connu'],
+ ['custom','Lecteur intégré HTTPS (fournisseur autorisé)'],
 ] as const;
 
 export type LivePlayerPlatform = (typeof LIVE_PLAYER_PLATFORMS)[number][0];
@@ -79,7 +79,7 @@ function validEmbedHost(host:string) {
   host==='www.youtube-nocookie.com' ||
   host==='www.youtube.com' ||
   host==='geo.dailymotion.com' ||
-  host==='player.castr.com';
+  host==='player.castr.com' || host==='videos.sproutvideo.com' || host==='player.twitch.tv' || host==='www.facebook.com';
 }
 function youtubeId(url:URL) {
  const h=url.hostname.toLowerCase();
@@ -99,12 +99,12 @@ export function isVercelOrSitePlaybackUrl(input:string,siteHostname='tvplusv2.ve
  if(!url)return false;
  const host=url.hostname.toLowerCase().replace(/\.$/,'');
  const site=siteHostname.toLowerCase().replace(/\.$/,'');
- return host===site || host==='vercel.app' || host.endsWith('.vercel.app');
+ return host===site || host==='tvplusafrique.com' || host==='www.tvplusafrique.com' || host==='vercel.app' || host.endsWith('.vercel.app') || host.endsWith('.vercel-storage.com') || host.endsWith('.supabase.co') || host.endsWith('.supabase.in');
 }
 
 export function resolveLivePlayback(platform:string,input:string,siteHostname='tvplusv2.vercel.app'):LivePlayback {
  const url=parsedHttps(input);
- if(!url || isVercelOrSitePlaybackUrl(input,siteHostname))return empty();
+ if(!url || !isSafePublicWatchUrl(input) || isVercelOrSitePlaybackUrl(input,siteHostname))return empty();
  const host=url.hostname.toLowerCase();
  const externalUrl=url.toString();
  const base={playbackUrl:externalUrl,hlsUrl:'',embedUrl:'',externalUrl,supported:true};
@@ -140,7 +140,7 @@ export function resolveLivePlayback(platform:string,input:string,siteHostname='t
   const parent=/^[a-z0-9.-]+$/i.test(siteHostname)?siteHostname:'tvplusv2.vercel.app';
   return {...base,embedUrl:`https://player.twitch.tv/?channel=${encodeURIComponent(name)}&parent=${encodeURIComponent(parent)}`};
  }
- if(platform==='custom' && validEmbedHost(host)) return {...base,embedUrl:externalUrl};
+ if(platform==='custom' && validEmbedHost(host) && (host!=='www.facebook.com'||url.pathname==='/plugins/video.php') && (!['www.youtube.com','www.youtube-nocookie.com'].includes(host)||url.pathname.startsWith('/embed/'))) return {...base,embedUrl:externalUrl};
  // TikTok LIVE et d'autres diffuseurs ne garantissent pas un lecteur iframe public.
  return {...base,supported:false};
 }

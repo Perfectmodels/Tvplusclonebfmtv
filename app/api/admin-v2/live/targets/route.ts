@@ -2,7 +2,8 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireV2Api } from '../../../../../lib/auth/v2-admin';
-import { getAdminSupabase } from '../../../../../lib/supabase/server';
+import {createClient} from '@supabase/supabase-js';
+function getAdminSupabase(){const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)throw new ApiError('Coffre-fort de diffusion non configuré.',503,'UNAVAILABLE');return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 import { isSafePublicWatchUrl,isValidIngestEndpoint } from '../../../../../lib/video/live-platforms';
 import { ApiError,created,handleRoute,ok } from '../../../../../lib/api/response';
 
@@ -48,6 +49,7 @@ export const GET=handleRoute(async()=>{
 
 async function save(request:NextRequest,isUpdate:boolean) {
  await requireV2Api('schedule.manage');
+ if(request.headers.get('origin')!==request.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  let input:unknown;
  try {input=await request.json();}catch{throw new ApiError('JSON invalide.',400,'BAD_REQUEST');}
  const p=profileSchema.safeParse(input);
@@ -68,6 +70,7 @@ export const POST=handleRoute(async(request:NextRequest)=>created(await save(req
 export const PATCH=handleRoute(async(request:NextRequest)=>ok(await save(request,true)));
 export const DELETE=handleRoute(async(request:NextRequest)=>{
  await requireV2Api('schedule.manage');
+ if(request.headers.get('origin')!==request.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  const p=z.object({id:z.string().uuid()}).safeParse(await request.json());
  if(!p.success)throw new ApiError('Identifiant invalide.',400,'BAD_REQUEST');
  const {data,error}=await getAdminSupabase().rpc('tvplus_delete_live_target',{p_id:p.data.id});
