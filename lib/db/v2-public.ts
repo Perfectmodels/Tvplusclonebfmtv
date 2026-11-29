@@ -190,15 +190,20 @@ export const getV2Programs = unstable_cache(async () => {
     .eq('is_active', true).order('position');
   if (error) throw new Error(error.message);
   const index = await lookups((data ?? []).map((p) => p.cover_media_id));
-  return {
-    data: (data ?? []).map((p) => ({
+  const programs = await Promise.all((data ?? []).map(async (p) => {
+    const cover = imageUrl(index.media.get(p.cover_media_id));
+    // A replay belonging to this show is preferable to an empty thumbnail.
+    const fallback = cover ? '' : await getV2Episodes(1, p.id).then(r => r.data[0]?.thumbnail || '').catch(() => '');
+    return {
       id: p.id, slug: p.slug, name: p.title, host: p.host_name||'',
       slot: p.schedule_label, category: index.categories.get(p.category_id)?.name ?? 'Émission',
-      image: imageUrl(index.media.get(p.cover_media_id)), description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
-    })),
+      image: cover || fallback || '/logo.png', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
+    };
+  }));
+  return { data: programs,
     source: 'supabase' as const,
   };
-}, ['v2-public-programs'], { revalidate: 300, tags: ['public-programs'] });
+}, ['v2-public-programs-v2'], { revalidate: 300, tags: ['public-programs'] });
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';
