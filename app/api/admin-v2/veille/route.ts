@@ -25,7 +25,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
       total: items.length,
       pageSize,
       canRemix: actor.permissions.includes('articles.create'),
-      groqReady: Boolean(process.env.GROQ_API_KEY?.trim()),
+      groqReady: Boolean(process.env.OPENAI_API_KEY?.trim()),
     });
   } catch {
     throw new ApiError('Les flux de cette zone sont temporairement indisponibles. Réessayez dans quelques instants.', 503, 'UNAVAILABLE');
