@@ -29,10 +29,13 @@ function clean(input:unknown){
     status:v.publish_at&&Date.parse(v.publish_at)>Date.now()?'draft':v.status};
 }
 const select='id,show_id,title,description,aired_at,duration_seconds,platform,external_id,source_url,thumbnail_url,publish_at,status,updated_at';
-export const GET=handleRoute(async()=>{
+export const GET=handleRoute(async(request:NextRequest)=>{
  const {actor,db}=await requireV2Api('shows.manage');
  if(usesLwsCatalog())return ok(await newsroom(actor,'episodes.list'));
- const {data,error}=await db.from('episodes').select(select).order('aired_at',{ascending:false}).limit(1000);
+ let query=db.from('episodes').select(select);
+ if(request.nextUrl.searchParams.get('archives')==='1')query=query.not('source_episode_id','is',null);
+ else query=query.is('source_episode_id',null);
+ const {data,error}=await query.order('aired_at',{ascending:false}).limit(1000);
  if(error)throw new ApiError('Replays indisponibles.',503,'UNAVAILABLE');
  return ok({items:data??[]});
 });

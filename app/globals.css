@@ -4872,7 +4872,7 @@ h4, h5, h6 { font-family: var(--font-barlow-bold); font-weight: 700; }
 .tvplus-program-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:18px 0 28px}
 .tvplus-program-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--soft);color:inherit;text-decoration:none}
 .tvplus-program-card:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-.tvplus-program-poster{aspect-ratio:4/5;display:block;overflow:hidden;background:#101c36}
+.tvplus-program-poster{aspect-ratio:9/16;display:block;overflow:hidden;background:#101c36}
 .tvplus-program-poster img{width:100%;height:100%;display:block;object-fit:contain}
 .tvplus-program-details{display:flex;flex-direction:column;gap:5px;padding:12px}
 .tvplus-program-details strong{font-size:16px;line-height:1.3;overflow-wrap:anywhere}
@@ -4885,3 +4885,5 @@ h4, h5, h6 { font-family: var(--font-barlow-bold); font-weight: 700; }
 
 /* Weekly programme guide */
 .tvplus-weekly-guide{margin:24px 0 36px}.tvplus-guide-group{margin-bottom:28px}.tvplus-guide-group h2{font-size:20px;font-weight:800;text-transform:uppercase;color:var(--navy);margin:0 0 12px}.tvplus-guide-list{display:grid;gap:9px}.tvplus-guide-row{display:grid;grid-template-columns:100px minmax(0,1fr) auto;align-items:center;gap:16px;padding:12px;background:#123d64;color:#fff;border-radius:8px;overflow:hidden}.tvplus-guide-image{width:100%;height:100px;background:#0e2843;border-radius:4px;overflow:hidden}.tvplus-guide-image img{width:100%;height:100%;object-fit:contain;display:block}.tvplus-guide-text{display:flex;flex-direction:column;gap:4px;min-width:0}.tvplus-guide-text time{font-weight:700;font-size:14px;color:#c7e6ff}.tvplus-guide-text strong{font-size:22px;line-height:1.2;overflow-wrap:anywhere}.tvplus-guide-text a{color:inherit}.tvplus-guide-text small{font-size:13px;color:#e3edf5}.tvplus-guide-mode{background:#fff;color:#13395b;font-weight:800;font-size:12px;padding:7px 11px;border-radius:4px}.tvplus-guide-mode.is-direct{background:#b92332;color:#fff}@media(max-width:560px){.tvplus-guide-row{grid-template-columns:64px minmax(0,1fr) auto;gap:9px;padding:9px}.tvplus-guide-image{height:78px}.tvplus-guide-text strong{font-size:16px}.tvplus-guide-text time,.tvplus-guide-text small{font-size:12px}.tvplus-guide-mode{padding:5px 6px;font-size:10px}}
+
+.tvplus-program-detail-poster{aspect-ratio:9/16;width:min(100%,324px);margin:1rem 0 2rem;background:#101c36;border-radius:8px;overflow:hidden}.tvplus-program-detail-poster img{width:100%;height:100%;object-fit:contain;display:block}

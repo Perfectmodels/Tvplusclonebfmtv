@@ -82,7 +82,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     // Une conversion WebP 1200×630 allège la photo sans stocker les originaux.
     for (const quality of [82, 70, 58, 45]) {
       const output = await sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' })
-        .rotate().resize(isProgramCover?{width:1200,height:1500,fit:'inside',withoutEnlargement:true}:{width:1200,height:630,fit:'cover',position:'attention'})
+        .rotate().resize(isProgramCover?{width:720,height:1280,fit:'contain',background:'#101c36'}:{width:1200,height:630,fit:'cover',position:'attention'})
         .webp({quality,effort:4}).toBuffer();
       if (output.length <= MAX_BYTES) { processed = output; const dimensions=await sharp(output).metadata(); width=dimensions.width??1200;height=dimensions.height??630;break; }
     }

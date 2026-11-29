@@ -190,20 +190,18 @@ export const getV2Programs = unstable_cache(async () => {
     .eq('is_active', true).order('position');
   if (error) throw new Error(error.message);
   const index = await lookups((data ?? []).map((p) => p.cover_media_id));
-  const programs = await Promise.all((data ?? []).map(async (p) => {
+  const programs = (data ?? []).map((p) => {
     const cover = imageUrl(index.media.get(p.cover_media_id));
-    // A replay belonging to this show is preferable to an empty thumbnail.
-    const fallback = cover ? '' : await getV2Episodes(1, p.id).then(r => r.data[0]?.thumbnail || '').catch(() => '');
     return {
       id: p.id, slug: p.slug, name: p.title, host: p.host_name||'',
       slot: p.schedule_label, category: index.categories.get(p.category_id)?.name ?? 'Émission',
-      image: cover || fallback || '/logo.png', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
+      image: cover || '/logo.png', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
     };
-  }));
+  });
   return { data: programs,
     source: 'supabase' as const,
   };
-}, ['v2-public-programs-v3'], { revalidate: 300, tags: ['public-programs'] });
+}, ['v2-public-programs-v4'], { revalidate: 300, tags: ['public-programs'] });
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';
@@ -215,7 +213,7 @@ function playUrl(platform: string | null, externalId: string | null) {
 export const getV2Episodes = unstable_cache(async (limit = 24, showId?: string, offset = 0): Promise<{data: PublicEpisode[];source:'supabase'}> => {
   let query = client().from('episodes')
     .select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at')
-    .eq('status', 'published').eq('is_paid', false);
+    .eq('status', 'published').eq('is_paid', false).is('source_episode_id',null);
   if (showId) query = query.eq('show_id', showId);
   const { data, error } = await query.order('aired_at', { ascending: false, nullsFirst: false })
     .order('id', { ascending: false }).range(offset, offset + limit - 1);
@@ -226,7 +224,7 @@ export const getV2Episodes = unstable_cache(async (limit = 24, showId?: string, 
     duration: e.duration_seconds != null ? Math.ceil(e.duration_seconds / 60) + ' min' : '',
     publishedAt: e.aired_at ?? e.created_at,
   })), source: 'supabase' };
-}, ['v2-public-episodes'], { revalidate: 120, tags: ['public-episodes'] });
+}, ['v2-public-episodes-current'], { revalidate: 120, tags: ['public-episodes'] });
 
 const DEFAULT_SCHEDULE = [
   { weekday: undefined, time: '06:00', title: 'Le réveil TV+', category: 'magazine', live: false },
@@ -264,8 +262,8 @@ export const getV2ArticleReadCount = unstable_cache(async (articleId:string):Pro
 },['tvplus-v2-read-count'],{revalidate:120});
 
 export const getV2EpisodeById = unstable_cache(async (id:string):Promise<PublicEpisode|null> => {
- const {data:e,error}=await client().from('episodes').select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at').eq('status','published').eq('is_paid',false).eq('id',id).maybeSingle();
+ const {data:e,error}=await client().from('episodes').select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at').eq('status','published').eq('is_paid',false).is('source_episode_id',null).eq('id',id).maybeSingle();
  if(error) throw new Error(error.message);
  if(!e)return null;
  return {id:e.id,programId:e.show_id,title:e.title,description:e.description??'',videoUrl:videoWatchUrl(e.platform,e.external_id,e.source_url),thumbnail:e.thumbnail_url||(e.platform==='youtube'&&/^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'')?'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg':''),duration:e.duration_seconds!=null?Math.ceil(e.duration_seconds/60)+' min':'',publishedAt:e.aired_at??e.created_at};
-},['seo-public-episode-detail'],{revalidate:120,tags:['public-episodes']});
+},['seo-public-episode-detail-current'],{revalidate:120,tags:['public-episodes']});
