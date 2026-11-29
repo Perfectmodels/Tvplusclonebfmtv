@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Breadcrumb from '../../../components/Breadcrumb';
 import ShowIntro from '../../../components/video/ShowIntro';
+import LegacyCoverImage from '../../../components/LegacyCoverImage';
 import ReplayCatalog from '../../../components/video/ReplayCatalog';
 import { getPrograms } from '../../../lib/db/repository';
 
@@ -34,6 +35,7 @@ export default async function EmissionPage({
           {program.slot && <span>Programmation : {program.slot}</span>}
         </div>
       </div>
+      {!program.introVideoUrl && <figure style={{maxWidth:420,margin:'1rem 0 2rem'}}><LegacyCoverImage src={program.image} alt={program.name} style={{width:'100%',maxHeight:520,objectFit:'contain',backgroundColor:'#edf2f8'}} /></figure>}
       <ShowIntro title={program.name} url={program.introVideoUrl} poster={program.image}/>
       <section className="editorial-section" aria-label="Épisodes de l'émission">
         <div className="section-head has-rule"><h2>Les épisodes</h2></div>
