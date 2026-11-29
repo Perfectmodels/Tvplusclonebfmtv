@@ -26,9 +26,23 @@ export const metadata: Metadata = {
     'Actualités, décryptages, vidéos et direct au Gabon : politique, société, économie, sport et international sur TV+ Afrique.',
 };
 
+// Keep the shell available even when the editorial database is temporarily slow.
+async function loadNavigationCategories(): Promise<string[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const fallback = ['Politique','Économie','Société','Sport','Culture','International','Justice','Éducation','Santé','Environnement','Technologie','Faits divers'];
+    const result = await Promise.race([
+      getCategories().then(({data}) => data.length ? data : fallback).catch(() => fallback),
+      new Promise<string[]>(resolve => { timer = setTimeout(() => resolve(fallback), 3500); }),
+    ]);
+    return navigationCategories(result);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const { data } = await getCategories().catch(() => ({ data: [] as string[] }));
-  const categories = navigationCategories(data);
+  const categories = await loadNavigationCategories();
   const candidate=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const publicKey=candidate?.startsWith('sb_publishable_')?candidate:undefined;
 
