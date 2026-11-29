@@ -2,6 +2,7 @@ import { getSiteUrl } from '../../lib/articles/site-url';
 import { articlePath } from '../../lib/articles/urls';
 import { escapeXml as x, recentEditorialArticles, validDate, xmlResponse, unavailableFeed } from '../../lib/seo/public-feeds';
 
+export const dynamic = 'force-dynamic';
 export const revalidate = 300;
 export async function GET() {
   try {
