@@ -119,7 +119,9 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  appendAd();
  const whatsappNumber='24162196433';
  const whatsappHref=/^[1-9]\d{7,14}$/.test(whatsappNumber)?'https://wa.me/'+whatsappNumber+'?text='+encodeURIComponent('Bonjour TV+ Afrique, je souhaite contacter la rédaction.'):null;
- return <>{alert&&<AlertBar title={alert.title} href={articlePath(alert)} time={alert.time}/>}
+ const base=await getSiteUrl();
+ const siteSchema={'@context':'https://schema.org','@graph':[{ '@type':'NewsMediaOrganization','@id':base+'/#publisher',name:'TV+ Afrique',alternateName:'TV Plus Afrique',url:base+'/',logo:{'@type':'ImageObject',url:base+'/logo.png'}},{'@type':'WebSite','@id':base+'/#website',name:'TV+ Afrique',alternateName:'TV Plus Afrique',url:base+'/',inLanguage:'fr-GA',publisher:{'@id':base+'/#publisher'}}]};
+ return <><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(siteSchema).replace(/</g,'\\u003c')}}/>{alert&&<AlertBar title={alert.title} href={articlePath(alert)} time={alert.time}/>}
  <main className="shell">
  <SectionHeading id="home-top-stories-title" title="À la une" moreHref="/actualites" moreLabel="Toutes les actualités"/>
  <div className="tvplus-home-lead">
