@@ -4,6 +4,7 @@ import {Suspense,type ReactNode} from 'react';
 import {MessageCircle} from 'lucide-react';
 import {getSiteUrl} from '../lib/articles/site-url';
 import AlertBar from '../components/AlertBar';
+import PublicContribution from '../components/PublicContribution';
 import QuestionSection from '../components/QuestionSection';
 import FilActuFeed from '../components/FilActuFeed';
 import NewsTicker from '../components/NewsTicker';
@@ -120,6 +121,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const whatsappHref=/^[1-9]\d{7,14}$/.test(whatsappNumber)?'https://wa.me/'+whatsappNumber+'?text='+encodeURIComponent('Bonjour TV+ Afrique, je souhaite contacter la rédaction.'):null;
  return <>{alert&&<AlertBar title={alert.title} href={articlePath(alert)} time={alert.time}/>}
  <main className="shell">
+ <PublicContribution number={whatsappNumber}/>
  <SectionHeading id="home-top-stories-title" title="À la une" moreHref="/actualites" moreLabel="Toutes les actualités"/>
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">
