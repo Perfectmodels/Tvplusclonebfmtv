@@ -8,7 +8,7 @@ export const revalidate = 60;
 export default async function ProgrammeTvPage() {
   const [{ data: schedule }, { data: programs }] = await Promise.all([
     getTvSchedule(),
-    getPrograms(),
+    getPrograms().catch(() => ({ data: [] })),
   ]);
 
   return (
@@ -19,6 +19,7 @@ export default async function ProgrammeTvPage() {
         Consultez les horaires de diffusion des émissions TV+ Afrique.
         La programmation est indicative et peut évoluer.
       </p>
+      <p className="page-intro">Grille communiquée pour la période du 16 novembre 2026 au 1er août 2027.</p>
       <ScheduleBoard items={schedule} />
       <div className="section-head has-rule"><h2>Les émissions de la semaine</h2></div>
       <div className="program-strip">

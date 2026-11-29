@@ -7,6 +7,8 @@ import type { PublicArticle, PublicEpisode, TopicItem } from './repository';
 import { categorySlug } from '../categories';
 import { relativeTime } from './format';
 import { videoWatchUrl } from '../video/providers';
+import { programArtwork } from '../program-artwork';
+import { officialSchedule } from '../program-schedule';
 
 /**
  * Adaptateur de LECTURE pour la base existante TV+ V2.
@@ -194,7 +196,7 @@ export const getV2Programs = unstable_cache(async () => {
     data: (data ?? []).map((p) => ({
       id: p.id, slug: p.slug, name: p.title, host: p.host_name||'',
       slot: p.schedule_label, category: index.categories.get(p.category_id)?.name ?? 'Émission',
-      image: imageUrl(index.media.get(p.cover_media_id)), description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
+      image: programArtwork(p.title, p.slug) || imageUrl(index.media.get(p.cover_media_id)), description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
     })),
     source: 'supabase' as const,
   };
@@ -223,23 +225,16 @@ export const getV2Episodes = unstable_cache(async (limit = 24, showId?: string, 
   })), source: 'supabase' };
 }, ['v2-public-episodes'], { revalidate: 120, tags: ['public-episodes'] });
 
-const DEFAULT_SCHEDULE = [
-  { weekday: undefined, time: '06:00', title: 'Le réveil TV+', category: 'magazine', live: false },
-  { weekday: undefined, time: '12:00', title: 'Le journal de la mi-journée', category: 'information', live: false },
-  { weekday: undefined, time: '17:00', title: 'L’actualité en continu', category: 'information', live: false },
-  { weekday: undefined, time: '20:00', title: 'Le grand rendez-vous', category: 'magazine', live: false },
-  { weekday: undefined, time: '22:00', title: 'Débat et analyses', category: 'debat', live: false },
-];
-
 export const getV2Schedule = unstable_cache(async () => {
   const { data, error } = await client().from('program_slots')
-    .select('weekday,start_time,title,kind').order('weekday').order('start_time').limit(300);
-  if (error) throw new Error(error.message);
+    .select('weekday,start_time,title,kind').order('weekday').order('start_time').limit(300)
+    .then(result => result, () => ({data:null, error:true}));
+  if (error) return { data: officialSchedule, source: 'supabase' as const };
   const rows = (data ?? []).map((p) => ({
     weekday: p.weekday==null?undefined:Number(p.weekday), time: String(p.start_time).slice(0, 5), title: p.title,
     category: p.kind, live: false,
   }));
-  return { data: rows.length ? rows : DEFAULT_SCHEDULE, source: 'supabase' as const };
+  return { data: rows.length ? rows : officialSchedule, source: 'supabase' as const };
 }, ['v2-public-schedule'], { revalidate: 600, tags: ['public-schedule'] });
 
 export async function searchV2(query: string) {
