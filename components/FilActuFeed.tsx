@@ -3,17 +3,15 @@ import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,ArrowRight} from 'lucide-react';
 import TvPlusLogo from './TvPlusLogo';
+import ResilientImage from './ResilientImage';
 import {articlePath} from '../lib/articles/urls';
-export type FeedItem={time:string;category:string;title:string;summary:string;slug:string;image?:string;shortId?:string;publishedAt?:string};
+export type FeedItem={time:string;category:string;title:string;summary:string;slug:string;image?:string;imageBackup?:string;shortId?:string;publishedAt?:string};
 const SIZE=10;
 function dateLabel(item:FeedItem){const d=item.publishedAt?new Date(item.publishedAt):null;return d&&Number.isFinite(d.valueOf())?new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Libreville',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(d):item.time;}
-function FeedThumbnail({image}:{image?:string}){
- const source=image?.trim()||'';
- const [failedSource,setFailedSource]=useState<string|null>(null);
- const showCover=!!source&&failedSource!==source;
+function FeedThumbnail({image,backup}:{image?:string;backup?:string}){
  return <span className="tvplus-chronicle-thumbnail" aria-hidden="true">
   <span className="tvplus-chronicle-placeholder"><TvPlusLogo/></span>
-  {showCover&&<img key={source} className="tvplus-chronicle-cover" src={source} alt="" width={144} height={96} loading="lazy" decoding="async" onError={()=>setFailedSource(source)}/>}
+  <ResilientImage className="tvplus-chronicle-cover" src={image} backup={backup} fallback="hide" alt="" width={144} height={96} loading="lazy" decoding="async"/>
  </span>;
 }
 export default function FilActuFeed({items,categories=[],total,excludeSlugs=[]}:{items:FeedItem[];categories?:string[];total?:number;excludeSlugs?:string[]}){
@@ -38,7 +36,7 @@ export default function FilActuFeed({items,categories=[],total,excludeSlugs=[]}:
   {rows.length?<ol className="tvplus-chronicle-list">{rows.map((item,index)=><li key={item.shortId||item.slug}>
    <Link href={articlePath(item)} className={'tvplus-chronicle-row'+(index===0?' is-latest':'')}>
     <span className="tvplus-chronicle-time">{dateLabel(item)}</span>
-    <FeedThumbnail image={item.image}/>
+    <FeedThumbnail image={item.image} backup={item.imageBackup}/>
     <span className="tvplus-chronicle-copy"><span className="category-label">{item.category}</span><strong>{item.title}</strong>{item.summary&&<small className="tvplus-chronicle-summary">{item.summary}</small>}</span>
     <ChevronRight size={16} aria-hidden="true"/>
    </Link></li>)}</ol>:<p className="empty-state">Aucune actualité disponible.</p>}

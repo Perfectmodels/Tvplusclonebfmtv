@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ResilientImage from './ResilientImage';
 import { ChevronRight, Play } from 'lucide-react';
 import TvPlusLogo from './TvPlusLogo';
 
@@ -20,7 +21,7 @@ export default function LivePlayer({
   return (
     <section className={compact ? 'direct-strip is-compact' : 'direct-strip'} aria-label="Le direct TV Plus">
       <Link href="/direct" className="direct-player" aria-label="Regarder TV+ Afrique en direct">
-        {image ? <img className="direct-player-image" src={image} alt="" /> : (
+        {image ? <ResilientImage className="direct-player-image" src={image} alt="" /> : (
           <span className="direct-player-placeholder tvplus-video-placeholder"><TvPlusLogo /></span>
         )}
         <span className="direct-player-badge"><span /> Direct TV+</span>

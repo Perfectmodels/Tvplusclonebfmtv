@@ -76,6 +76,7 @@ function mapStory(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Sto
     title: a.title,
     summary: a.excerpt,
     image: imageUrl(media) || a.source_cover_url || '',
+    imageBackup: a.source_cover_url || undefined,
     time: relativeTime(a.published_at ?? a.created_at),
     publishedAt: a.published_at ?? undefined,
     updatedAt: a.updated_at,
@@ -168,7 +169,7 @@ export async function getV2FilActu(limit = 20) {
   const { items } = await listV2Articles({ pageSize: limit });
   return { data: items.map((a) => ({
     time: a.time, category: a.category, title: a.title, summary: a.summary,
-    slug: a.slug, image: a.image, shortId: a.shortId, publishedAt:a.publishedAt,
+    slug: a.slug, image: a.image, imageBackup: a.imageBackup, shortId: a.shortId, publishedAt:a.publishedAt,
   })), source: 'supabase' as const };
 }
 
