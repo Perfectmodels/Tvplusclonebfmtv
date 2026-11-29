@@ -1,5 +1,6 @@
 import { UserRound } from 'lucide-react';
 import Breadcrumb from '../Breadcrumb';
+import ResilientImage from '../ResilientImage';
 import ShareButtons from '../ShareButtons';
 import StoryCard from '../StoryCard';
 import ArticleReadCounter from './ArticleReadCounter';
@@ -66,7 +67,7 @@ export default function ArticleView({
             {story.image && (
               <figure className="article-cover">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={story.image} alt={story.coverAlt || ''} decoding="async" fetchPriority="high" />
+                <ResilientImage src={story.image} backup={story.imageBackup} alt={story.coverAlt || story.title} decoding="async" fetchPriority="high" />
                 {(story.coverCaption || story.coverCredit) && (
                   <figcaption>{[story.coverCaption, story.coverCredit].filter(Boolean).join(' · ')}</figcaption>
                 )}
