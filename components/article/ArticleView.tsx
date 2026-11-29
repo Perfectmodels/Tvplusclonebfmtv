@@ -24,23 +24,26 @@ export default function ArticleView({
   const categoryPath = categoryHref(story.category);
   const author = story.author?.trim() || 'La rédaction TV+ Afrique';
 
+  const publisherId = new URL('/#publisher', shortUrl).toString();
+  const images = [story.image, story.imageBackup].filter((value): value is string => Boolean(value)).flatMap(value => { try { const url = new URL(value, shortUrl); return url.protocol === 'https:' || url.protocol === 'http:' ? [url.href] : []; } catch { return []; } });
+  const collective = /rédaction|redaction|^tv\s*\+?\s*(plus)?\s*afrique$/i.test(author);
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
     headline: story.title,
     description: story.chapter || story.summary,
-    image: story.image ? [story.image] : [],
+    image: [...new Set(images)],
     datePublished: story.publishedAt ?? undefined,
     dateModified: story.updatedAt ?? story.publishedAt ?? undefined,
-    author: { '@type': 'Person', name: author },
+    author: { '@type': collective ? 'Organization' : 'Person', name: author },
     publisher: {
-      '@type': 'Organization', name: 'TV+ Afrique',
+      '@type': 'Organization', '@id': publisherId, name: 'TV+ Afrique', url: new URL('/', shortUrl).toString(),
       logo: { '@type': 'ImageObject', url: new URL('/logo.png', shortUrl).toString() },
     },
     inLanguage: 'fr-GA',
     isAccessibleForFree: true,
     keywords: (story.tags ?? []).join(', '),
-    mainEntityOfPage: shortUrl,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': shortUrl },
     url: shortUrl,
     articleSection: story.category,
   };
@@ -67,7 +70,7 @@ export default function ArticleView({
             {story.image && (
               <figure className="article-cover">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <LegacyCoverImage src={story.image} backup={story.imageBackup} imageWidth={1080} alt={story.coverAlt || ''} decoding="async" fetchPriority="high" />
+                <LegacyCoverImage src={story.image} backup={story.imageBackup} imageWidth={1080} alt={story.coverAlt || story.title} decoding="async" fetchPriority="high" />
                 {(story.coverCaption || story.coverCredit) && (
                   <figcaption>{[story.coverCaption, story.coverCredit].filter(Boolean).join(' · ')}</figcaption>
                 )}
