@@ -28,7 +28,7 @@ export default async function SeoDashboard() {
     ['Couverture absente', result && result.source !== 'static' ? articles.filter(a => !a.image).length : null],
   ] as const;
   return <div className="v2-newsroom-dashboard">
-    <header className="v2-newsroom-page-header"><div><p className="v2-newsroom-eyebrow">TV+ AFRIQUE · VISIBILITÉ NUMÉRIQUE</p><h1>SEO &amp; Visibilité numérique</h1><p>Contrôle éditorial des 100 dernières publications. Les données d’indexation et de trafic exigent une connexion externe.</p></div><Link className="v2-newsroom-secondary" href="/admin-v2/articles">Gérer les articles</Link></header>
+    <header className="v2-newsroom-page-header"><div><p className="v2-newsroom-eyebrow">TV+ AFRIQUE · VISIBILITÉ NUMÉRIQUE</p><h1>SEO &amp; Visibilité numérique</h1><p>Contrôle éditorial des 100 dernières publications. Les données d’indexation et de trafic exigent une connexion externe.</p></div><Link className="v2-newsroom-secondary" href="/admin/articles">Gérer les articles</Link></header>
     <section className="v2-dashboard-kpis" aria-label="Indicateurs SEO">{metrics.map(([label,value]) => <div key={label} className="v2-dashboard-kpi"><span>{label}</span><strong>{value === null ? '—' : value.toLocaleString('fr-FR')}</strong></div>)}</section>
     {(!result || result.source === 'static') && <p role="alert">Les données éditoriales sont indisponibles. Aucun résultat n’a été estimé.</p>}
     <section className="v2-dashboard-panel"><header><div><h2>Infrastructure publique</h2><p>Ouvrir et vérifier les documents générés par le site.</p></div></header>

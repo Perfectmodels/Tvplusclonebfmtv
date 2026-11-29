@@ -35,6 +35,8 @@ export const GET=handleRoute(async(request:NextRequest)=>{
  let query=db.from('episodes').select(select);
  if(request.nextUrl.searchParams.get('archives')==='1')query=query.not('source_episode_id','is',null);
  else query=query.is('source_episode_id',null);
+ const show=request.nextUrl.searchParams.get('show');
+ if(show){if(!z.string().uuid().safeParse(show).success)throw new ApiError('Émission invalide.',400);query=query.eq('show_id',show);}
  const {data,error}=await query.order('aired_at',{ascending:false}).limit(1000);
  if(error)throw new ApiError('Replays indisponibles.',503,'UNAVAILABLE');
  return ok({items:data??[]});

@@ -1,5 +1,6 @@
 import { isPanfilEbo } from '../../lib/articles/author-names';
 import Link from 'next/link';
+import {visibleWorkspaces} from '../../lib/admin-v2/workspaces';
 import {redirect} from 'next/navigation';
 import V2ArticleThumb from '../../components/admin/V2ArticleThumb';
 import {
@@ -39,7 +40,11 @@ const dateText=(value:string|null|undefined)=>value?datetime.format(new Date(val
 
 export default async function DashboardV2() {
   const current=await getV2Actor();
-  if(current&&!current.permissions.includes('articles.read_all')){if(current.permissions.includes('settings.manage'))redirect('/admin/premium');if(current.permissions.includes('shows.manage'))redirect('/admin/studio');if(current.permissions.includes('schedule.manage'))redirect('/admin/live');if(current.permissions.includes('users.manage')||current.permissions.includes('roles.manage'))redirect('/admin/utilisateurs');if(current.permissions.includes('studio.reel_manage'))redirect('/admin/studio/reels');if(current.permissions.includes('studio.podcast_manage'))redirect('/admin/studio/podcasts');if(current.permissions.includes('studio.reportage_manage'))redirect('/admin/studio/reportages');}
+  if(current&&!current.permissions.includes('articles.read_all')){
+    const groups=visibleWorkspaces(current.permissions);
+    if(!groups.length)redirect('/acces-refuse');
+    return <div className="v2-newsroom-page"><header className="v2-newsroom-page-header"><h1>Votre espace de travail</h1><p>Accédez aux modules autorisés pour votre rôle.</p></header><div className="v2-workspace-hub">{groups.map(g=><section className="v2-card" key={g.id}><h2>{g.label}</h2><p>{g.description}</p>{g.links.map(l=><p key={l.href}><Link href={l.href}>{l.label}</Link></p>)}</section>)}</div></div>;
+  }
   const actor=await requireV2Page();
   const mysql=usesLwsCatalog();
   const full=mysql?await newsroom<DashboardFull>(actor,'dashboard.full'):null;

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireV2Api } from '../../../../lib/auth/v2-admin';
+import { requireV2Api,requireV2AnyApi } from '../../../../lib/auth/v2-admin';
 import { handleRoute,ok,created,ApiError } from '../../../../lib/api/response';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
 import { revalidateTag } from 'next/cache';
@@ -13,11 +13,12 @@ const categorySchema=z.object({
   position:z.number().int().min(0).max(32000).default(0),
   hue:z.number().int().min(0).max(359).default(216),
 });
-export const GET=handleRoute(async()=>{
-  const {actor,db}=await requireV2Api('articles.read_all');
+export const GET=handleRoute(async(request:NextRequest)=>{
+  const {actor,db}=await requireV2AnyApi(['articles.read_all','shows.manage','categories.manage']);
   if(usesLwsCatalog())return ok(await newsroom<{items:unknown[]}>(actor,'categories.list'));
   const {data,error}=await db.from('categories').select('id,slug,name,description,position,parent_id,hue').order('position').order('name');
   if(error)throw new ApiError('Rubriques indisponibles.',503,'UNAVAILABLE');
+  if(request.nextUrl.searchParams.get('compact')==='1'||!actor.permissions.includes('articles.read_all'))return ok({items:data??[]});
   const counts=await Promise.all((data??[]).map(c=>db.from('articles').select('id',{count:'exact',head:true}).eq('category_id',c.id)));
   return ok({items:(data??[]).map((c,i)=>({...c,article_count:counts[i]?.count??0}))});
 });

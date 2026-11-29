@@ -23,7 +23,7 @@ const schema=z.object({
 export const GET=handleRoute(async()=>{
  const {actor,db}=await requireV2Api('shows.manage');
  if(usesLwsCatalog())return ok(await newsroom(actor,'shows.list'));
- const {data,error}=await db.from('shows').select('id,slug,title,tagline,description,schedule_label,host_name,frequency,category_id,cover_media_id,is_active,position,updated_at').order('position');
+ const {data,error}=await db.from('shows').select('id,slug,title,tagline,description,schedule_label,host_name,frequency,category_id,cover_media_id,intro_video_url,is_active,position,updated_at').order('position');
  if(error)throw new ApiError('Émissions indisponibles.',503,'UNAVAILABLE');
  return ok({items:data??[]});
 });

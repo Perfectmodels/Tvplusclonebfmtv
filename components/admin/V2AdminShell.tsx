@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -9,57 +9,16 @@ import {
 } from 'lucide-react';
 import {NotificationBell,useNotifications} from '../notifications/NotificationProvider';
 import TvPlusLogo from '../TvPlusLogo';
+import {visibleWorkspaces,activeAdminLink} from '../../lib/admin-v2/workspaces';
+import {ChevronDown,Globe} from 'lucide-react';
 
-const GROUPS=[
-  { label:'Pilotage', links:[
-    {href:'/admin',label:'Vue générale',icon:LayoutDashboard,permission:''},
-    {href:'/admin/controle',label:'Contrôle & rapports',icon:ShieldCheck,permission:'articles.review'},
-    {href:'/admin/utilisateurs',label:'Utilisateurs et rôles',icon:Shield,permission:'users.manage', alternatePermission:'roles.manage'},
-  ] },
-  { label:'Rédaction', links:[
-    {href:'/admin/articles',label:'Articles',icon:Newspaper,permission:'articles.read_all'},
-    {href:'/admin/veille',label:'Veille éditoriale',icon:Rss,permission:'articles.read_all'},
-    {href:'/admin/media',label:'Médiathèque',icon:Images,permission:'media.upload'},
-    {href:'/admin/categories',label:'Rubriques',icon:ListTree,permission:'categories.manage'},
-  ] },
-  { label:'Studio audiovisuel', links:[
-    {href:'/admin/studio/reels',label:'Reels',icon:Film,permission:'shows.manage',alternatePermission:'studio.reel_manage'},
-    {href:'/admin/studio/podcasts',label:'Podcasts',icon:Mic,permission:'shows.manage',alternatePermission:'studio.podcast_manage'},
-    {href:'/admin/studio/reportages',label:'Reportages',icon:Video,permission:'shows.manage',alternatePermission:'studio.reportage_manage'},
-    {href:'/admin/videos',label:'Vidéothèque',icon:Clapperboard,permission:'shows.manage',alternatePermission:'studio.reel_manage'},
-    {href:'/admin/studio/calendar',label:'Programmation médias',icon:CalendarDays,permission:'shows.manage',alternatePermission:'studio.calendar_read'},
-  ] },
-  { label:'Communication', links:[{href:'/admin/whatsapp',label:'Centre WhatsApp',icon:MessageCircle,permission:'settings.manage'},{href:'/admin/seo',label:'SEO & Visibilité',icon:Newspaper,permission:'articles.read_all'}] },
-  { label:'Antenne & Diffusion', links:[
-    {href:'/admin/shows',label:'Émissions',icon:Tv,permission:'shows.manage'},
-    {href:'/admin/replays',label:'Replays',icon:PlayCircle,permission:'shows.manage'},
-    {href:'/admin/live',label:'Direct',icon:MonitorPlay,permission:'schedule.manage'},
-  ] },
-  { label:'Monétisation', links:[
-    {href:'/admin/premium',label:'Abonnements Premium',icon:Wallet,permission:'settings.manage'},
-    {href:'/admin/advertising',label:'Publicités',icon:RectangleHorizontal,permission:'settings.manage'},
-  ] },
-  { label:'Administration', links:[{href:'/admin/homepage',label:'Organisation accueil',icon:Settings,permission:'settings.manage'}] },
-];
+const ICONS={pilotage:LayoutDashboard,redaction:Newspaper,studio:Clapperboard,antenne:Tv,site:Globe,media:Images,communication:MessageCircle,monetisation:Wallet,administration:Settings} as const;
 const ROLES:Record<string,string>={
   super_admin:'Super administrateur',admin:'Administrateur',
   chef_web:'Chef du web',redacteur_en_chef:'Rédacteur en chef',journaliste:'Journaliste',lecteur:'Lecteur',
   editor_in_chief:'Rédacteur en chef',journalist:'Journaliste',
   video_editor:'Monteur',community_manager:'Responsable numérique',
 };
-function currentPage(pathname:string) {
-  if(pathname==='/admin')return 'Vue générale';
-  if(pathname==='/admin/articles/new')return 'Nouvel article';
-  if(pathname.includes('/articles/') && pathname.endsWith('/edit'))return 'Modifier un article';
-  for(const group of GROUPS){
-    for(const item of group.links){
-      if(pathname===item.href || (item.href!=='/admin' && pathname.startsWith(item.href+'/')))
-        return item.label;
-    }
-  }
-  return 'Administration';
-}
-
 export default function V2AdminShell({children,role,email,permissions}:{
   children:React.ReactNode;role:string;email:string;permissions:string[];
 }) {
@@ -67,6 +26,11 @@ export default function V2AdminShell({children,role,email,permissions}:{
   const notifications=useNotifications();
   const pathname=usePathname();
   const router=useRouter();
+  const groups=visibleWorkspaces(permissions);
+  const activeLink=activeAdminLink(pathname,groups);
+  const activeGroup=groups.find(g=>g.links.some(l=>l.href===activeLink?.href));
+  const [expanded,setExpanded]=useState<string|null>(activeGroup?.id??null);
+  useEffect(()=>{setExpanded(activeGroup?.id??null);setOpen(false);},[activeGroup?.id,pathname]);
   const logout=async()=>{
     try {const response=await fetch('/api/auth/logout',{method:'POST',cache:'no-store'});if(!response.ok)throw Error('Impossible de fermer votre session.');}catch(e){notifications.error(e instanceof Error?e.message:'Déconnexion impossible.');return;}
     router.replace('/connexion');router.refresh();
@@ -83,22 +47,14 @@ export default function V2AdminShell({children,role,email,permissions}:{
       </div>
       <p className="v2-sidebar-eyebrow">STUDIO & ADMINISTRATION</p>
       <nav aria-label="Navigation du tableau de bord" className="v2-navigation">
-        {GROUPS.map(group=>{
-          const studioPermissions=['studio.reel_manage','studio.podcast_manage','studio.reportage_manage'];
-          const links=group.links.filter(link=>!link.permission||permissions.includes(link.permission) ||
-            (link.alternatePermission && permissions.includes(link.alternatePermission)) ||
-            (['/admin/studio/calendar','/admin/videos'].includes(link.href)&&studioPermissions.some(p=>permissions.includes(p))));
-          return links.length?<div className="v2-nav-group" key={group.label}>
-            <span className="v2-nav-section-label">{group.label}</span>
-            {links.map(link=>{
-              const Icon=link.icon;
-              const active=pathname===link.href || (link.href!=='/admin'&&pathname.startsWith(link.href+'/'));
-              return <Link key={link.href} href={link.href} onClick={()=>setOpen(false)}
-                aria-current={active?'page':undefined} className={'v2-nav-item'+(active?' is-active':'')}>
-                <Icon size={19} strokeWidth={1.9}/><span>{link.label}</span>
-                {active&&<ChevronRight className="v2-nav-current" size={15} aria-hidden="true"/>}
-              </Link>;
-            })}
+        {groups.map(group=>{
+          const Icon=ICONS[group.id as keyof typeof ICONS]||Settings;
+          const active=activeGroup?.id===group.id,show=expanded===group.id;
+          return <div className="v2-workspace-group" key={group.id}>
+            <button type="button" className={'v2-workspace-toggle'+(active?' is-active':'')} aria-expanded={show} aria-controls={'work-'+group.id} onClick={()=>setExpanded(show?null:group.id)}><Icon size={19}/><span>{group.label}</span><ChevronDown size={15} className={show?'is-expanded':''}/></button>
+            {show&&<div className="v2-workspace-sublinks" id={'work-'+group.id}>{group.links.map(link=><Link key={link.href} href={link.href} prefetch={false} onClick={()=>setOpen(false)} aria-current={activeLink?.href===link.href?'page':undefined} className={'v2-nav-item'+(activeLink?.href===link.href?' is-active':'')}>{link.label}</Link>)}</div>}
+          </div>;
+        })}
           </div>:null;
         })}
       </nav>
@@ -115,7 +71,7 @@ export default function V2AdminShell({children,role,email,permissions}:{
           <button type="button" className="v2-menu-button" onClick={()=>setOpen(true)}
             aria-label="Ouvrir la navigation"><Menu/></button>
           <div><span className="v2-topbar-eyebrow">Rédaction TV+ Afrique</span>
-            <span className="v2-topbar-title">{currentPage(pathname)}</span></div>
+            <span className="v2-topbar-title">{activeLink?.label??'Administration'}</span></div>
         </div>
         <div className="v2-user">
           {permissions.includes('articles.create') && pathname!=='/admin/articles/new' &&
@@ -126,7 +82,9 @@ export default function V2AdminShell({children,role,email,permissions}:{
             aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>
         </div>
       </header>
-      <main className="v2-content" id="admin-contenu">{children}</main>
+      <main className="v2-content" id="admin-contenu">
+        {activeGroup&&<div className="v2-workspace-context"><div><strong>{activeGroup.label}</strong><small>{activeGroup.description}</small></div>{activeGroup.links.length>1&&<nav aria-label={'Modules '+activeGroup.label} className="v2-workspace-tabs">{activeGroup.links.map(l=><Link key={l.href} href={l.href} prefetch={false} aria-current={activeLink?.href===l.href?'page':undefined}>{l.label}</Link>)}</nav>}</div>}
+        {children}</main>
     </div>
   </div>;
 }

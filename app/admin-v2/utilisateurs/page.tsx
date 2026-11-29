@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { hasV2Permission, requireV2Page } from '../../../lib/auth/v2-admin';
+import { hasV2Permission, getV2Actor } from '../../../lib/auth/v2-admin';
 import RoleManagement from '../../../components/admin/RoleManagement';
 import UserManagement from '../../../components/admin/UserManagement';
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
-  const actor = await requireV2Page();
+  const actor=await getV2Actor();if(!actor)redirect('/connexion?next=/admin/utilisateurs');
   const canManageUsers = hasV2Permission(actor, 'users.manage');
   const canManageRoles = hasV2Permission(actor, 'roles.manage');
   if (!canManageUsers && !canManageRoles) redirect('/acces-refuse');

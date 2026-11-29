@@ -15,21 +15,20 @@ const menuGroups = [
   { label: 'L’actualité', links: [
     ['Dernières actualités', '/actualites'],
     ['Gabon', '/pays/ga'],
-    ['Toutes les actualités','/actualites'],
-    ['TV+ Reels','/reels'],
-    ['Articles vidéo','/articles-video'],
-    ['Ligne Rouge','/ligne-rouge'],
   ] },
   { label: 'À regarder et à écouter', links: [
     ['Le direct', '/direct'],
     ['Émissions et replays', '/replays'],
     ['Grille des programmes', '/programme-tv'],
     ['Espace vidéo', '/videos'],
+    ['TV+ Reels','/reels'],
+    ['Articles vidéo','/articles-video'],
+    ['Ligne Rouge','/ligne-rouge'],
     ['Podcasts', '/podcasts'],
   ] },
   { label: 'Services', links: [
     ['Rechercher un article', '/recherche'],
-    ['Newsletters', '/newsletters'],
+    ['Suivre sur WhatsApp', '/newsletters'],
     ['Nous contacter', '/contacts'],
   ] },
 ];
@@ -65,7 +64,7 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
             <Link href="/direct" className="direct-btn" aria-current={active('/direct')} onClick={close}>
               <span className="direct-dot" /> Direct
             </Link>
-            <button hidden className="header-search-btn" type="button"
+            <button className="header-search-btn" type="button"
               aria-label={panel === 'search' ? 'Fermer la recherche' : 'Rechercher'}
               aria-expanded={panel === 'search'} aria-controls="site-search-form" onClick={() => toggle('search')}>
               {panel === 'search' ? <X size={19} /> : <Search size={19} />}

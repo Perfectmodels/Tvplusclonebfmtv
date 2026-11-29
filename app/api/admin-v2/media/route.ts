@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { del, put } from '@vercel/blob';
 import { BLOB_MEDIA_BUCKET, getExternalMediaUrl } from '../../../../lib/media-url';
-import { requireV2Api } from '../../../../lib/auth/v2-admin';
+import { requireV2Api,requireV2AnyApi } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute, ok, created } from '../../../../lib/api/response';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
 export const dynamic='force-dynamic';
@@ -28,7 +28,7 @@ function asPublic(db:Awaited<ReturnType<typeof requireV2Api>>['db'], item:{
 }
 
 export const GET=handleRoute(async(request:NextRequest)=>{
-  const {actor,db}=await requireV2Api('articles.read_all');
+  const {actor,db}=await requireV2AnyApi(['articles.read_all','media.upload','shows.manage']);
   const params=request.nextUrl.searchParams;
   const page=Math.min(500,Math.max(1,Number(params.get('page'))||1));
   const size=Math.min(60,Math.max(1,Number(params.get('pageSize'))||32));

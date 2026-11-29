@@ -6,6 +6,7 @@ import {parseJson,emailSchema} from '../../../../lib/api/validate';
 import {createAuthClient} from '../../../../lib/auth/server';
 import {safeReturnPath} from '../../../../lib/auth/return-path';
 import {clearRecovery} from '../../../../lib/auth/recovery';
+import {canEnterAdmin} from '../../../../lib/admin-v2/workspaces';
 import {clearSession} from '../../../../lib/auth/session';
 export const dynamic='force-dynamic';
 const schema=z.object({email:emailSchema,password:z.string().min(6).max(200),next:z.string().max(1000).optional()});
@@ -32,7 +33,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
  await clearSession();await clearRecovery();
  if(typeof data.user.app_metadata?.tvplus_pending_role==='string')return ok({next:'/premiere-connexion'});
  const permissions=role.data.permissions as string[];
- const editorial=permissions.some(p=>['articles.read_all','settings.manage','shows.manage','schedule.manage','users.manage','roles.manage'].includes(p))||['admin','super_admin'].includes(profile.role);
+ const editorial=canEnterAdmin(permissions);
  const next=safeReturnPath(input.next,editorial?'/admin':'/compte');
  return ok({id:data.user.id,email:data.user.email,next:next.startsWith('/admin')&&!editorial?'/compte':next});
 });

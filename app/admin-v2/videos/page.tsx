@@ -11,7 +11,7 @@ export const metadata = {
 
 export default async function VideosLibraryPage() {
   const actor = await getV2Actor();
-  if (!actor) redirect('/connexion?next=/admin-v2/videos');
+  if (!actor) redirect('/connexion?next=/admin/videos');
   if (!sproutPermissions().some(permission => actor.permissions.includes(permission))) redirect('/acces-refuse');
 
   return <div className="studio-shell">

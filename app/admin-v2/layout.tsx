@@ -1,6 +1,7 @@
 import ToastProvider from '../../components/admin/ToastProvider';
 import V2AdminShell from '../../components/admin/V2AdminShell';
 import { getV2Actor, hasV2Permission } from '../../lib/auth/v2-admin';
+import {canEnterAdmin} from '../../lib/admin-v2/workspaces';
 import { redirect } from 'next/navigation';
 import './admin-v2.css';
 import './regie.css';
@@ -10,6 +11,6 @@ export const metadata = { title: 'Administration — TV+ Afrique', robots: { ind
 export default async function AdminV2Layout({children}:{children:React.ReactNode}) {
   const actor = await getV2Actor();
   if (!actor) redirect('/connexion?next=/admin');
-  if (!['articles.read_all','settings.manage','shows.manage','schedule.manage','users.manage','roles.manage','studio.reel_manage','studio.podcast_manage','studio.reportage_manage'].some(p=>hasV2Permission(actor,p))) redirect('/acces-refuse');
+  if(!canEnterAdmin(actor.permissions))redirect('/acces-refuse');
   return <ToastProvider><V2AdminShell role={actor.role} email={actor.email} permissions={actor.permissions}>{children}</V2AdminShell></ToastProvider>;
 }

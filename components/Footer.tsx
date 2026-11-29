@@ -5,7 +5,7 @@ import { categories as staticCategories } from '../lib/data';
 import { categoryHref } from '../lib/categories';
 
 const watchLinks = [
-  { label: 'Émissions et replays', href: '/replay-emissions' },
+  { label: 'Émissions et replays', href: '/replays' },
   { label: 'Grille des programmes', href: '/programme-tv' }, {label:'TV+ Reels',href:'/reels'},{label:'Ligne Rouge',href:'/ligne-rouge'},
   { label: 'Espace vidéo', href: '/videos' },
   { label: 'Podcasts', href: '/podcasts' },
@@ -61,7 +61,6 @@ export default function Footer({ categories = staticCategories }: { categories?:
             <h2 id="footer-actualites">L’actualité</h2>
             <FooterLinks links={[
               { label: 'Dernières actualités', href: '/actualites' },
-              { label: 'Toutes les actualités', href: '/actualites' },
               ...topics,
             ]} />
             <Link className="footer-all-topics" href="/rubriques">
