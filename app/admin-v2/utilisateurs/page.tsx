@@ -14,8 +14,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   return <div className="v2-newsroom-page">
     <header className="v2-newsroom-page-header"><h1>Utilisateurs et rôles</h1></header>
     {canManageUsers && canManageRoles && <nav className="v2-section-nav" aria-label="Gestion des accès">
-      <Link href="/admin-v2/utilisateurs" aria-current={!roles ? 'page' : undefined}>Utilisateurs</Link>
-      <Link href="/admin-v2/utilisateurs?vue=roles" aria-current={roles ? 'page' : undefined}>Rôles et permissions</Link>
+      <Link href="/admin/utilisateurs" aria-current={!roles ? 'page' : undefined}>Utilisateurs</Link>
+      <Link href="/admin/utilisateurs?vue=roles" aria-current={roles ? 'page' : undefined}>Rôles et permissions</Link>
     </nav>}
     {roles ? <RoleManagement /> : <UserManagement actorId={actor.id} />}
   </div>;

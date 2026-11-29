@@ -24,4 +24,4 @@ export async function middleware(request:NextRequest){
  await db.auth.getUser();
  return response;
 }
-export const config={matcher:['/admin/:path*','/admin-v2/:path*','/compte/:path*','/direct/paiement/:path*','/direct/recette/:path*','/connexion','/inscription','/reinitialiser-mot-de-passe']};
+export const config={matcher:['/admin/:path*','/admin-v2/:path*','/compte/:path*','/direct/paiement/:path*','/direct/recette/:path*','/connexion','/inscription','/reinitialiser-mot-de-passe','/premiere-connexion']};

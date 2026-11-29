@@ -30,6 +30,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   await db.auth.signOut({scope:'local'});throw new ApiError('Profil inactif ou permissions indisponibles.',403,'UNAUTHORIZED');
  }
  await clearSession();await clearRecovery();
+ if(typeof data.user.app_metadata?.tvplus_pending_role==='string')return ok({next:'/premiere-connexion'});
  const permissions=role.data.permissions as string[];
  const editorial=permissions.some(p=>['articles.read_all','settings.manage','shows.manage','schedule.manage','users.manage','roles.manage'].includes(p))||['admin','super_admin'].includes(profile.role);
  const next=safeReturnPath(input.next,editorial?'/admin':'/compte');
