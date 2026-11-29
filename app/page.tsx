@@ -121,14 +121,13 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const whatsappHref=/^[1-9]\d{7,14}$/.test(whatsappNumber)?'https://wa.me/'+whatsappNumber+'?text='+encodeURIComponent('Bonjour TV+ Afrique, je souhaite contacter la rédaction.'):null;
  return <>{alert&&<AlertBar title={alert.title} href={articlePath(alert)} time={alert.time}/>}
  <main className="shell">
- <PublicContribution number={whatsappNumber}/>
  <SectionHeading id="home-top-stories-title" title="À la une" moreHref="/actualites" moreLabel="Toutes les actualités"/>
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">
    {hero?<StoryCard story={hero} variant="hero"/>:<p className="empty-state" role={result?'status':'alert'}>{result?'Les actualités à la une seront bientôt disponibles.':'Le chargement des articles a échoué. Réessayez dans quelques instants.'} <a href="/actualites">Voir les dernières actualités</a></p>}
    <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/><FilActuFeed items={feed} total={Math.max(0,(result?.total??articles.length)-excluded.length)} excludeSlugs={excluded}/></section>
   </div>
-  <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense></aside>
+  <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense><PublicContribution number={whatsappNumber}/></aside>
  </div>
  <div className="home-category-stack">{sections}</div>
  <section className="category-block" aria-label="Grille des programmes"><SectionHeading title="Grille des programmes" moreHref="/programme-tv" moreLabel="Voir les horaires"/><p>Retrouvez les émissions et les rendez-vous à l’antenne de TV+ Afrique.</p><div className="rubrique-chips"><Link href="/programme-tv">Consulter la grille TV</Link><Link href="/replay-emissions">Toutes les émissions et leurs replays</Link></div></section>
