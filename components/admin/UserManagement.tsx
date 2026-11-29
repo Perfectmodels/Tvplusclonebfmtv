@@ -17,14 +17,21 @@ export default function UserManagement({ actorId }: { actorId: string }) {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const [accountsResponse, rolesResponse] = await Promise.all([
-      fetch('/api/admin-v2/users', { cache: 'no-store' }),
-      fetch('/api/admin-v2/users?roles=1', { cache: 'no-store' }),
+    const read = async (url: string, label: string) => {
+      const response = await fetch(url, { cache: 'no-store' });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body?.error?.message ?? label);
+      return body.data.items;
+    };
+    const [accountsResult, rolesResult] = await Promise.allSettled([
+      read('/api/admin-v2/users', 'Utilisateurs indisponibles.'),
+      read('/api/admin-v2/users?roles=1', 'Rôles indisponibles.'),
     ]);
-    const [accountsBody, rolesBody] = await Promise.all([accountsResponse.json(), rolesResponse.json()]);
-    if (!accountsResponse.ok || !rolesResponse.ok) throw new Error('Impossible de charger les utilisateurs et leurs rôles.');
-    setAccounts(accountsBody.data.items);
-    setRoles(rolesBody.data.items);
+    if (accountsResult.status === 'fulfilled') setAccounts(accountsResult.value);
+    if (rolesResult.status === 'fulfilled') setRoles(rolesResult.value);
+    const failures = [accountsResult, rolesResult].flatMap(result =>
+      result.status === 'rejected' ? [result.reason instanceof Error ? result.reason.message : 'Chargement impossible.'] : []);
+    setMessage(failures.join(' '));
   }, []);
 
   useEffect(() => {
