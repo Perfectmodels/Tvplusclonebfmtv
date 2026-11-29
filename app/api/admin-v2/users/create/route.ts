@@ -21,7 +21,7 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  const admin=createAccountAdmin();
  const temporaryPassword=randomBytes(24).toString('base64url')+'!7aA';
  // The auth trigger creates a reader profile. Staff rights are granted only after setup.
- const {data,error}=await admin.auth.admin.createUser({email,password:temporaryPassword,email_confirm:true,user_metadata:{full_name:p.fullName},app_metadata:{tvplus_pending_role:p.role}});
+ const {data,error}=await admin.auth.admin.createUser({email,password:temporaryPassword,email_confirm:true,user_metadata:{full_name:p.fullName},app_metadata:{tvplus_managed_account:true,tvplus_pending_role:p.role}});
  if(error||!data.user)throw new ApiError(error?.code==='email_exists'||error?.code==='user_already_exists'?'Cette adresse est déjà utilisée.':'Création du compte impossible.',error?.code==='email_exists'||error?.code==='user_already_exists'?409:503,error?.code==='email_exists'||error?.code==='user_already_exists'?'CONFLICT':'UNAVAILABLE');
  const id=data.user.id;
  const {data:profile,error:profileError}=await admin.from('profiles').select('id,role,is_active').eq('id',id).maybeSingle();

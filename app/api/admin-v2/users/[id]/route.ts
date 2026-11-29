@@ -18,6 +18,7 @@ export const PATCH=handleRoute(async(req:NextRequest,{params}:Context)=>{
  const admin=createAccountAdmin(),auth=await admin.auth.admin.getUserById(id);
  if(auth.error||!auth.data.user)throw new ApiError('Compte Auth indisponible.',503,'UNAVAILABLE');
  const pending=auth.data.user.app_metadata?.tvplus_pending_role;
+ if(pending==='admin'&&actor.role!=='super_admin')throw new ApiError('Modification interdite.',403,'UNAUTHORIZED');
  if(p.role&&typeof pending==='string')throw new ApiError('Le compte doit terminer sa première connexion avant un changement de rôle.',409,'CONFLICT');
  if(p.role){const {data:role}=await db.from('roles').select('key').eq('key',p.role).maybeSingle();if(!role)throw new ApiError('Rôle inconnu.',400);}
  const {data:updated,error:updateError}=await db.from('profiles').update(p).eq('id',id).select('id,full_name,role,is_active').maybeSingle();

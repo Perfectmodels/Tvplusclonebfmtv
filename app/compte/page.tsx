@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Breadcrumb from '../../components/Breadcrumb';
+import ProfileNameForm from '../../components/auth/ProfileNameForm';
 import LogoutButton from '../../components/auth/LogoutButton';
 import { getProfile, requireUser } from '../../lib/auth/server';
 
@@ -28,6 +29,7 @@ export default async function ComptePage() {
           <div><dt>Membre depuis</dt><dd>{profile?.created_at ? new Date(profile.created_at).toLocaleDateString('fr-FR') : '—'}</dd></div>
           <div><dt>Identifiant</dt><dd className="account-id">{profile?.id}</dd></div>
         </dl>
+        <ProfileNameForm fullName={profile?.full_name??''}/>
         <div className="account-actions">
           <Link href="/direct" className="not-found-secondary">Accéder au direct</Link>
           <Link href="/direct/paiement" className="not-found-secondary">Mes paiements et accès au direct</Link>

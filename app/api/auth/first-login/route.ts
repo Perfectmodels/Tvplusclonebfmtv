@@ -1,5 +1,6 @@
 import {NextRequest} from 'next/server';
 import {z} from 'zod';
+import {randomUUID} from 'node:crypto';
 import {createAuthClient} from '../../../../lib/auth/server';
 import {createAccountAdmin} from '../../../../lib/auth/account-admin';
 import {ApiError,handleRoute,ok} from '../../../../lib/api/response';
@@ -30,7 +31,7 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  if(signedOut.error)throw new ApiError('Mot de passe modifié. Reconnectez-vous pour terminer l’activation.',503,'UNAVAILABLE');
  const {data:activated,error:activationError}=await admin.from('profiles').update({role}).eq('id',user.id).eq('is_active',true).eq('role','reader').select('id').maybeSingle();
  if(activationError||!activated)throw new ApiError('Activation indisponible. Reconnectez-vous avec votre nouveau mot de passe.',503,'UNAVAILABLE');
- const cleared=await admin.auth.admin.updateUserById(user.id,{app_metadata:{tvplus_pending_role:null}});
+ const cleared=await admin.auth.admin.updateUserById(user.id,{app_metadata:{tvplus_pending_role:null,tvplus_activation_id:randomUUID()}});
  if(cleared.error){
   await admin.from('profiles').update({role:'reader'}).eq('id',user.id).eq('role',role);
   throw new ApiError('Activation incomplète. Reconnectez-vous pour réessayer.',503,'UNAVAILABLE');
