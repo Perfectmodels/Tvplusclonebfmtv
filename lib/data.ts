@@ -11,6 +11,7 @@ export type StoryKind = 'live' | 'alert' | 'video' | 'direct';
 export type Story = {
   slug: string;
   shortId?: string;
+  legacyId?: string;
   category: string;
   title: string;
   summary: string;
