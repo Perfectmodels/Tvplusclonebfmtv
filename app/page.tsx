@@ -14,9 +14,9 @@ import SectionHeading from '../components/SectionHeading';
 import StoryCard from '../components/StoryCard';
 import CategoryNewsCarousel from '../components/CategoryNewsCarousel';
 import HomeMediaStrip from '../components/HomeMediaStrip';
-import {parseVideoUrl} from '../lib/video/providers';
+import ProgramGrid from '../components/video/ProgramGrid';
 import RedLineStrip from '../components/RedLineStrip';
-import {listArticles,getCategories,getPrograms,getEpisodes} from '../lib/db/repository';
+import {listArticles,getCategories,getPrograms} from '../lib/db/repository';
 import {readHomeConfig,type HomeBlock} from '../lib/editorial/home-config';
 import {homeMediaCatalog} from '../lib/media/catalog';
 import {listRedLine,type RedLineItem} from '../lib/media/red-line';
@@ -38,21 +38,19 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const result=await listArticles({search:q,pageSize:q?30:200}).catch(error=>{console.error('[home] article catalogue unavailable',{type:error instanceof Error?error.name:'unknown'});return null;});
  const articles=result?.items??[];
  if(q)return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state" role={result?'status':'alert'}>{result?'Aucune actualité disponible pour cette recherche.':'La recherche est momentanément indisponible. Réessayez.'}</p>}</section></main>;
- const [cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
-  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
+ const [cats,ads,media,programs,layout,redLine,videoFeed]=await Promise.all([
+  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
  ]);
  const categories=cats.data;
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));
- const line=programs.data.find(p=>p.slug==='ligne-rouge'||p.name.toLowerCase().trim()==='ligne rouge');
- const replay=()=>episodes.data.filter(e=>Boolean(parseVideoUrl(e.videoUrl))&&(!line||e.programId!==line.id)).slice(0,8).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+encodeURIComponent(e.id),meta:e.duration,source:e.videoUrl}));
- const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,replays=replay(),reports=catalog('reportage'),podcasts=catalog('podcast');
- type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[]};
+ const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,reports=catalog('reportage'),podcasts=catalog('podcast');
+ type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[];programGrid?:boolean};
  const stripMap: Record<HomeBlock,Strip>={
   reels:{title:'TV+ Reels',href:'/reels',items:reels,vertical:true,emptyMessage:'Aucun Reel publié pour le moment.'},
   'ligne-rouge':{title:'Ligne Rouge',href:'/ligne-rouge',items:[],redLine:true,redLineItems:lineItems,emptyMessage:'Aucun numéro publié pour le moment.'},
-  replays:{title:'À revoir en replay',href:'/replays',items:replays,emptyMessage:'Aucun replay disponible pour le moment.'},
+  replays:{title:'Les émissions TV+ Afrique',href:'/replays',items:[],programGrid:true},
   reportages:{title:'Reportages TV+',href:'/videos',items:reports,emptyMessage:'Aucun reportage publié pour le moment.'},
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true,emptyMessage:'Aucun podcast publié pour le moment.'}
  };
@@ -102,10 +100,12 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   if(videos.length){
    const strip=videos.shift()!;
    const anchor=videoIndex===0?'espace-video':'video'+strip.href.replace('/','-');
-   if(strip.redLine){
+   if(strip.programGrid){
+    appendContent(<section key={strip.href} id={anchor} className="category-block" aria-label={strip.title}><SectionHeading title={strip.title} moreHref="/replays" moreLabel="Toutes les émissions"/><ProgramGrid programs={programs.data}/></section>);
+   }else if(strip.redLine){
     appendContent(<RedLineStrip key={strip.href} id={anchor} title={strip.title} href={strip.href} items={strip.redLineItems??[]} emptyMessage={strip.emptyMessage}/>);
    }else{
-    const {redLine:_redLine,redLineItems:_items,...props}=strip;
+    const {redLine:_redLine,redLineItems:_items,programGrid:_programGrid,...props}=strip;
     appendContent(<HomeMediaStrip key={strip.href} {...props} id={anchor}/>);
    }
    videoIndex+=1;
