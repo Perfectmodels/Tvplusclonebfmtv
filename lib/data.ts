@@ -15,6 +15,7 @@ export type Story = {
   title: string;
   summary: string;
   image: string;
+  imageBackup?: string;
   time: string;
   kind?: StoryKind;
   featured?: boolean;
