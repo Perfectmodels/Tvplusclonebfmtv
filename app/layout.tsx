@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { canonicalSiteUrl } from '../lib/articles/site-url';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import NotificationProvider from '../components/notifications/NotificationProvider';
@@ -14,10 +15,12 @@ import './chatbot.css';
 import '../components/ui/feedback.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tvplusclonebfmtv.vercel.app'),
+  metadataBase: new URL(canonicalSiteUrl()),
   alternates:{types:{'application/rss+xml':'/rss.xml'}},
   applicationName: 'TV+ Afrique',
-  openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website' },
+  robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large' } },
+  twitter: { card: 'summary_large_image' },
+  openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website', title: 'TV+ Afrique — L’actualité du Gabon en continu', description: 'Actualité du Gabon et de l’Afrique, vidéos, replays et direct.' },
   title: 'TV+ Afrique — L’actualité du Gabon en continu',
   description:
     'Actualités, décryptages, vidéos et direct au Gabon : politique, société, économie, sport et international sur TV+ Afrique.',
