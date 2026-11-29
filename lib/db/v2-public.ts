@@ -226,6 +226,7 @@ export const getV2Episodes = unstable_cache(async (limit = 24, showId?: string, 
 }, ['v2-public-episodes'], { revalidate: 120, tags: ['public-episodes'] });
 
 export const getV2Schedule = unstable_cache(async () => {
+ try {
   const { data, error } = await client().from('program_slots')
     .select('weekday,start_time,title,kind').order('weekday').order('start_time').limit(300)
     .then(result => result, () => ({data:null, error:true}));
@@ -235,6 +236,9 @@ export const getV2Schedule = unstable_cache(async () => {
     category: p.kind, live: false,
   }));
   return { data: rows.length ? rows : officialSchedule, source: 'supabase' as const };
+ } catch {
+  return { data: officialSchedule, source: 'supabase' as const };
+ }
 }, ['v2-public-schedule'], { revalidate: 600, tags: ['public-schedule'] });
 
 export async function searchV2(query: string) {
