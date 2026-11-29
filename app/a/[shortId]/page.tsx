@@ -10,16 +10,8 @@ export const revalidate = 60;
 
 type Params = { params: Promise<{ shortId: string }> };
 
-export async function generateStaticParams() {
-  // Le catalogue MySQL peut être indisponible pendant le build (variable d'environnement
-  // absente ou API LWS non joignable). Avec `revalidate`, Next génère les pages à la demande.
-  try {
-    const { items } = await listArticles({ pageSize: 48 });
-    return items.filter((item) => item.shortId).map((item) => ({ shortId: item.shortId! }));
-  } catch {
-    return [];
-  }
-}
+// Generate article pages on first request (ISR), not during the deployment.
+export async function generateStaticParams():Promise<{shortId:string}[]> { return []; }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { shortId } = await params;
