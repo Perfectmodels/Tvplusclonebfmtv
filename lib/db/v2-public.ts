@@ -1,4 +1,5 @@
 import 'server-only';
+import {programArtwork} from '../program-artwork';
 import { getExternalMediaUrl } from '../media-url';
 import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
@@ -195,13 +196,13 @@ export const getV2Programs = unstable_cache(async () => {
     return {
       id: p.id, slug: p.slug, name: p.title, host: p.host_name||'',
       slot: p.schedule_label, category: index.categories.get(p.category_id)?.name ?? 'Émission',
-      image: cover || '/logo.png', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
+      image: cover || programArtwork(p.title,p.slug) || '/logo.png', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
     };
   });
   return { data: programs,
     source: 'supabase' as const,
   };
-}, ['v2-public-programs-v4'], { revalidate: 300, tags: ['public-programs'] });
+}, ['v2-public-programs-v5'], { revalidate: 300, tags: ['public-programs'] });
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';

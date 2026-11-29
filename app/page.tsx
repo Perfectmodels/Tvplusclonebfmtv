@@ -50,7 +50,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const stripMap: Record<HomeBlock,Strip>={
   reels:{title:'TV+ Reels',href:'/reels',items:reels,vertical:true,emptyMessage:'Aucun Reel publié pour le moment.'},
   'ligne-rouge':{title:'Ligne Rouge',href:'/ligne-rouge',items:[],redLine:true,redLineItems:lineItems,emptyMessage:'Aucun numéro publié pour le moment.'},
-  replays:{title:'Les émissions TV+ Afrique',href:'/replays',items:[],programGrid:true},
+  replays:{title:'Replays · Nos émissions',href:'/replays',items:[],programGrid:true},
   reportages:{title:'Reportages TV+',href:'/videos',items:reports,emptyMessage:'Aucun reportage publié pour le moment.'},
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true,emptyMessage:'Aucun podcast publié pour le moment.'}
  };
@@ -101,7 +101,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
    const strip=videos.shift()!;
    const anchor=videoIndex===0?'espace-video':'video'+strip.href.replace('/','-');
    if(strip.programGrid){
-    appendContent(<section key={strip.href} id={anchor} className="category-block" aria-label={strip.title}><SectionHeading title={strip.title} moreHref="/replays" moreLabel="Toutes les émissions"/><ProgramGrid programs={programs.data}/></section>);
+    appendContent(<section key={strip.href} id={anchor} className="category-block" aria-label={strip.title}><SectionHeading title={strip.title} moreHref="/replays" moreLabel="Toutes les émissions"/><ProgramGrid programs={programs.data} horizontal/></section>);
    }else if(strip.redLine){
     appendContent(<RedLineStrip key={strip.href} id={anchor} title={strip.title} href={strip.href} items={strip.redLineItems??[]} emptyMessage={strip.emptyMessage}/>);
    }else{

@@ -7,7 +7,7 @@ import { absoluteUrl, validDate, isIndexable } from '../lib/seo/public-feeds';
 import { GABON_PROVINCES } from '../lib/editor/countries';
 import { unstable_cache } from 'next/cache';
 
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 const PAGE_SIZE = 200;
 const cachedArticles = unstable_cache(async () => {
   const articles: Awaited<ReturnType<typeof listArticles>>['items'] = [];

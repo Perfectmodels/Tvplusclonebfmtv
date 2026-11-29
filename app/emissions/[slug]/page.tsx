@@ -6,7 +6,7 @@ import LegacyCoverImage from '../../../components/LegacyCoverImage';
 import ReplayCatalog from '../../../components/video/ReplayCatalog';
 import { getPrograms } from '../../../lib/db/repository';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function EmissionPage({
   params,
@@ -38,7 +38,7 @@ export default async function EmissionPage({
       {!program.introVideoUrl && <figure className="tvplus-program-detail-poster"><LegacyCoverImage src={program.image} alt={program.name} /></figure>}
       <ShowIntro title={program.name} url={program.introVideoUrl} poster={program.image}/>
       <section className="editorial-section" aria-label="Épisodes de l'émission">
-        <div className="section-head has-rule"><h2>Les épisodes</h2></div>
+        <div className="section-head has-rule"><h2>Tous les replays de {program.name}</h2></div>
         <ReplayCatalog programs={[program]} show={program} page={page} path={'/emissions/' + encodeURIComponent(slug)} />
       </section>
       <p><Link href="/replay-emissions" className="direct-cta">Toutes les émissions TV+</Link></p>
