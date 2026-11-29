@@ -26,3 +26,12 @@ test('le maillage interne distingue les liens sources', () => {
     link('https://media.test/'), link('https://source.test/communique')] };
   assert.deepEqual(seoDocumentMetrics(doc, 'https://media.test'), { headings: 1, internalLinks: 2, sources: 1 });
 });
+
+import { articlePath } from '../lib/articles/urls.ts';
+
+test('préserve les URL historiques et les codes des nouveaux articles', () => {
+  assert.equal(articlePath({slug:'article',shortId:'abc12345',legacyId:'20877'}), '/a/20877');
+  assert.equal(articlePath({slug:'article',shortId:'abc12345'}), '/a/abc12345');
+  assert.equal(articlePath({slug:'article',shortId:'abc12345',legacyId:'invalid'}), '/a/abc12345');
+  assert.equal(articlePath({slug:'article'}), '/article/article');
+});
