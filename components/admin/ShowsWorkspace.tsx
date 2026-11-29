@@ -77,7 +77,7 @@ export default function ShowsWorkspace({canSchedule}:{canSchedule:boolean}){
  return <div className="v2-regie">
   <header className="v2-head"><div><p className="v2-newsroom-eyebrow">ANTENNE · PROGRAMMES TV+</p><h1 className="v2-title">Gestion des émissions</h1>
    <p className="v2-lede">Pilotez les fiches programmes, présentateurs, créneaux, visuels et replays associés.</p></div>
-   <Link href="/replay-emissions" target="_blank" className="admin-btn admin-btn-ghost">Voir les émissions <ExternalLink size={15}/></Link></header>
+   <Link href="/replays" target="_blank" className="admin-btn admin-btn-ghost">Voir les émissions <ExternalLink size={15}/></Link></header>
   <div className="v2-regie-summary"><div className="v2-card"><Tv size={22}/><p>Émissions</p><strong>{items.length}</strong></div>
    <div className="v2-card"><Tv size={22}/><p>Affichées sur le site</p><strong>{items.filter(x=>x.is_active).length}</strong></div>
    <div className="v2-card"><CalendarDays size={22}/><p>Épisodes associés</p><strong>{Object.values(episodeCounts).reduce((a,b)=>a+b,0)}</strong></div></div>
@@ -99,7 +99,7 @@ export default function ShowsWorkspace({canSchedule}:{canSchedule:boolean}){
     </div>}</section>
    <section className="v2-card"><h2 className="v2-panel-title">{editing?'Configurer l’émission':'Ajouter une émission'}</h2>
     {selected&&<nav className="v2-workspace-tabs" aria-label={'Gestion '+selected.title}>{(['info','replays',...(canSchedule?['schedule']:[])] as const).map(t=><button key={t} type="button" disabled={uploading||busy} aria-pressed={tab===t} onClick={()=>setTab(t as 'info'|'replays'|'schedule')}>{t==='info'?'Informations et couverture':t==='replays'?'Replays':'Horaires'}</button>)}</nav>}
-    <form onSubmit={save} hidden={tab!=='info'}>
+    <form onSubmit={save} style={tab!=='info'?{display:'none'}:undefined}>
      <label className="v2-field"><span>Nom du programme *</span><input required minLength={3} maxLength={130} value={form.title} onChange={e=>{const title=e.target.value;setForm(f=>({...f,title,slug:editing?f.slug:slugify(title)}))}}/></label>
      <label className="v2-field"><span>Identifiant du lien</span><input required maxLength={100} disabled={Boolean(editing)} value={form.slug} onChange={e=>field('slug',slugify(e.target.value))}/></label>
      <label className="v2-field"><span>Accroche</span><input maxLength={200} value={form.tagline} onChange={e=>field('tagline',e.target.value)}/></label>

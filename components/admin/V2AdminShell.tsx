@@ -24,7 +24,7 @@ export default function V2AdminShell({children,role,email,permissions}:{
 }) {
   const [open,setOpen]=useState(false);
   const notifications=useNotifications();
-  const pathname=usePathname();
+  const pathname=usePathname().replace(/^\/admin-v2(?=\/|$)/,'/admin');
   const router=useRouter();
   const groups=visibleWorkspaces(permissions);
   const activeLink=activeAdminLink(pathname,groups);
@@ -54,8 +54,6 @@ export default function V2AdminShell({children,role,email,permissions}:{
             <button type="button" className={'v2-workspace-toggle'+(active?' is-active':'')} aria-expanded={show} aria-controls={'work-'+group.id} onClick={()=>setExpanded(show?null:group.id)}><Icon size={19}/><span>{group.label}</span><ChevronDown size={15} className={show?'is-expanded':''}/></button>
             {show&&<div className="v2-workspace-sublinks" id={'work-'+group.id}>{group.links.map(link=><Link key={link.href} href={link.href} prefetch={false} onClick={()=>setOpen(false)} aria-current={activeLink?.href===link.href?'page':undefined} className={'v2-nav-item'+(activeLink?.href===link.href?' is-active':'')}>{link.label}</Link>)}</div>}
           </div>;
-        })}
-          </div>:null;
         })}
       </nav>
       <div className="v2-sidebar-bottom">
