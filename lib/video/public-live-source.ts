@@ -1,5 +1,6 @@
 export type PublicLiveSource = {
   enabled: boolean;
+  replay?: boolean;
   mode: 'hls' | 'iframe';
   hlsUrl: string;
   embedUrl: string;
@@ -9,7 +10,7 @@ export type PublicLiveSource = {
   standbyMessage: string;
 };
 
-/** L'absence de diffusion configurée ne déclenche jamais un flux de secours. */
+/** État de secours si aucun lecteur compatible n’est disponible. */
 export const offlineLiveSource: PublicLiveSource = {
   enabled: false,
   mode: 'iframe',
@@ -39,6 +40,7 @@ export function resolvePublicLiveSource(config: unknown): PublicLiveSource {
   }
   return {
     enabled: true,
+    replay: value.replay === true,
     mode: embedUrl ? 'iframe' : 'hls',
     hlsUrl,
     embedUrl,
