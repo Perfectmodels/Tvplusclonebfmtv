@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Clock3 } from 'lucide-react';
+import LegacyCoverImage from './LegacyCoverImage';
 
 export type BrowseItem = {
   id: string;
@@ -54,7 +55,7 @@ export default function MediaBrowser({
             const content = (
               <>
                 <span className="media-image">
-                  {item.image && <img src={item.image} alt="" loading="lazy" decoding="async" />}
+                  <LegacyCoverImage src={item.image} backup="/logo.png" alt={variant === 'program' ? item.title : ''} loading="lazy" decoding="async" style={(!item.image || item.image === '/logo.png') ? {objectFit:'contain',backgroundColor:'#edf2f8'} : undefined} />
                   <span className="media-duration">
                     {variant === 'audio' ? <Clock3 size={13} /> : null} {item.meta}
                   </span>
