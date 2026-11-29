@@ -73,6 +73,26 @@ export default function V2ArticleEditor({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleLocal, setScheduleLocal] = useState(()=>new Date(Date.now()+2*60*60_000).toISOString().slice(0,16));
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiProposal, setAiProposal] = useState('');
+  const [aiOriginal, setAiOriginal] = useState('');
+  async function assist(action: string) {
+    if (!content.text.trim() || aiBusy) return;
+    setAiBusy(true); setError(''); setAiProposal(''); setAiOriginal(content.text);
+    try {
+      const response = await fetch('/api/admin-v2/articles/assist', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,text:content.text})});
+      const result = await response.json();
+      if (!response.ok || typeof result.data?.text !== 'string') throw new Error(result.error?.message || 'Assistant indisponible');
+      setAiProposal(result.data.text);
+    } catch(e) { setError(e instanceof Error ? e.message : 'Erreur IA'); }
+    finally { setAiBusy(false); }
+  }
+  function applyAi() {
+    if (!canEdit || content.text !== aiOriginal) { setError('Le texte a changé. Relancez la correction.'); return; }
+    if (!window.confirm('Remplacer le corps par la proposition en texte brut ? Les mises en forme et médias intégrés seront retirés.')) return;
+    const json = {type:'doc',content:aiProposal.split(/\n+/).filter(Boolean).map(text=>({type:'paragraph',content:[{type:'text',text}]}))};
+    setInitialJson(json); setContent({json,text:aiProposal,words:aiProposal.trim().split(/\s+/).length}); setDirty(true); setAiProposal('');
+  }
   const [publicationDate, setPublicationDate] = useState<string|null>(null);
 
   useEffect(() => {
@@ -424,6 +444,14 @@ export default function V2ArticleEditor({
                 {validVideo && <div style={{maxWidth:'100%',marginTop:12}}><p>Plateforme : {validVideo.platform === 'youtube' ? 'YouTube' : 'Facebook'}</p><ReplayEmbed key={validVideo.url} title={form.title || 'Reportage vidéo'} url={validVideo.url} thumbnail={cover?.url}/></div>}
                 {form.video_url && canEdit && <button type="button" className="v2-compose-button secondary" onClick={()=>setField('video_url','')}>Retirer la vidéo</button>}
               </div>
+              {canEdit && <div className="v2-card" style={{marginBottom:16}}>
+                <strong>Assistant rédactionnel OpenAI</strong>
+                <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>
+                  {Object.entries({correct:'Corriger les fautes',improve:'Améliorer',rewrite:'Reformuler',expand:'Développer',shorten:'Raccourcir'}).map(([action,label])=><button key={action} type="button" className="v2-compose-button secondary" disabled={aiBusy || !content.text.trim()} onClick={()=>void assist(action)}>{label}</button>)}
+                </div>
+                {aiBusy && <p role="status">Analyse en cours…</p>}
+                {aiProposal && <div><label className="v2-field"><span>Proposition à relire</span><textarea rows={12} value={aiProposal} onChange={e=>setAiProposal(e.target.value)}/></label><button type="button" className="v2-compose-button secondary" onClick={applyAi}>Appliquer au corps</button> <button type="button" className="v2-compose-button secondary" onClick={()=>setAiProposal('')}>Annuler</button></div>}
+              </div>}
               <TiptapEditor initialJson={initialJson} editable={canEdit}
                 onChange={value => { setContent(value); setDirty(true); }}
                 autosaveHint="Sauvegarde manuelle · Ctrl/⌘ + S" />
