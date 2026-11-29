@@ -7,30 +7,35 @@ import { absoluteUrl, validDate, isIndexable } from '../lib/seo/public-feeds';
 import { GABON_PROVINCES } from '../lib/editor/countries';
 import { unstable_cache } from 'next/cache';
 
+// Generate on demand, not during Next.js static build; data remains cached.
+export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 1000;
 const cachedArticles = unstable_cache(async () => {
   const articles: Awaited<ReturnType<typeof listArticles>>['items'] = [];
-  for (let page = 1; page <= 245; page++) {
-    const result = await listArticles({page,pageSize:PAGE_SIZE});
-    if (result.source === 'static') throw new Error('Source éditoriale indisponible');
-    articles.push(...result.items);
-    if (result.items.length < PAGE_SIZE || page * PAGE_SIZE >= result.total) break;
+  const first = await listArticles({page:1,pageSize:PAGE_SIZE});
+  if (first.source === 'static') throw new Error('Source éditoriale indisponible');
+  articles.push(...first.items);
+  const pageCount = Math.min(49, Math.ceil(first.total / PAGE_SIZE));
+  for (let page = 2; page <= pageCount; page += 4) {
+    const pages = await Promise.all(Array.from({length:Math.min(4,pageCount-page+1)},(_,i)=>listArticles({page:page+i,pageSize:PAGE_SIZE})));
+    for (const result of pages) {
+      if (result.source === 'static') throw new Error('Source éditoriale indisponible');
+      articles.push(...result.items);
+    }
   }
   return articles;
-}, ['seo-general-sitemap-v1'], {revalidate:3600,tags:['public-articles']});
+}, ['seo-general-sitemap-v2'], {revalidate:3600,tags:['public-articles']});
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = await getSiteUrl();
-  // Le sitemap est généré au build : ne jamais faire échouer la compilation si
-  // l'API éditoriale LWS n'est pas encore joignable. Un prochain build/regénération
-  // (revalidate) reprendra le catalogue complet.
+  // Le catalogue est chargé à la demande et conservé en cache.
   const [{ data: categories }, { data: programs }] = await Promise.all([
     getCategories().catch(() => ({ data: [] as Awaited<ReturnType<typeof getCategories>>['data'] })),
     getPrograms().catch(() => ({ data: [] as Awaited<ReturnType<typeof getPrograms>>['data'] })),
   ]);
 
-  const articles = await cachedArticles().catch(() => []);
+  const articles = await cachedArticles();
 
   const staticRoutes = [
     '', '/actualites', '/rubriques', '/direct', '/videos', '/replay-emissions', '/replays',
