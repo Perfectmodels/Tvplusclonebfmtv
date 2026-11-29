@@ -13,7 +13,7 @@ const watchLinks = [
 
 const serviceLinks = [
   { label: 'Rechercher un article', href: '/recherche' },
-  { label: 'Newsletters', href: '/newsletters' },
+  { label: 'Suivre sur WhatsApp', href: '/newsletters' },
   { label: 'Nous contacter', href: '/contacts' },
 ];
 

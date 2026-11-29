@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { permanentRedirect, notFound } from 'next/navigation';
 import { getArticleBySlug, listArticles } from '../../../lib/db/repository';
+import {articlePath} from '../../../lib/articles/urls';
 import { getSiteUrl } from '../../../lib/articles/site-url';
 import ArticleView from '../../../components/article/ArticleView';
 import {getV2ArticleReadCount} from '../../../lib/db/v2-public';
@@ -12,9 +13,9 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const { item } = await getArticleBySlug(slug);
-  if (!item) return { title: 'Article introuvable — TV+ Afrique' };
+  if (!item) return { title: 'Article introuvable — TV+ Afrique',robots:{index:false,follow:false} };
   const base = await getSiteUrl();
-  const url = item.shortId ? `${base}/a/${item.shortId}` : `${base}/article/${slug}`;
+  const url=base+articlePath(item);
   const title = item.seoTitle || item.title;
   const description = item.seoDescription || item.chapter || item.summary;
   return {
@@ -31,11 +32,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** Préserver les anciens liens : redirection permanente vers l'URL canonique courte. */
 export default async function ArticlePage({ params }: Params) {
   const { slug } = await params;
-  const [{ item }, { items }] = await Promise.all([
-    getArticleBySlug(slug), listArticles({ pageSize: 140 }),
-  ]);
-  if (!item) notFound();
-  if (item.shortId) permanentRedirect(`/a/${item.shortId}`);
+  const {item}=await getArticleBySlug(slug);
+  if(!item)notFound();
+  if(item.shortId||item.legacyId)permanentRedirect(articlePath(item));
+  const {items}=await listArticles({category:item.category,pageSize:24,countTotal:false,excludeSlugs:[item.slug]}).catch(()=>({items:[]}));
   const siteUrl = await getSiteUrl();
   const related=relatedBySeo(item,items,4);
   const initialReadCount=item.reads ?? (item.articleId ? await getV2ArticleReadCount(item.articleId) : 0);
@@ -44,7 +44,7 @@ export default async function ArticlePage({ params }: Params) {
       story={item}
       related={related}
       initialReadCount={initialReadCount}
-      shortUrl={`${siteUrl}${item.shortId ? '/a/' + item.shortId : '/article/' + slug}`}
+      shortUrl={siteUrl+articlePath(item)}
     />
   );
 }

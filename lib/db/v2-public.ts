@@ -1,4 +1,5 @@
 import 'server-only';
+import {articlePath} from '../articles/urls';
 import {programArtwork} from '../program-artwork';
 import { getExternalMediaUrl } from '../media-url';
 import { unstable_cache } from 'next/cache';
@@ -30,7 +31,7 @@ export function getTvplusV2PublicClient() { return client(); }
 type V2Category = { id: string; slug: string; name: string };
 type V2Media = { id: string; imgbb_url: string | null; bucket: string; path: string; alt: string; caption: string; credit: string };
 type V2Article = {
-  id: string; slug: string; short_code: string; title: string; excerpt: string; category_id: string; source_cover_url?:string|null;source_author_name?:string|null;
+  id: string; slug: string; short_code: string; source_post_id?:number|null; title: string; excerpt: string; category_id: string; source_cover_url?:string|null;source_author_name?:string|null;
   cover_media_id: string | null; content_html?: string; content_json?: unknown;
   video_url?:string|null;
   status: string; featured: boolean; is_alert: boolean; is_video_article: boolean;
@@ -38,8 +39,8 @@ type V2Article = {
   published_at: string | null; updated_at: string; created_at: string;
   country_code: string; province_slug: string | null; author_id: string;
 };
-const SELECT_ARTICLE_LIST = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,country_code,province_slug,published_at,updated_at,created_at';
-const SELECT_ARTICLE_DETAIL = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,source_author_name,content_html,content_json,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,published_at,updated_at,created_at,country_code,province_slug,author_id,video_url';
+const SELECT_ARTICLE_LIST = 'id,slug,short_code,source_post_id,title,excerpt,category_id,cover_media_id,source_cover_url,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,country_code,province_slug,published_at,updated_at,created_at';
+const SELECT_ARTICLE_DETAIL = 'id,slug,short_code,source_post_id,title,excerpt,category_id,cover_media_id,source_cover_url,source_author_name,content_html,content_json,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,published_at,updated_at,created_at,country_code,province_slug,author_id,video_url';
 
 function imageUrl(media: V2Media | undefined) {
   if (!media) return '';
@@ -49,16 +50,20 @@ function imageUrl(media: V2Media | undefined) {
   return client().storage.from(media.bucket).getPublicUrl(media.path).data.publicUrl;
 }
 
+const categoryRows=unstable_cache(async()=>{
+ const {data,error}=await client().from('categories').select('id,slug,name').order('position');
+ if(error)throw Error(error.message);return (data??[]) as V2Category[];
+},['v2-category-rows-v1'],{revalidate:86400,tags:['public-categories']});
 async function lookups(mediaIds: (string | null)[]) {
   const db = client();
   const unique = Array.from(new Set(mediaIds.filter((id): id is string => Boolean(id))));
   const [categories, media] = await Promise.all([
-    db.from('categories').select('id,slug,name').order('position'),
+    categoryRows().then(data=>({data,error:null})),
     unique.length
       ? db.from('media').select('id,imgbb_url,bucket,path,alt,caption,credit').in('id', unique)
       : Promise.resolve({ data: [], error: null }),
   ]);
-  if (categories.error) throw new Error(categories.error.message);
+  
   if (media.error) throw new Error(media.error.message);
   return {
     categories: new Map(((categories.data ?? []) as V2Category[]).map((c) => [c.id, c])),
@@ -73,6 +78,7 @@ function mapStory(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Sto
   return {
     slug: a.slug,
     shortId: a.short_code,
+    legacyId:a.source_post_id!=null?String(a.source_post_id):undefined,
     category: category?.name ?? 'Actualité',
     title: a.title,
     summary: a.excerpt,
@@ -113,23 +119,22 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
 }
 
 export const listV2Articles = unstable_cache(async ({
-  category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12,
-}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) => {
+  category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12, countTotal = true,
+}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number; countTotal?:boolean} = {}) => {
   const db = client();
-  let q = db.from('articles').select(SELECT_ARTICLE_LIST, { count: 'exact' }).eq('status', 'published').lte('published_at',new Date().toISOString());
+  let q = db.from('articles').select(SELECT_ARTICLE_LIST, countTotal?{ count: 'exact' }:undefined).in('status',['published','scheduled']).lte('published_at',new Date().toISOString());
   if(country) q=q.eq('country_code',country);
   if(province) q=q.eq('province_slug',province);
   for(const slug of excludeSlugs)q=q.neq('slug',slug);
   if(videoOnly)q=q.eq('is_video_article',true);
   if (category) {
-    const { data: cat, error } = await db.from('categories').select('id').eq('slug', categorySlug(category)).maybeSingle();
-    if (error) throw new Error(error.message);
+    const cat=(await categoryRows()).find(c=>c.slug===categorySlug(category));
     if (!cat) return { items: [] as Story[], total: 0, page, pageSize, source: 'supabase' as const };
     q = q.eq('category_id', cat.id);
   }
   if (search?.trim()) {
-    const safe = search.trim().slice(0, 120).replace(/[(),%_]/g, ' ');
-    q = q.or(`title.ilike.%${safe}%,excerpt.ilike.%${safe}%`);
+    const safe=search.trim().slice(0,120);
+    q=q.textSearch('search',safe,{config:'french',type:'websearch'});
   }
   const start = (page - 1) * pageSize;
   const { data, count, error } = await q.order('published_at', { ascending: false }).order('id',{ascending:false}).range(start, start + pageSize - 1);
@@ -137,28 +142,28 @@ export const listV2Articles = unstable_cache(async ({
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
-}, ['v2-public-article-list-v3'], { revalidate: 120, tags: ['public-articles'] });
+}, ['v2-public-article-list-v6'], { revalidate: 120, tags: ['public-articles'] });
 
 export const getV2ArticleBySlug = unstable_cache(async (slug: string) => {
   const { data, error } = await client().from('articles').select(SELECT_ARTICLE_DETAIL)
-    .eq('status', 'published').lte('published_at',new Date().toISOString()).eq('slug', slug).maybeSingle();
+    .in('status',['published','scheduled']).lte('published_at',new Date().toISOString()).eq('slug', slug).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return { item: null as PublicArticle | null, source: 'supabase' as const };
   const article = data as V2Article;
   const index = await lookups([article.cover_media_id]);
   return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-detail'], { revalidate: 90, tags: ['public-articles'] });
+}, ['v2-public-article-detail-v3'], { revalidate: 90, tags: ['public-articles'] });
 
 export const getV2ArticleByShortCode = unstable_cache(async (shortCode: string) => {
   if (!/^[A-Za-z0-9_-]{8}$/.test(shortCode) && !/^\d{1,7}$/.test(shortCode)) return { item: null as PublicArticle | null, source: 'supabase' as const };
   const { data, error } = await client().from('articles').select(SELECT_ARTICLE_DETAIL)
-    .eq('status', 'published').lte('published_at',new Date().toISOString()).or(/^\d{1,7}$/.test(shortCode)?'source_post_id.eq.'+shortCode:'short_code.eq.'+shortCode).maybeSingle();
+    .in('status',['published','scheduled']).lte('published_at',new Date().toISOString()).or(/^\d{1,7}$/.test(shortCode)?'source_post_id.eq.'+shortCode:'short_code.eq.'+shortCode).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return { item: null as PublicArticle | null, source: 'supabase' as const };
   const article = data as V2Article;
   const index = await lookups([article.cover_media_id]);
   return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-short-code'], { revalidate: 90, tags: ['public-articles'] });
+}, ['v2-public-article-short-code-v3'], { revalidate: 90, tags: ['public-articles'] });
 
 export const getV2Categories = unstable_cache(async () => {
   const { data, error } = await client().from('categories').select('name').order('position');
@@ -170,18 +175,18 @@ export async function getV2FilActu(limit = 20) {
   const { items } = await listV2Articles({ pageSize: limit });
   return { data: items.map((a) => ({
     time: a.time, category: a.category, title: a.title, summary: a.summary,
-    slug: a.slug, image: a.image, imageBackup: a.imageBackup, shortId: a.shortId, publishedAt:a.publishedAt,
+    slug: a.slug, image: a.image, imageBackup: a.imageBackup, shortId: a.shortId,legacyId:a.legacyId, publishedAt:a.publishedAt,
   })), source: 'supabase' as const };
 }
 
 export const getV2Topics = unstable_cache(async (): Promise<{data: TopicItem[]; source: 'supabase'}> => {
   const { data, error } = await client().from('articles')
-    .select('slug,short_code,title,featured,is_alert').eq('status', 'published').lte('published_at',new Date().toISOString())
+    .select('slug,short_code,source_post_id,title,featured,is_alert').in('status',['published','scheduled']).lte('published_at',new Date().toISOString())
     .or('featured.eq.true,is_alert.eq.true').order('published_at', { ascending: false }).limit(5);
   if (error) throw new Error(error.message);
   return { data: (data ?? []).map((a) => ({
     label: a.title.length > 58 ? a.title.slice(0, 55).trimEnd() + '…' : a.title,
-    link: '/a/' + a.short_code,
+    link: articlePath({slug:a.slug,shortId:a.short_code,legacyId:a.source_post_id!=null?String(a.source_post_id):undefined}),
   })), source: 'supabase' };
 }, ['v2-header-topics'], { revalidate: 120, tags: ['public-articles'] });
 
@@ -247,10 +252,10 @@ export const getV2Schedule = unstable_cache(async () => {
 }, ['v2-public-schedule-v2'], { revalidate: 600, tags: ['public-schedule'] });
 
 export async function searchV2(query: string) {
-  const { items } = await listV2Articles({ search: query, pageSize: 40 });
+  const { items } = await listV2Articles({ search: query, pageSize: 40, countTotal:false });
   return { items: items.map((s) => ({
     title: s.title, category: s.category, description: s.summary,
-    href: s.shortId ? '/a/' + s.shortId : '/article/' + s.slug, type: 'Article',
+    href: articlePath(s), type: 'Article',
   })), source: 'supabase' as const };
 }
 

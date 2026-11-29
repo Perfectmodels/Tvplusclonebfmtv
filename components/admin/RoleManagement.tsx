@@ -5,13 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 type Role = { key: string; label: string; permissions: string[] };
 
-const ALL_PERMISSIONS = [
-  'articles.read', 'articles.read_all', 'articles.create', 'articles.edit_own',
-  'articles.review', 'articles.publish_scheduled', 'categories.manage', 'shows.manage',
-  'media.upload', 'media.delete', 'schedule.manage', 'settings.manage',
-  'studio.reel_manage', 'studio.podcast_manage', 'studio.reportage_manage',
-  'users.manage', 'roles.manage', 'audit.read',
-];
+const PROTECTED=new Set(['super_admin','reader']);
 
 export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
@@ -53,14 +47,14 @@ export default function RolesPage() {
     {roles.map((role) => <details key={role.key} className="v2-dashboard-panel v2-section-details">
       <summary>{role.label} · {(selected[role.key] ?? []).length} permissions</summary>
       <div className="v2-permission-list">
-        {Array.from(new Set([...ALL_PERMISSIONS, ...role.permissions])).map((permission) => <label key={permission} className="v2-permission-toggle">
+        {Array.from(new Set([...(roles.find(r=>r.key==='super_admin')?.permissions??[]), ...role.permissions])).map((permission) => <label key={permission} className="v2-permission-toggle">
           <input type="checkbox" checked={(selected[role.key] ?? []).includes(permission)}
-            disabled={role.key === 'super_admin'}
+            disabled={PROTECTED.has(role.key)}
             onChange={() => toggle(role.key, permission)}/>
           <span>{permission}</span>
         </label>)}
       </div>
-      {role.key !== 'super_admin' && <div className="v2-role-actions">
+      {!PROTECTED.has(role.key) && <div className="v2-role-actions">
         <button type="button" onClick={() => save(role)}>Enregistrer</button>
       </div>}
     </details>)}

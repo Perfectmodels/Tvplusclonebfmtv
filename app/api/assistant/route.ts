@@ -32,7 +32,7 @@ export const POST = handleRoute(async (request: NextRequest) => {
   const words = question.match(/[\p{L}\p{N}]{3,}/gu) ?? [];
   const terms = [...new Map(words.filter((word) => !stopWords.has(normalize(word))).map((word) => [normalize(word), word])).values()].slice(0, 4);
   const recent = /^(?:les )?(?:dernieres? (?:actualites?|infos?)|actualites? du jour|quoi de neuf)[ ?!.]*$/.test(cleaned);
-  const searches = recent ? [listArticles({ pageSize: 6 })] : terms.map((search) => listArticles({ search, pageSize: 8 }));
+  const searches = recent ? [listArticles({ pageSize: 6,countTotal:false })] : terms.map((search) => listArticles({ search, pageSize: 8,countTotal:false }));
   const results = await Promise.allSettled(searches);
   if (searches.length && results.every((result) => result.status === 'rejected')) {
     throw new ApiError('La recherche est temporairement indisponible. Réessayez dans un instant.', 503, 'UNAVAILABLE');

@@ -29,18 +29,18 @@ export default function ArticleView({
     '@type': 'NewsArticle',
     headline: story.title,
     description: story.chapter || story.summary,
-    image: story.image ? [story.image] : [],
+    image: story.image ? [new URL(story.image,shortUrl).toString()] : [],
     datePublished: story.publishedAt ?? undefined,
     dateModified: story.updatedAt ?? story.publishedAt ?? undefined,
-    author: { '@type': 'Person', name: author },
+    author: { '@type': /rédaction|redaction|^tv\s*\+?\s*(plus)?\s*afrique$/i.test(author)?'Organization':'Person', name: author },
     publisher: {
-      '@type': 'Organization', name: 'TV+ Afrique',
+      '@type': 'NewsMediaOrganization', '@id':new URL('/#publisher',shortUrl).href,name: 'TV+ Afrique',url:new URL('/',shortUrl).href,
       logo: { '@type': 'ImageObject', url: new URL('/logo.png', shortUrl).toString() },
     },
     inLanguage: 'fr-GA',
     isAccessibleForFree: true,
     keywords: (story.tags ?? []).join(', '),
-    mainEntityOfPage: shortUrl,
+    mainEntityOfPage: {'@type':'WebPage','@id':shortUrl},
     url: shortUrl,
     articleSection: story.category,
   };
@@ -67,7 +67,7 @@ export default function ArticleView({
             {story.image && (
               <figure className="article-cover">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <LegacyCoverImage src={story.image} backup={story.imageBackup} imageWidth={1080} alt={story.coverAlt || ''} decoding="async" fetchPriority="high" />
+                <LegacyCoverImage src={story.image} backup={story.imageBackup} imageWidth={1080} alt={story.coverAlt || story.title} decoding="async" fetchPriority="high" />
                 {(story.coverCaption || story.coverCredit) && (
                   <figcaption>{[story.coverCaption, story.coverCredit].filter(Boolean).join(' · ')}</figcaption>
                 )}

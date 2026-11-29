@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import {canonicalSiteUrl} from '../lib/articles/site-url';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import NotificationProvider from '../components/notifications/NotificationProvider';
@@ -14,7 +15,7 @@ import './chatbot.css';
 import '../components/ui/feedback.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tvplusclonebfmtv.vercel.app'),
+  metadataBase: new URL(canonicalSiteUrl()),
   alternates:{types:{'application/rss+xml':'/rss.xml'}},
   applicationName: 'TV+ Afrique',
   openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website' },
@@ -24,7 +25,9 @@ export const metadata: Metadata = {
 };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const { data } = await getCategories().catch(() => ({ data: [] as string[] }));
+  const fallback=['Politique','Économie','Société','Sport','Culture','International','Justice','Éducation','Santé','Environnement','Technologie','Faits divers'];
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const data=await Promise.race([getCategories().then(r=>r.data.length?r.data:fallback).catch(()=>fallback),new Promise<string[]>(resolve=>{timer=setTimeout(()=>resolve(fallback),2500);})]).finally(()=>{if(timer)clearTimeout(timer);});
   const categories = navigationCategories(data);
   const candidate=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const publicKey=candidate?.startsWith('sb_publishable_')?candidate:undefined;

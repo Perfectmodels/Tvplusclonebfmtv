@@ -55,9 +55,12 @@ export const GET=handleRoute(async(request:NextRequest)=>{
 
 export const POST=handleRoute(async(request:NextRequest)=>{
   const {actor,db}=await requireV2Api('media.upload');
+  if(request.headers.get('origin')!==request.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
   const form=await request.formData();
   const file=form.get('file');
   const alt=String(form.get('alt')??'').trim().slice(0,240);
+  const credit=String(form.get('credit')??'').trim().slice(0,240);
+  const caption=String(form.get('caption')??'').trim().slice(0,500);
   const isProgramCover=form.get('purpose')==='program-cover';
   if(!(file instanceof File))throw new ApiError('Fichier manquant.',400);
   const MAX_BYTES = 1024 * 1024;
@@ -68,8 +71,8 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   if (!allowed.has(file.type)) throw new ApiError(
     'Format non pris en charge. Utilisez JPEG, PNG, WebP, AVIF, GIF, TIFF, HEIC ou BMP.', 400,
   );
-  if (!file.size || file.size > MAX_BYTES) throw new ApiError(
-    'La photo doit peser au maximum 1 Mo.', 400,
+  if (!file.size || file.size > 4*1024*1024) throw new ApiError(
+    'La photo doit peser au maximum 4 Mo avant optimisation.', 400,
   );
   let processed: Buffer | null = null;
   let width=1200,height=630;
@@ -89,12 +92,10 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!blobToken) {
-    throw new ApiError('Stockage des médias indisponible.', 503, 'UNAVAILABLE');
-  }
+
 
   const filename = randomUUID() + '.webp';
-  const bucket = BLOB_MEDIA_BUCKET;
+  let bucket = 'media';
   const folder=isProgramCover?'program-covers':'article-covers';
   let path = folder + '/' + actor.id + '/' + filename;
   if (blobToken) {
@@ -105,12 +106,16 @@ export const POST=handleRoute(async(request:NextRequest)=>{
         contentType: 'image/webp',
         cacheControlMaxAge: 31_536_000,
       });
-      path = blob.url;
+      path = blob.url;bucket=BLOB_MEDIA_BUCKET;
     } catch {
-      throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
+      // Try the existing Supabase media bucket if Vercel Blob is unavailable.
     }
   }
-  const mediaUrl = path;
+  if(bucket==='media'){
+    const uploaded=await db.storage.from('media').upload(path,processed,{contentType:'image/webp',cacheControl:'31536000',upsert:false});
+    if(uploaded.error)throw new ApiError('Envoi vers le stockage des médias impossible.',503,'UNAVAILABLE');
+  }
+  const mediaUrl = bucket==='media'?db.storage.from(bucket).getPublicUrl(path).data.publicUrl:path;
   if (usesLwsCatalog()) {
     try {
       const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
@@ -121,7 +126,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
       return created(asMysqlPublic(item));
     } catch (error) {
       try {
-        if (blobToken) await del(path, { token: blobToken });
+        if(bucket===BLOB_MEDIA_BUCKET&&blobToken)await del(path,{token:blobToken});else if(bucket==='media')await db.storage.from(bucket).remove([path]);
 
       } catch {
         console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
@@ -131,11 +136,11 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   }
   const {data,error}=await db.from('media').insert({
     bucket,path,mime_type:'image/webp',size_bytes:processed.length,
-    width,height,alt,uploaded_by:actor.id,
+    width,height,alt,credit,caption,uploaded_by:actor.id,
   }).select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at').single();
   if(error){
     try {
-      if (blobToken) await del(path, { token: blobToken });
+      if(bucket===BLOB_MEDIA_BUCKET&&blobToken)await del(path,{token:blobToken});else if(bucket==='media')await db.storage.from(bucket).remove([path]);
 
     } catch {
       console.error('Impossible de nettoyer un média après un échec d’enregistrement.');

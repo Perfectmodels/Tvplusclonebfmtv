@@ -8,17 +8,18 @@ import { GABON_PROVINCES } from '../lib/editor/countries';
 import { unstable_cache } from 'next/cache';
 
 export const dynamic = 'force-dynamic';
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 500;
 const cachedArticles = unstable_cache(async () => {
   const articles: Awaited<ReturnType<typeof listArticles>>['items'] = [];
-  for (let page = 1; page <= 245; page++) {
-    const result = await listArticles({page,pageSize:PAGE_SIZE});
-    if (result.source === 'static') throw new Error('Source éditoriale indisponible');
-    articles.push(...result.items);
-    if (result.items.length < PAGE_SIZE || page * PAGE_SIZE >= result.total) break;
+  const first=await listArticles({page:1,pageSize:PAGE_SIZE});
+  articles.push(...first.items);
+  const pages=Math.min(99,Math.ceil(first.total/PAGE_SIZE));
+  for(let start=2;start<=pages;start+=3){
+   const results=await Promise.all(Array.from({length:Math.min(3,pages-start+1)},(_,i)=>listArticles({page:start+i,pageSize:PAGE_SIZE,countTotal:false})));
+   for(const result of results)articles.push(...result.items);
   }
   return articles;
-}, ['seo-general-sitemap-v1'], {revalidate:3600,tags:['public-articles']});
+}, ['seo-general-sitemap-v3'], {revalidate:3600,tags:['public-articles']});
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = await getSiteUrl();
@@ -30,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getPrograms().catch(() => ({ data: [] as Awaited<ReturnType<typeof getPrograms>>['data'] })),
   ]);
 
-  const articles = await cachedArticles().catch(() => []);
+  const articles = await cachedArticles();
 
   const staticRoutes = [
     '', '/actualites', '/rubriques', '/direct', '/videos', '/replay-emissions', '/replays',
