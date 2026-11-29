@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import ResilientImage from './ResilientImage';
+import Image from 'next/image';
 import type { Story } from '../lib/data';
 import { articlePath } from '../lib/articles/urls';
 import TvPlusLogo from './TvPlusLogo';
@@ -13,8 +13,20 @@ function KindLabel({ kind }: { kind?: Story['kind'] }) {
   return <span className={'kind-label kind-' + kind}>{label}</span>;
 }
 
-function StoryImage({src,backup,sizes,className,eager=false}:{src:string;backup?:string;sizes:string;className?:string;eager?:boolean}){
- return <ResilientImage src={src} backup={backup} alt="" className={className} sizes={sizes} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':undefined} decoding="async"/>;
+const legacyCover = /^https:\/\/www\.tvplusafrique\.com\/admin\/img\/uploads\/posts\/[a-z0-9_-]+\.(?:jpe?g|png|webp|avif)$/i;
+
+function StoryImage({ src, sizes, className, eager = false }: {
+  src: string;
+  sizes: string;
+  className?: string;
+  eager?: boolean;
+}) {
+  const loading = eager ? 'eager' : 'lazy';
+  const fetchPriority = eager ? 'high' : undefined;
+  if (legacyCover.test(src)) {
+    return <Image src={src} alt="" fill sizes={sizes} className={className} loading={loading} fetchPriority={fetchPriority} />;
+  }
+  return <img src={src} alt="" className={className} loading={loading} fetchPriority={fetchPriority} decoding="async" />;
 }
 
 export default function StoryCard({
@@ -30,7 +42,7 @@ export default function StoryCard({
   if (variant === 'hero') {
     return (
       <Link href={href} className="card-hero">
-        {story.image ? <StoryImage src={story.image} backup={story.imageBackup} className="card-hero-image" sizes="(max-width: 1000px) 100vw, (max-width: 1500px) 60vw, 860px" eager /> : <span className="card-hero-image card-image-placeholder"><TvPlusLogo /></span>}
+        {story.image ? <StoryImage src={story.image} className="card-hero-image" sizes="(max-width: 1000px) 100vw, (max-width: 1500px) 60vw, 860px" eager /> : <span className="card-hero-image card-image-placeholder"><TvPlusLogo /></span>}
         <span className="card-hero-shade" />
         <span className="card-hero-content">
           <span className="card-hero-top">
@@ -48,7 +60,7 @@ export default function StoryCard({
     return (
       <Link href={href} className="card-rail">
         <span className="card-rail-thumb">
-          {story.image ? <StoryImage src={story.image} backup={story.imageBackup} sizes="132px" /> : <span className="card-image-placeholder"><TvPlusLogo /></span>}
+          {story.image ? <StoryImage src={story.image} sizes="132px" /> : <span className="card-image-placeholder"><TvPlusLogo /></span>}
         </span>
         <span className="card-rail-body">
           <span className="card-rail-meta">
@@ -75,7 +87,7 @@ export default function StoryCard({
   return (
     <Link href={href} className="card-grid">
       <span className="card-grid-image">
-        {story.image ? <StoryImage src={story.image} backup={story.imageBackup} sizes="(max-width: 680px) 100vw, (max-width: 1000px) 50vw, (max-width: 1500px) 25vw, 360px" /> : <span className="card-image-placeholder"><TvPlusLogo /></span>}
+        {story.image ? <StoryImage src={story.image} sizes="(max-width: 680px) 100vw, (max-width: 1000px) 50vw, (max-width: 1500px) 25vw, 360px" /> : <span className="card-image-placeholder"><TvPlusLogo /></span>}
         {story.kind && (
           <span className="card-grid-badge">
             <KindLabel kind={story.kind} />

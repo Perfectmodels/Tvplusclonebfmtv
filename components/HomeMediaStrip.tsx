@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import ResilientImage from './ResilientImage';
 import { ArrowRight, PlayCircle, Headphones, Quote } from 'lucide-react';
 
 export type StripItem = {
@@ -46,7 +45,7 @@ export default function HomeMediaStrip({
             const content = (
               <>
                 <span className="tvplus-media-thumb">
-                  {item.image && <ResilientImage fallback="hide" src={item.image} alt="" loading="lazy" decoding="async" />}
+                  {item.image && <img src={item.image} alt="" loading="lazy" decoding="async" />}
                   <Icon size={32} aria-hidden="true" />
                 </span>
                 <strong>{item.title}</strong>

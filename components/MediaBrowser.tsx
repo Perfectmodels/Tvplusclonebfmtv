@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import ResilientImage from './ResilientImage';
 import Link from 'next/link';
 import { Clock3 } from 'lucide-react';
 
@@ -55,7 +54,7 @@ export default function MediaBrowser({
             const content = (
               <>
                 <span className="media-image">
-                  {item.image && <ResilientImage src={item.image} alt="" loading="lazy" decoding="async" />}
+                  {item.image && <img src={item.image} alt="" loading="lazy" decoding="async" />}
                   <span className="media-duration">
                     {variant === 'audio' ? <Clock3 size={13} /> : null} {item.meta}
                   </span>
