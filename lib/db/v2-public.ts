@@ -29,7 +29,7 @@ export function getTvplusV2PublicClient() { return client(); }
 type V2Category = { id: string; slug: string; name: string };
 type V2Media = { id: string; imgbb_url: string | null; bucket: string; path: string; alt: string; caption: string; credit: string };
 type V2Article = {
-  id: string; slug: string; short_code: string; title: string; excerpt: string; category_id: string; source_cover_url?:string|null;source_author_name?:string|null;
+  id: string; slug: string; short_code: string; source_post_id?: number | null; title: string; excerpt: string; category_id: string; source_cover_url?:string|null;source_author_name?:string|null;
   cover_media_id: string | null; content_html?: string; content_json?: unknown;
   video_url?:string|null;
   status: string; featured: boolean; is_alert: boolean; is_video_article: boolean;
@@ -37,8 +37,8 @@ type V2Article = {
   published_at: string | null; updated_at: string; created_at: string;
   country_code: string; province_slug: string | null; author_id: string;
 };
-const SELECT_ARTICLE_LIST = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,country_code,province_slug,published_at,updated_at,created_at';
-const SELECT_ARTICLE_DETAIL = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,source_author_name,content_html,content_json,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,published_at,updated_at,created_at,country_code,province_slug,author_id,video_url';
+const SELECT_ARTICLE_LIST = 'id,slug,short_code,source_post_id,title,excerpt,category_id,cover_media_id,source_cover_url,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,country_code,province_slug,published_at,updated_at,created_at';
+const SELECT_ARTICLE_DETAIL = 'id,slug,short_code,source_post_id,title,excerpt,category_id,cover_media_id,source_cover_url,source_author_name,content_html,content_json,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,published_at,updated_at,created_at,country_code,province_slug,author_id,video_url';
 
 function imageUrl(media: V2Media | undefined) {
   if (!media) return '';
@@ -72,6 +72,7 @@ function mapStory(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Sto
   return {
     slug: a.slug,
     shortId: a.short_code,
+    legacyId: a.source_post_id != null ? String(a.source_post_id) : undefined,
     category: category?.name ?? 'Actualité',
     title: a.title,
     summary: a.excerpt,
@@ -136,7 +137,7 @@ export const listV2Articles = unstable_cache(async ({
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
-}, ['v2-public-article-list-v3'], { revalidate: 120, tags: ['public-articles'] });
+}, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
 
 export const getV2ArticleBySlug = unstable_cache(async (slug: string) => {
   const { data, error } = await client().from('articles').select(SELECT_ARTICLE_DETAIL)
@@ -146,7 +147,7 @@ export const getV2ArticleBySlug = unstable_cache(async (slug: string) => {
   const article = data as V2Article;
   const index = await lookups([article.cover_media_id]);
   return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-detail'], { revalidate: 90, tags: ['public-articles'] });
+}, ['v2-public-article-detail-v2'], { revalidate: 90, tags: ['public-articles'] });
 
 export const getV2ArticleByShortCode = unstable_cache(async (shortCode: string) => {
   if (!/^[A-Za-z0-9_-]{8}$/.test(shortCode) && !/^\d{1,7}$/.test(shortCode)) return { item: null as PublicArticle | null, source: 'supabase' as const };
@@ -157,7 +158,7 @@ export const getV2ArticleByShortCode = unstable_cache(async (shortCode: string) 
   const article = data as V2Article;
   const index = await lookups([article.cover_media_id]);
   return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-short-code'], { revalidate: 90, tags: ['public-articles'] });
+}, ['v2-public-article-short-code-v2'], { revalidate: 90, tags: ['public-articles'] });
 
 export const getV2Categories = unstable_cache(async () => {
   const { data, error } = await client().from('categories').select('name').order('position');
