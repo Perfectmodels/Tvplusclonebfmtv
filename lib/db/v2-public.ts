@@ -203,7 +203,7 @@ export const getV2Programs = unstable_cache(async () => {
   return { data: programs,
     source: 'supabase' as const,
   };
-}, ['v2-public-programs-v2'], { revalidate: 300, tags: ['public-programs'] });
+}, ['v2-public-programs-v3'], { revalidate: 300, tags: ['public-programs'] });
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';

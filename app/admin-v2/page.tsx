@@ -39,7 +39,7 @@ const dateText=(value:string|null|undefined)=>value?datetime.format(new Date(val
 
 export default async function DashboardV2() {
   const current=await getV2Actor();
-  if(current&&!current.permissions.includes('articles.read_all')){if(current.permissions.includes('settings.manage'))redirect('/admin-v2/premium');if(current.permissions.includes('shows.manage'))redirect('/admin-v2/studio');if(current.permissions.includes('schedule.manage'))redirect('/admin-v2/live');if(current.permissions.includes('users.manage')||current.permissions.includes('roles.manage'))redirect('/admin-v2/utilisateurs');if(current.permissions.includes('studio.reel_manage'))redirect('/admin-v2/studio/reels');if(current.permissions.includes('studio.podcast_manage'))redirect('/admin-v2/studio/podcasts');if(current.permissions.includes('studio.reportage_manage'))redirect('/admin-v2/studio/reportages');}
+  if(current&&!current.permissions.includes('articles.read_all')){if(current.permissions.includes('settings.manage'))redirect('/admin/premium');if(current.permissions.includes('shows.manage'))redirect('/admin/studio');if(current.permissions.includes('schedule.manage'))redirect('/admin/live');if(current.permissions.includes('users.manage')||current.permissions.includes('roles.manage'))redirect('/admin/utilisateurs');if(current.permissions.includes('studio.reel_manage'))redirect('/admin/studio/reels');if(current.permissions.includes('studio.podcast_manage'))redirect('/admin/studio/podcasts');if(current.permissions.includes('studio.reportage_manage'))redirect('/admin/studio/reportages');}
   const actor=await requireV2Page();
   const mysql=usesLwsCatalog();
   const full=mysql?await newsroom<DashboardFull>(actor,'dashboard.full'):null;
@@ -177,12 +177,12 @@ export default async function DashboardV2() {
   });
 
   const kpis=[
-    {label:'Articles en ligne',value:counts.published,icon:CheckCircle2,help:'Consultables sur le site',href:'/admin-v2/articles?status=published',tone:'positive'},
-    {label:'Publications du jour',value:todayCount,icon:Activity,help:'Depuis minuit à Libreville',href:'/admin-v2/articles?status=published',tone:'blue'},
-    {label:'À valider',value:counts.in_review,icon:ShieldCheck,help:'À traiter par la rédaction',href:'/admin-v2/articles?status=in_review',tone:'amber'},
-    {label:'Programmés',value:counts.scheduled,icon:CalendarClock,help:'Mises en ligne à venir',href:'/admin-v2/articles?status=scheduled',tone:'violet'},
-    {label:'Brouillons',value:counts.draft,icon:FilePenLine,help:'En cours de rédaction',href:'/admin-v2/articles?status=draft',tone:'slate'},
-    {label:'Hors ligne / archives',value:counts.inactive+counts.archived,icon:Archive,help:'Non visibles des lecteurs',href:'/admin-v2/articles?status=inactive',tone:'slate'},
+    {label:'Articles en ligne',value:counts.published,icon:CheckCircle2,help:'Consultables sur le site',href:'/admin/articles?status=published',tone:'positive'},
+    {label:'Publications du jour',value:todayCount,icon:Activity,help:'Depuis minuit à Libreville',href:'/admin/articles?status=published',tone:'blue'},
+    {label:'À valider',value:counts.in_review,icon:ShieldCheck,help:'À traiter par la rédaction',href:'/admin/articles?status=in_review',tone:'amber'},
+    {label:'Programmés',value:counts.scheduled,icon:CalendarClock,help:'Mises en ligne à venir',href:'/admin/articles?status=scheduled',tone:'violet'},
+    {label:'Brouillons',value:counts.draft,icon:FilePenLine,help:'En cours de rédaction',href:'/admin/articles?status=draft',tone:'slate'},
+    {label:'Hors ligne / archives',value:counts.inactive+counts.archived,icon:Archive,help:'Non visibles des lecteurs',href:'/admin/articles?status=inactive',tone:'slate'},
   ];
   return <div className="v2-newsroom-dashboard">
     <header className="v2-newsroom-page-header">
@@ -190,9 +190,9 @@ export default async function DashboardV2() {
         <h1>Vue générale</h1>
         <p>Activité rédactionnelle, publications et pilotage des contenus.</p></div>
       <div className="v2-dashboard-header-actions">
-        <Link href="/admin-v2/articles" className="v2-newsroom-secondary"><FileText size={17}/> Gérer les articles</Link>
+        <Link href="/admin/articles" className="v2-newsroom-secondary"><FileText size={17}/> Gérer les articles</Link>
         {actor.permissions.includes('articles.create')&&
-          <Link href="/admin-v2/articles/new" className="v2-newsroom-primary"><Plus size={18}/> Nouvel article</Link>}
+          <Link href="/admin/articles/new" className="v2-newsroom-primary"><Plus size={18}/> Nouvel article</Link>}
       </div>
     </header>
     <section aria-label="Indicateurs clés" className="v2-dashboard-kpis">
@@ -244,14 +244,14 @@ export default async function DashboardV2() {
         <header><div><p className="v2-dashboard-eyebrow">SUR LE SITE</p>
           <h2 id="v2-latest-title">Derniers articles publiés</h2>
           <p>Les informations actuellement accessibles aux lecteurs.</p></div>
-          <Link href="/admin-v2/articles?status=published" className="v2-dashboard-see-all">Tout voir <ArrowUpRight size={15}/></Link></header>
+          <Link href="/admin/articles?status=published" className="v2-dashboard-see-all">Tout voir <ArrowUpRight size={15}/></Link></header>
         {live.length?<div className="v2-dashboard-story-feed">
           {live.map(article=><div className="v2-dashboard-story" key={article.id}>
             <span className="v2-dashboard-story-thumb">
               <V2ArticleThumb src={article.cover_url} alt="" compact/>
             </span>
             <div><span className="v2-dashboard-story-label">{article.category_name} · {dateText(article.published_at)}</span>
-              <Link href={'/admin-v2/articles/'+article.id+'/edit'}>{article.title}</Link>
+              <Link href={'/admin/articles/'+article.id+'/edit'}>{article.title}</Link>
               <small>Par {article.author_name}{article.publisher_name?' · Publié par '+article.publisher_name:''}</small></div>
             <a href={'/a/'+article.short_code} target="_blank" rel="noopener noreferrer"
               aria-label={'Voir '+article.title+' sur le site public'}><ArrowUpRight size={16}/></a>
@@ -264,11 +264,11 @@ export default async function DashboardV2() {
             <h2 id="v2-scheduled-title">Publications programmées</h2>
             <p>Vos prochaines mises en ligne.</p></div><CalendarClock size={21}/></header>
           {scheduled.length?<div className="v2-dashboard-upcoming">
-            {scheduled.map(a=><Link key={a.id} href={'/admin-v2/articles/'+a.id+'/edit'}>
+            {scheduled.map(a=><Link key={a.id} href={'/admin/articles/'+a.id+'/edit'}>
               <CalendarClock size={17}/><span><strong>{a.title}</strong><small>{dateText(a.published_at)} · {a.author_name}</small></span>
             </Link>)}
           </div>:<div className="v2-dashboard-empty"><Clock3 size={24}/><span>Aucune publication programmée.</span></div>}
-          <Link className="v2-dashboard-panel-link" href="/admin-v2/articles?status=scheduled">Ouvrir le calendrier éditorial <ChevronRight size={14}/></Link>
+          <Link className="v2-dashboard-panel-link" href="/admin/articles?status=scheduled">Ouvrir le calendrier éditorial <ChevronRight size={14}/></Link>
         </section>
         <section className="v2-dashboard-panel" aria-labelledby="v2-authors-title">
           <header><div><p className="v2-dashboard-eyebrow">ÉQUIPE</p>
@@ -292,7 +292,7 @@ export default async function DashboardV2() {
       <header><div><p className="v2-dashboard-eyebrow">SUIVI DES CONTENUS</p>
         <h2 id="v2-recent-title">Dernières modifications</h2>
         <p>Articles récemment mis à jour, avec leurs responsables et statuts.</p></div>
-        <Link href="/admin-v2/articles" className="v2-dashboard-see-all">Bibliothèque <ArrowUpRight size={15}/></Link></header>
+        <Link href="/admin/articles" className="v2-dashboard-see-all">Bibliothèque <ArrowUpRight size={15}/></Link></header>
       {recent.length?<div className="v2-dashboard-recent-table">
         <div className="v2-dashboard-recent-header"><span>Article</span><span>Auteur</span><span>Statut</span><span>Modification</span><span>Ouvrir</span></div>
         {recent.map(a=><div className="v2-dashboard-recent-row" key={a.id}>
@@ -300,7 +300,7 @@ export default async function DashboardV2() {
           <span>{a.author_name}</span>
           <span><span className={'v2-newsroom-status status-'+a.status}><span aria-hidden="true"/>{LABELS[a.status]||'À vérifier'}</span></span>
           <time>{dateText(a.updated_at)}</time>
-          <Link href={'/admin-v2/articles/'+a.id+'/edit'} aria-label={'Modifier '+a.title}><ArrowUpRight size={17}/></Link>
+          <Link href={'/admin/articles/'+a.id+'/edit'} aria-label={'Modifier '+a.title}><ArrowUpRight size={17}/></Link>
         </div>)}
       </div>:<p className="v2-dashboard-empty">Aucune modification récente.</p>}
     </section>

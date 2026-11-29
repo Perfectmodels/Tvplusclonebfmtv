@@ -5,7 +5,7 @@ import FilActuFeed from '../../components/FilActuFeed';
 import { getFilActu, getCategories, listArticles } from '../../lib/db/repository';
 import { getNewsFeed } from '../../lib/rss/news';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function FilInfoPage() {
   const results = await Promise.allSettled([

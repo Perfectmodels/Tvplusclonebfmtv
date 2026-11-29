@@ -58,6 +58,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   const form=await request.formData();
   const file=form.get('file');
   const alt=String(form.get('alt')??'').trim().slice(0,240);
+  const isProgramCover=form.get('purpose')==='program-cover';
   if(!(file instanceof File))throw new ApiError('Fichier manquant.',400);
   const MAX_BYTES = 1024 * 1024;
   const allowed = new Set([
@@ -71,6 +72,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     'La photo doit peser au maximum 1 Mo.', 400,
   );
   let processed: Buffer | null = null;
+  let width=1200,height=630;
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
     const source = sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' });
@@ -80,9 +82,9 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     // Une conversion WebP 1200×630 allège la photo sans stocker les originaux.
     for (const quality of [82, 70, 58, 45]) {
       const output = await sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' })
-        .rotate().resize(1200,630,{fit:'cover',position:'attention'})
+        .rotate().resize(isProgramCover?{width:1200,height:1500,fit:'inside',withoutEnlargement:true}:{width:1200,height:630,fit:'cover',position:'attention'})
         .webp({quality,effort:4}).toBuffer();
-      if (output.length <= MAX_BYTES) { processed = output; break; }
+      if (output.length <= MAX_BYTES) { processed = output; const dimensions=await sharp(output).metadata(); width=dimensions.width??1200;height=dimensions.height??630;break; }
     }
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
@@ -93,10 +95,11 @@ export const POST=handleRoute(async(request:NextRequest)=>{
 
   const filename = randomUUID() + '.webp';
   const bucket = BLOB_MEDIA_BUCKET;
-  let path = 'article-covers/' + actor.id + '/' + filename;
+  const folder=isProgramCover?'program-covers':'article-covers';
+  let path = folder + '/' + actor.id + '/' + filename;
   if (blobToken) {
     try {
-      const blob = await put('article-covers/' + filename, processed, {
+      const blob = await put(folder+'/' + filename, processed, {
         access: 'public',
         token: blobToken,
         contentType: 'image/webp',
@@ -113,7 +116,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
       const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
         original_path:path, media_url:mediaUrl, alt_text:alt,
         caption:'', credit:'', mime_type:'image/webp',
-        size_bytes:processed.length, width_px:1200, height_px:630,
+        size_bytes:processed.length, width_px:width, height_px:height,
       }});
       return created(asMysqlPublic(item));
     } catch (error) {
@@ -128,7 +131,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   }
   const {data,error}=await db.from('media').insert({
     bucket,path,mime_type:'image/webp',size_bytes:processed.length,
-    width:1200,height:630,alt,uploaded_by:actor.id,
+    width,height,alt,uploaded_by:actor.id,
   }).select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at').single();
   if(error){
     try {

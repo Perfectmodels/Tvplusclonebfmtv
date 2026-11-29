@@ -12,34 +12,34 @@ import TvPlusLogo from '../TvPlusLogo';
 
 const GROUPS=[
   { label:'Pilotage', links:[
-    {href:'/admin-v2',label:'Vue générale',icon:LayoutDashboard,permission:''},
-    {href:'/admin-v2/controle',label:'Contrôle & rapports',icon:ShieldCheck,permission:'articles.review'},
-    {href:'/admin-v2/utilisateurs',label:'Utilisateurs et rôles',icon:Shield,permission:'users.manage', alternatePermission:'roles.manage'},
+    {href:'/admin',label:'Vue générale',icon:LayoutDashboard,permission:''},
+    {href:'/admin/controle',label:'Contrôle & rapports',icon:ShieldCheck,permission:'articles.review'},
+    {href:'/admin/utilisateurs',label:'Utilisateurs et rôles',icon:Shield,permission:'users.manage', alternatePermission:'roles.manage'},
   ] },
   { label:'Rédaction', links:[
-    {href:'/admin-v2/articles',label:'Articles',icon:Newspaper,permission:'articles.read_all'},
-    {href:'/admin-v2/veille',label:'Veille éditoriale',icon:Rss,permission:'articles.read_all'},
-    {href:'/admin-v2/media',label:'Médiathèque',icon:Images,permission:'media.upload'},
-    {href:'/admin-v2/categories',label:'Rubriques',icon:ListTree,permission:'categories.manage'},
+    {href:'/admin/articles',label:'Articles',icon:Newspaper,permission:'articles.read_all'},
+    {href:'/admin/veille',label:'Veille éditoriale',icon:Rss,permission:'articles.read_all'},
+    {href:'/admin/media',label:'Médiathèque',icon:Images,permission:'media.upload'},
+    {href:'/admin/categories',label:'Rubriques',icon:ListTree,permission:'categories.manage'},
   ] },
   { label:'Studio audiovisuel', links:[
-    {href:'/admin-v2/studio/reels',label:'Reels',icon:Film,permission:'shows.manage',alternatePermission:'studio.reel_manage'},
-    {href:'/admin-v2/studio/podcasts',label:'Podcasts',icon:Mic,permission:'shows.manage',alternatePermission:'studio.podcast_manage'},
-    {href:'/admin-v2/studio/reportages',label:'Reportages',icon:Video,permission:'shows.manage',alternatePermission:'studio.reportage_manage'},
-    {href:'/admin-v2/videos',label:'Vidéothèque',icon:Clapperboard,permission:'shows.manage',alternatePermission:'studio.reel_manage'},
-    {href:'/admin-v2/studio/calendar',label:'Programmation médias',icon:CalendarDays,permission:'shows.manage',alternatePermission:'studio.calendar_read'},
+    {href:'/admin/studio/reels',label:'Reels',icon:Film,permission:'shows.manage',alternatePermission:'studio.reel_manage'},
+    {href:'/admin/studio/podcasts',label:'Podcasts',icon:Mic,permission:'shows.manage',alternatePermission:'studio.podcast_manage'},
+    {href:'/admin/studio/reportages',label:'Reportages',icon:Video,permission:'shows.manage',alternatePermission:'studio.reportage_manage'},
+    {href:'/admin/videos',label:'Vidéothèque',icon:Clapperboard,permission:'shows.manage',alternatePermission:'studio.reel_manage'},
+    {href:'/admin/studio/calendar',label:'Programmation médias',icon:CalendarDays,permission:'shows.manage',alternatePermission:'studio.calendar_read'},
   ] },
-  { label:'Communication', links:[{href:'/admin-v2/whatsapp',label:'Centre WhatsApp',icon:MessageCircle,permission:'settings.manage'},{href:'/admin-v2/seo',label:'SEO & Visibilité',icon:Newspaper,permission:'articles.read_all'}] },
+  { label:'Communication', links:[{href:'/admin/whatsapp',label:'Centre WhatsApp',icon:MessageCircle,permission:'settings.manage'},{href:'/admin/seo',label:'SEO & Visibilité',icon:Newspaper,permission:'articles.read_all'}] },
   { label:'Antenne & Diffusion', links:[
-    {href:'/admin-v2/shows',label:'Émissions',icon:Tv,permission:'shows.manage'},
-    {href:'/admin-v2/replays',label:'Replays',icon:PlayCircle,permission:'shows.manage'},
-    {href:'/admin-v2/live',label:'Direct',icon:MonitorPlay,permission:'schedule.manage'},
+    {href:'/admin/shows',label:'Émissions',icon:Tv,permission:'shows.manage'},
+    {href:'/admin/replays',label:'Replays',icon:PlayCircle,permission:'shows.manage'},
+    {href:'/admin/live',label:'Direct',icon:MonitorPlay,permission:'schedule.manage'},
   ] },
   { label:'Monétisation', links:[
-    {href:'/admin-v2/premium',label:'Abonnements Premium',icon:Wallet,permission:'settings.manage'},
-    {href:'/admin-v2/advertising',label:'Publicités',icon:RectangleHorizontal,permission:'settings.manage'},
+    {href:'/admin/premium',label:'Abonnements Premium',icon:Wallet,permission:'settings.manage'},
+    {href:'/admin/advertising',label:'Publicités',icon:RectangleHorizontal,permission:'settings.manage'},
   ] },
-  { label:'Administration', links:[{href:'/admin-v2/homepage',label:'Organisation accueil',icon:Settings,permission:'settings.manage'}] },
+  { label:'Administration', links:[{href:'/admin/homepage',label:'Organisation accueil',icon:Settings,permission:'settings.manage'}] },
 ];
 const ROLES:Record<string,string>={
   super_admin:'Super administrateur',admin:'Administrateur',
@@ -48,12 +48,12 @@ const ROLES:Record<string,string>={
   video_editor:'Monteur',community_manager:'Responsable numérique',
 };
 function currentPage(pathname:string) {
-  if(pathname==='/admin-v2')return 'Vue générale';
-  if(pathname==='/admin-v2/articles/new')return 'Nouvel article';
+  if(pathname==='/admin')return 'Vue générale';
+  if(pathname==='/admin/articles/new')return 'Nouvel article';
   if(pathname.includes('/articles/') && pathname.endsWith('/edit'))return 'Modifier un article';
   for(const group of GROUPS){
     for(const item of group.links){
-      if(pathname===item.href || (item.href!=='/admin-v2' && pathname.startsWith(item.href+'/')))
+      if(pathname===item.href || (item.href!=='/admin' && pathname.startsWith(item.href+'/')))
         return item.label;
     }
   }
@@ -87,12 +87,12 @@ export default function V2AdminShell({children,role,email,permissions}:{
           const studioPermissions=['studio.reel_manage','studio.podcast_manage','studio.reportage_manage'];
           const links=group.links.filter(link=>!link.permission||permissions.includes(link.permission) ||
             (link.alternatePermission && permissions.includes(link.alternatePermission)) ||
-            (['/admin-v2/studio/calendar','/admin-v2/videos'].includes(link.href)&&studioPermissions.some(p=>permissions.includes(p))));
+            (['/admin/studio/calendar','/admin/videos'].includes(link.href)&&studioPermissions.some(p=>permissions.includes(p))));
           return links.length?<div className="v2-nav-group" key={group.label}>
             <span className="v2-nav-section-label">{group.label}</span>
             {links.map(link=>{
               const Icon=link.icon;
-              const active=pathname===link.href || (link.href!=='/admin-v2'&&pathname.startsWith(link.href+'/'));
+              const active=pathname===link.href || (link.href!=='/admin'&&pathname.startsWith(link.href+'/'));
               return <Link key={link.href} href={link.href} onClick={()=>setOpen(false)}
                 aria-current={active?'page':undefined} className={'v2-nav-item'+(active?' is-active':'')}>
                 <Icon size={19} strokeWidth={1.9}/><span>{link.label}</span>
@@ -118,8 +118,8 @@ export default function V2AdminShell({children,role,email,permissions}:{
             <span className="v2-topbar-title">{currentPage(pathname)}</span></div>
         </div>
         <div className="v2-user">
-          {permissions.includes('articles.create') && pathname!=='/admin-v2/articles/new' &&
-            <Link href="/admin-v2/articles/new" className="v2-topbar-new-article">
+          {permissions.includes('articles.create') && pathname!=='/admin/articles/new' &&
+            <Link href="/admin/articles/new" className="v2-topbar-new-article">
               <Plus size={16}/> <span>Rédiger</span></Link>}
           <span className="v2-topbar-role" title={email}>{roleLabel}</span>
           <button type="button" className="v2-topbar-signout" onClick={logout}

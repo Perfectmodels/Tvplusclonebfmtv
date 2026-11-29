@@ -5,7 +5,7 @@ import { listCatalog } from '../../lib/media/catalog';
 import ProgramGrid from '../../components/video/ProgramGrid';
 import { getPrograms } from '../../lib/db/repository';
 
-export const revalidate = 120;
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Espace vidéo — TV+ Afrique', alternates: { canonical: '/videos' } };
 
 export default async function VideosPage() {

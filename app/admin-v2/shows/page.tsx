@@ -16,6 +16,7 @@ export default function ShowsV2(){
  const [media,setMedia]=useState<Medium[]>([]),[episodeCounts,setEpisodeCounts]=useState<Record<string,number>>({});
  const [form,setForm]=useState<Form>(blank),[editing,setEditing]=useState<string|null>(null);
  const [query,setQuery]=useState(''),[status,setStatus]=useState('all');
+ const [uploading,setUploading]=useState(false);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[message,setMessage]=useState('');
   useResultNotifications(message,error);
  const load=useCallback(async()=>{
@@ -27,6 +28,29 @@ export default function ShowsV2(){
   if(out[2].ok){const c:Record<string,number>={};for(const e of out[2].data?.items||[])c[e.show_id]=(c[e.show_id]||0)+1;setEpisodeCounts(c);}
  },[]);
  useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false))},[load]);
+ async function uploadCover(file:File){
+  setUploading(true);setError('');setMessage('');
+  try{
+   const body=new FormData();body.append('file',file);body.append('alt',form.title||file.name);body.append('purpose','program-cover');
+   const response=await fetch('/api/admin-v2/media',{method:'POST',body,cache:'no-store'});
+   const payload=await response.json();
+   if(!response.ok||!payload.data?.id)throw Error(payload.error?.message||'Import de la couverture impossible.');
+   const uploaded=payload.data as Medium;
+   setMedia(previous=>[uploaded,...previous.filter(item=>item.id!==uploaded.id)]);
+   setForm(previous=>({...previous,cover_media_id:uploaded.id}));
+   setMessage('Couverture importée. Enregistrez l’émission pour la publier.');
+  }catch(e){setError(e instanceof Error?e.message:'Erreur réseau');}finally{setUploading(false);}
+ }
+ useEffect(()=>{
+  const id=form.cover_media_id;
+  if(!id||media.some(item=>item.id===id))return;
+  let active=true;
+  fetch('/api/admin-v2/media?id='+encodeURIComponent(id),{cache:'no-store'}).then(r=>r.json()).then(j=>{
+   const item=j.data?.items?.[0] as Medium|undefined;
+   if(active&&item)setMedia(previous=>previous.some(m=>m.id===item.id)?previous:[item,...previous]);
+  }).catch(()=>{});
+  return()=>{active=false};
+ },[form.cover_media_id,media]);
  function reset(){setForm(blank);setEditing(null)}
  const field=<K extends keyof Form>(k:K,v:Form[K])=>setForm(f=>({...f,[k]:v}));
  function edit(s:Show){const {id,...fields}=s;setEditing(id);setForm(fields);setMessage('')}
@@ -60,8 +84,8 @@ export default function ShowsV2(){
      <PaginatedList key={query + status} items={visible} pageSize={6}>{(entries) => entries.map(s => <div className="v2-regie-channel" key={s.id}>
       <div><strong>{s.title}</strong><span>{s.host_name||'Présentateur à préciser'} · {s.schedule_label||'Créneau non défini'}</span>
        <small>{s.is_active?'Visible':'Masquée'} · {episodeCounts[s.id]||0} replay(s) · Position {s.position}</small></div>
-      <div className="v2-actions"><button type="button" className="admin-btn admin-btn-ghost" onClick={()=>edit(s)}>Configurer</button>
-       <Link className="admin-btn admin-btn-ghost" href={'/admin-v2/replays?show='+encodeURIComponent(s.id)}>Replays ({episodeCounts[s.id]||0})</Link>
+      <div className="v2-actions"><button type="button" className="admin-btn admin-btn-ghost" disabled={uploading||busy} onClick={()=>edit(s)}>Configurer</button>
+       <Link className="admin-btn admin-btn-ghost" href={'/admin/replays?show='+encodeURIComponent(s.id)}>Replays ({episodeCounts[s.id]||0})</Link>
        {s.is_active && <Link className="admin-btn admin-btn-ghost" href={'/emissions/'+s.slug} target="_blank">Voir sur le site</Link>}
        <button type="button" className="admin-btn admin-btn-ghost" disabled={busy||Boolean(episodeCounts[s.id])} onClick={()=>void remove(s)} aria-label={'Supprimer '+s.title}><Trash2 size={15}/></button></div>
      </div>)}</PaginatedList>
@@ -80,13 +104,15 @@ export default function ShowsV2(){
      <label className="v2-field"><span>Créneau d'antenne</span><input maxLength={150} placeholder="Ex. Samedi, 20 h" value={form.schedule_label} onChange={e=>field('schedule_label',e.target.value)}/></label>
      <label className="v2-field"><span>Rubrique</span><select value={form.category_id||''} onChange={e=>field('category_id',e.target.value||null)}><option value="">Non définie</option>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
      <label className="v2-field"><span><Images size={16}/> Visuel de couverture (médiathèque)</span><select value={form.cover_media_id||''} onChange={e=>field('cover_media_id',e.target.value||null)}><option value="">Aucun visuel</option>{media.map(m=><option key={m.id} value={m.id}>{m.alt||m.id}</option>)}</select></label>
+     <label className="v2-field"><span>Importer une affiche (JPEG, PNG, WebP · 1 Mo maximum)</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||uploading} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadCover(file);e.target.value='';}}/></label>
+     {uploading&&<p role="status">Import de la couverture…</p>}
      {image?.url&&<img src={image.url} alt={image.alt||'Couverture de l’émission'} style={{maxWidth:'100%',maxHeight:180,objectFit:'contain'}}/>}
      <label className="v2-field"><span>Générique vidéo</span><input type="url" value={form.intro_video_url||''} onChange={e=>field('intro_video_url',e.target.value||null)} maxLength={1300}/></label>
      <label className="v2-field"><span>Ordre sur le site</span><input type="number" min={0} max={32000} value={form.position} onChange={e=>field('position',Number(e.target.value))}/></label>
      <label className="v2-regie-check"><input type="checkbox" checked={form.is_active} onChange={e=>field('is_active',e.target.checked)}/> Afficher le programme sur le site public</label>
-     <div className="v2-actions"><button type="submit" disabled={busy} className="admin-btn admin-btn-primary"><Plus size={16}/>{busy?'Enregistrement…':'Enregistrer l’émission'}</button>
-      {editing&&<button type="button" onClick={reset} className="admin-btn admin-btn-ghost">Annuler</button>}
-      <Link href="/admin-v2/replays" className="admin-btn admin-btn-ghost">Gérer les replays</Link></div>
+     <div className="v2-actions"><button type="submit" disabled={busy||uploading} className="admin-btn admin-btn-primary"><Plus size={16}/>{busy?'Enregistrement…':'Enregistrer l’émission'}</button>
+      {editing&&<button type="button" disabled={uploading||busy} onClick={reset} className="admin-btn admin-btn-ghost">Annuler</button>}
+      <Link href="/admin/replays" className="admin-btn admin-btn-ghost">Gérer les replays</Link></div>
     </form>
    </section>
   </div></div>;

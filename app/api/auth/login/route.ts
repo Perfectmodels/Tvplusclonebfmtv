@@ -32,6 +32,6 @@ export const POST=handleRoute(async(request:NextRequest)=>{
  await clearSession();await clearRecovery();
  const permissions=role.data.permissions as string[];
  const editorial=permissions.some(p=>['articles.read_all','settings.manage','shows.manage','schedule.manage','users.manage','roles.manage'].includes(p))||['admin','super_admin'].includes(profile.role);
- const next=safeReturnPath(input.next,editorial?'/admin-v2':'/compte');
- return ok({id:data.user.id,email:data.user.email,next:next.startsWith('/admin-v2')&&!editorial?'/compte':next});
+ const next=safeReturnPath(input.next,editorial?'/admin':'/compte');
+ return ok({id:data.user.id,email:data.user.email,next:next.startsWith('/admin')&&!editorial?'/compte':next});
 });

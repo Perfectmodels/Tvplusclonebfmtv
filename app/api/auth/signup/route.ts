@@ -35,5 +35,5 @@ export const POST=handleRoute(async(req:NextRequest)=>{
   await db.auth.signOut({scope:'local'});throw new ApiError('Profil inactif ou permissions indisponibles.',403,'UNAUTHORIZED');
  }
  await clearSession();await clearRecovery();
- return ok({next:next.startsWith('/admin-v2')?'/compte':next,session:true});
+ return ok({next:next.startsWith('/admin')?'/compte':next,session:true});
 });

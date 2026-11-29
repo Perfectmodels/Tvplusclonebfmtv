@@ -5,7 +5,7 @@ import DirectLiveStage from '../../components/video/DirectLiveStage';
 import {getTvSchedule} from '../../lib/db/repository';
 import './direct.css';
 import '../../components/video/live-watch.css';
-export const revalidate=60;
+export const dynamic = 'force-dynamic';
 export const metadata={title:'TV+ Afrique en direct',description:'Regardez TV+ Afrique en direct, gratuitement et sans compte.',alternates:{canonical:'/direct'}};
 export default async function DirectPage(){
  const schedule=await getTvSchedule().catch(()=>({data:[]}));
