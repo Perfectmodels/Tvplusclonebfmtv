@@ -18,7 +18,6 @@ export type FeedItem = {
 const TABS = [
   { id: 'all', label: 'Tout le flux' },
   { id: 'reel', label: 'Reels' },
-  { id: 'replay', label: 'Replays' },
   { id: 'reportage', label: 'Reportages' },
   { id: 'podcast', label: 'Podcasts' },
 ] as const;
