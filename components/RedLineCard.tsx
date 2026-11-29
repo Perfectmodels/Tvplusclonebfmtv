@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import LegacyCoverImage from './LegacyCoverImage';
 import type { RedLineItem } from '../lib/media/red-line';
 
 export default function RedLineCard({ item, archive = false }: { item: RedLineItem; archive?: boolean }) {
@@ -8,7 +9,7 @@ export default function RedLineCard({ item, archive = false }: { item: RedLineIt
       <Link id={archive?item.id:undefined} prefetch={false} href={item.href} className="redline-card is-legacy" aria-label={item.quote || 'Ligne Rouge'}>
         {item.image && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="redline-card__photo" src={item.image} alt={item.quote || ''} loading="lazy" decoding="async" />
+          <LegacyCoverImage imageWidth={640} className="redline-card__photo" src={item.image} alt={item.quote || ''} loading="lazy" decoding="async" />
         )}
       </Link>
     );
@@ -17,7 +18,7 @@ export default function RedLineCard({ item, archive = false }: { item: RedLineIt
     <Link id={archive?item.id:undefined} prefetch={false} href={item.href} className="redline-card" aria-label={[item.quote, item.person, item.role].filter(Boolean).join(' — ') || 'Ligne Rouge'}>
       {item.image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="redline-card__photo" src={item.image} alt="" loading="lazy" decoding="async" />
+        <LegacyCoverImage imageWidth={640} className="redline-card__photo" src={item.image} alt="" loading="lazy" decoding="async" />
       )}
       <span className="redline-card__veil" aria-hidden="true" />
       <span className="redline-card__mark" aria-hidden="true">&ldquo;</span>
