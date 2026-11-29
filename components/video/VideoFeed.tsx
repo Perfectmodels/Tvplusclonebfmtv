@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import ResilientImage from '../ResilientImage';
 import Link from 'next/link';
 import { PlayCircle, Headphones } from 'lucide-react';
 
@@ -61,7 +62,7 @@ export default function VideoFeed({ items }: { items: FeedItem[] }) {
             className="video-feed-item"
           >
             <Link href={item.href} prefetch={false} className="video-feed-media autoplay-video" aria-label={'Ouvrir : ' + item.title}>
-              {item.cover && <img className="autoplay-video__cover" src={item.cover} alt="" loading="lazy" decoding="async" />}
+              {item.cover && <ResilientImage fallback="hide" className="autoplay-video__cover" src={item.cover} alt="" loading="lazy" decoding="async" />}
               <span style={{position:'absolute',inset:0,display:'grid',placeItems:'center',color:'white'}}>
                 {item.kind === 'podcast' ? <Headphones size={42} aria-hidden="true" /> : <PlayCircle size={48} aria-hidden="true" />}
               </span>
