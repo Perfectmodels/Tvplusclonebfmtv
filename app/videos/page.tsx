@@ -2,16 +2,17 @@ import Breadcrumb from '../../components/Breadcrumb';
 import { AvPageHeader } from '../../components/AvCatalog';
 import VideoFeed, { type FeedItem } from '../../components/video/VideoFeed';
 import { listCatalog } from '../../lib/media/catalog';
-import { getEpisodes } from '../../lib/db/repository';
+import ProgramGrid from '../../components/video/ProgramGrid';
+import { getPrograms } from '../../lib/db/repository';
 
 export const revalidate = 120;
 export const metadata = { title: 'Espace vidéo — TV+ Afrique', alternates: { canonical: '/videos' } };
 
 export default async function VideosPage() {
-  const [reels, reports, episodes, podcasts] = await Promise.all([
+  const [reels, reports, programs, podcasts] = await Promise.all([
     listCatalog('reel', 24, 1).catch(() => ({ items: [] })),
     listCatalog('reportage', 24, 1).catch(() => ({ items: [] })),
-    getEpisodes(24).catch(() => ({ data: [] })),
+    getPrograms().catch(() => ({ data: [] })),
     listCatalog('podcast', 12, 1).catch(() => ({ items: [] })),
   ]);
 
@@ -24,15 +25,6 @@ export default async function VideosPage() {
       kind: 'reel' as const,
       category: 'TV+ Reels',
       href: '/media/' + item.id,
-    })),
-    ...episodes.data.filter(episode => Boolean(episode.videoUrl)).map(episode => ({
-      id: episode.id,
-      title: episode.title,
-      source: episode.videoUrl,
-      cover: episode.thumbnail ?? '',
-      kind: 'replay' as const,
-      category: 'Replay',
-      href: '/replays/' + episode.id,
     })),
     ...reports.items.map(item => ({
       id: item.id,
@@ -57,7 +49,8 @@ export default async function VideosPage() {
   return (
     <main className="shell listing-page av-public">
       <Breadcrumb items={[{ label: 'Accueil', href: '/' }, { label: 'Espace vidéo' }]} />
-      <AvPageHeader current="/videos" title="Espace vidéo" description="Le fil de toutes les vidéos TV+ Afrique : reels, replays, reportages et podcasts." />
+      <AvPageHeader current="/videos" title="Espace vidéo" description="Retrouvez les émissions, les reels, les reportages et les podcasts de TV+ Afrique." />
+      <section className="editorial-section" aria-label="Émissions et replays"><div className="section-head has-rule"><h2>Les émissions</h2></div><ProgramGrid programs={programs.data}/></section>
       <VideoFeed items={feed} />
     </main>
   );
