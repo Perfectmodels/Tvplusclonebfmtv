@@ -187,6 +187,7 @@ export const getV2Topics = unstable_cache(async (): Promise<{data: TopicItem[]; 
 }, ['v2-header-topics'], { revalidate: 120, tags: ['public-articles'] });
 
 export const getV2Programs = unstable_cache(async () => {
+ try {
   const { data, error } = await client().from('shows')
     .select('id,slug,title,description,tagline,schedule_label,host_name,category_id,cover_media_id,intro_video_url')
     .eq('is_active', true).order('position');
@@ -200,6 +201,9 @@ export const getV2Programs = unstable_cache(async () => {
     })),
     source: 'supabase' as const,
   };
+ } catch {
+  return {data: [], source:'supabase' as const, error: 'Les émissions sont momentanément indisponibles.'};
+ }
 }, ['v2-public-programs'], { revalidate: 300, tags: ['public-programs'] });
 
 function playUrl(platform: string | null, externalId: string | null) {
