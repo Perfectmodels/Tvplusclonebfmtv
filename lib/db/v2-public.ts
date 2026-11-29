@@ -238,14 +238,14 @@ const DEFAULT_SCHEDULE = [
 
 export const getV2Schedule = unstable_cache(async () => {
   const { data, error } = await client().from('program_slots')
-    .select('weekday,start_time,title,kind').order('weekday').order('start_time').limit(300);
+    .select('weekday,start_time,title,kind,show_id').order('weekday').order('start_time').limit(300);
   if (error) throw new Error(error.message);
   const rows = (data ?? []).map((p) => ({
     weekday: p.weekday==null?undefined:Number(p.weekday), time: String(p.start_time).slice(0, 5), title: p.title,
-    category: p.kind, live: false,
+    category: p.kind, live: /(?:^| · )Direct(?: · |$)/i.test(p.kind), showId:p.show_id,
   }));
   return { data: rows.length ? rows : DEFAULT_SCHEDULE, source: 'supabase' as const };
-}, ['v2-public-schedule'], { revalidate: 600, tags: ['public-schedule'] });
+}, ['v2-public-schedule-v2'], { revalidate: 600, tags: ['public-schedule'] });
 
 export async function searchV2(query: string) {
   const { items } = await listV2Articles({ search: query, pageSize: 40 });
