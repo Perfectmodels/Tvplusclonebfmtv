@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import LegacyCoverImage from './LegacyCoverImage';
 import { ArrowRight, PlayCircle, Headphones, Quote } from 'lucide-react';
 
 export type StripItem = {
@@ -45,7 +46,7 @@ export default function HomeMediaStrip({
             const content = (
               <>
                 <span className="tvplus-media-thumb">
-                  {item.image && <img src={item.image} alt="" loading="lazy" decoding="async" />}
+                  {item.image && <LegacyCoverImage imageWidth={640} src={item.image} alt="" loading="lazy" decoding="async" />}
                   <Icon size={32} aria-hidden="true" />
                 </span>
                 <strong>{item.title}</strong>
