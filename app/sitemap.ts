@@ -1,25 +1,30 @@
 import type { MetadataRoute } from 'next';
-import { listArticles, getCategories, getPrograms } from '../lib/db/repository';
+import { getCategories, getPrograms } from '../lib/db/repository';
 import { getSiteUrl } from '../lib/articles/site-url';
 import { categoryHref } from '../lib/categories';
 import { articlePath } from '../lib/articles/urls';
 import { absoluteUrl, validDate, isIndexable } from '../lib/seo/public-feeds';
 import { GABON_PROVINCES } from '../lib/editor/countries';
 import { unstable_cache } from 'next/cache';
+import {getTvplusV2PublicClient} from '../lib/db/v2-public';
 
 export const dynamic = 'force-dynamic';
-const PAGE_SIZE = 500;
-const cachedArticles = unstable_cache(async () => {
-  const articles: Awaited<ReturnType<typeof listArticles>>['items'] = [];
-  const first=await listArticles({page:1,pageSize:PAGE_SIZE});
-  articles.push(...first.items);
-  const pages=Math.min(99,Math.ceil(first.total/PAGE_SIZE));
-  for(let start=2;start<=pages;start+=3){
-   const results=await Promise.all(Array.from({length:Math.min(3,pages-start+1)},(_,i)=>listArticles({page:start+i,pageSize:PAGE_SIZE,countTotal:false})));
-   for(const result of results)articles.push(...result.items);
-  }
-  return articles;
-}, ['seo-general-sitemap-v3'], {revalidate:3600,tags:['public-articles']});
+const PAGE_SIZE=1000;
+const cachedArticles=unstable_cache(async()=>{
+ const db=getTvplusV2PublicClient(),now=new Date().toISOString();
+ const page=async(n:number,countTotal=false)=>{
+  const result=await db.from('articles').select('slug,short_code,source_post_id,published_at,updated_at,country_code,province_slug,source_cover_url',countTotal?{count:'exact'}:undefined).in('status',['published','scheduled']).lte('published_at',now).order('published_at',{ascending:false}).order('id',{ascending:false}).range(n*PAGE_SIZE,(n+1)*PAGE_SIZE-1);
+  if(result.error)throw Error(result.error.message);
+  return result;
+ };
+ const first=await page(0,true),rows=[...(first.data??[])];
+ const pages=Math.min(49,Math.ceil((first.count??rows.length)/PAGE_SIZE));
+ for(let n=1;n<pages;n+=3){
+  const batch=await Promise.all(Array.from({length:Math.min(3,pages-n)},(_,i)=>page(n+i)));
+  batch.forEach(r=>rows.push(...(r.data??[])));
+ }
+ return rows.map(a=>({slug:a.slug,shortId:a.short_code,legacyId:a.source_post_id!=null?String(a.source_post_id):undefined,publishedAt:a.published_at??undefined,updatedAt:a.updated_at??undefined,countryCode:a.country_code,province:a.province_slug,image:a.source_cover_url??'',robots:null}));
+},['seo-lightweight-sitemap-v1'],{revalidate:3600,tags:['public-articles']});
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = await getSiteUrl();

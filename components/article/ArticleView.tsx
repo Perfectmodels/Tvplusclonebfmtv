@@ -24,12 +24,14 @@ export default function ArticleView({
   const categoryPath = categoryHref(story.category);
   const author = story.author?.trim() || 'La rédaction TV+ Afrique';
 
+  let imageUrl:string|undefined;
+  try{const u=new URL(story.image,shortUrl);if(story.image&&/^https?:$/.test(u.protocol))imageUrl=u.href;}catch{/* invalid legacy image */}
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
     headline: story.title,
     description: story.chapter || story.summary,
-    image: story.image ? [new URL(story.image,shortUrl).toString()] : [],
+    image: imageUrl?[imageUrl]:[],
     datePublished: story.publishedAt ?? undefined,
     dateModified: story.updatedAt ?? story.publishedAt ?? undefined,
     author: { '@type': /rédaction|redaction|^tv\s*\+?\s*(plus)?\s*afrique$/i.test(author)?'Organization':'Person', name: author },
