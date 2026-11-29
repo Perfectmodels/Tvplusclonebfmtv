@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Breadcrumb from '../../components/Breadcrumb';
+import LegacyCoverImage from '../../components/LegacyCoverImage';
 import ScheduleBoard from '../../components/ScheduleBoard';
 import { getPrograms, getTvSchedule } from '../../lib/db/repository';
 
@@ -25,7 +26,7 @@ export default async function ProgrammeTvPage() {
         {programs.slice(0, 6).map((p) => (
           <div className="program-tile" key={p.id}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {p.image&&<img src={p.image} alt="" loading="lazy" />}
+            <LegacyCoverImage src={p.image} alt={p.name} loading="lazy" style={p.image==='/logo.png'?{objectFit:'contain',backgroundColor:'#edf2f8'}:undefined} />
             {p.slug?<Link href={'/emissions/'+p.slug}>{p.name}</Link>:<span>{p.name}</span>}
             <small>{p.slot}</small>
           </div>
