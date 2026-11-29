@@ -39,7 +39,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const articles=result?.items??[];
  if(q)return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state" role={result?'status':'alert'}>{result?'Aucune actualité disponible pour cette recherche.':'La recherche est momentanément indisponible. Réessayez.'}</p>}</section></main>;
  const [cats,ads,media,programs,layout,redLine,videoFeed]=await Promise.all([
-  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
+  getCategories().catch(()=>({data:[]})),getHomepageAds().catch(()=>({'after-hero':[],'after-feed':[],'after-live':[],'after-selection':[],'before-newsletter':[]})),homeMediaCatalog().catch(()=>({items:[]})),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8,countTotal:false}).catch(()=>null)
  ]);
  const categories=cats.data;
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
