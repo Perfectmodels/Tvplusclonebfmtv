@@ -63,14 +63,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function ShortArticlePage({ params }: Params) {
   const { shortId } = await params;
-  const [{ item }, { items }] = await Promise.all([
-    getArticleByShortId(shortId),
-    listArticles({ pageSize: 140 }).catch(()=>({items:[]})),
-  ]);
-  if (!item) notFound();
-  const siteUrl = await getSiteUrl();
-
+  const {item}=await getArticleByShortId(shortId);
+  if(!item)notFound();
+  const [{items},siteUrl,initialReadCount]=await Promise.all([listArticles({category:item.category,pageSize:24}).catch(()=>({items:[]})),getSiteUrl(),item.reads??(item.articleId?getV2ArticleReadCount(item.articleId).catch(()=>0):0)]);
   const related=relatedBySeo(item,items,4);
-  const initialReadCount=item.reads ?? (item.articleId ? await getV2ArticleReadCount(item.articleId).catch(()=>0) : 0);
   return <ArticleView story={item} related={related} initialReadCount={initialReadCount} shortUrl={`${siteUrl}/a/${shortId}`} />;
 }
