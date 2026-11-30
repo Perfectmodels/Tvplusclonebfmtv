@@ -1558,3 +1558,5 @@
 .v2-cover-crop-footer{padding:14px 20px;border-top:1px solid #e1e8f1;display:flex;justify-content:flex-end;gap:9px}
 .v2-cover-crop-error{margin:0;background:#fff1f2;color:#9c293d;border:1px solid #f0cbd0;padding:10px;border-radius:8px;font-size:13px}
 @media(max-width:480px){.v2-cover-crop-header,.v2-cover-crop-body,.v2-cover-crop-footer{padding:12px}.v2-cover-crop-header h2{font-size:17px}.v2-cover-crop-footer>button{flex:1;min-height:44px;justify-content:center}.v2-cover-crop-icon{width:34px;height:34px}}
+
+.v2-country-picker{min-width:0}.v2-country-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}.v2-country-chips button{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #d4e3fa;border-radius:7px;background:#edf4ff;color:#174578;font:inherit;font-size:12px;font-weight:700;cursor:pointer;max-width:100%;white-space:normal;text-align:left}.v2-country-chips button span{font-size:17px;color:#64758d;line-height:1}.v2-country-picker small{font-size:11px;color:#65758c;line-height:1.4}.v2-country-chips button:disabled{cursor:default;opacity:.7}
