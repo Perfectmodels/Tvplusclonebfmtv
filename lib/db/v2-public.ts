@@ -36,10 +36,10 @@ type V2Article = {
   status: string; featured: boolean; is_alert: boolean; is_video_article: boolean;
   tags: string[]; seo_title: string | null; seo_description: string | null;
   published_at: string | null; updated_at: string; created_at: string;
-  country_code: string; province_slug: string | null; author_id: string;
+  country_code: string; source_country_codes?:string[]; province_slug: string | null; author_id: string;
 };
-const SELECT_ARTICLE_LIST = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,country_code,province_slug,published_at,updated_at,created_at';
-const SELECT_ARTICLE_DETAIL = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,source_author_name,content_html,content_json,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,published_at,updated_at,created_at,country_code,province_slug,author_id,video_url';
+const SELECT_ARTICLE_LIST = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,country_code,source_country_codes,province_slug,published_at,updated_at,created_at';
+const SELECT_ARTICLE_DETAIL = 'id,slug,short_code,title,excerpt,category_id,cover_media_id,source_cover_url,source_author_name,content_html,content_json,status,featured,is_alert,is_video_article,tags,seo_title,seo_description,published_at,updated_at,created_at,country_code,source_country_codes,province_slug,author_id,video_url';
 
 function imageUrl(media: V2Media | undefined) {
   if (!media) return '';
@@ -85,7 +85,7 @@ function mapStory(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Sto
     wordCount: words,
     readingTime: words ? Math.max(1, Math.ceil(words / 220)) : undefined,
     tags: a.tags || [],seoTitle:a.seo_title,seoDescription:a.seo_description,
-    countryCode:a.country_code||'GA',province:a.province_slug,
+    countryCode:a.country_code||'GA',countryCodes:Array.from(new Set([a.country_code||'GA',...(a.source_country_codes??[])])),province:a.province_slug,
   };
 }
 
@@ -116,7 +116,7 @@ export const listV2Articles = unstable_cache(async ({
 }: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) => {
   const db = client();
   let q = db.from('articles').select(SELECT_ARTICLE_LIST, { count: 'exact' }).eq('status', 'published').lte('published_at',new Date().toISOString());
-  if(country) q=q.eq('country_code',country);
+  if(country&&/^[A-Z]{2}$/.test(country)) q=q.or('country_code.eq.'+country+',source_country_codes.cs.{'+country+'}');
   if(province) q=q.eq('province_slug',province);
   for(const slug of excludeSlugs)q=q.neq('slug',slug);
   if(videoOnly)q=q.eq('is_video_article',true);
@@ -135,7 +135,7 @@ export const listV2Articles = unstable_cache(async ({
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
-}, ['v2-public-article-list-v3'], { revalidate: 120, tags: ['public-articles'] });
+}, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
 
 // Cache léger de visibilité et de version. Les anciens corps d'article ne sont
 // pas rechargés lors de chaque consultation ou publication d'une autre actualité.
@@ -169,7 +169,7 @@ async function publicDetail(kind:'slug'|'code',key:string){
  };
  const version=v;
  const old=Date.parse(version.published_at)<Date.now()-7*86400000;
- const result=await unstable_cache(()=>load(version),['public-article-content-v5',version.id,version.updated_at],{revalidate:old?604800:3600,tags:['public-article-details']})();
+ const result=await unstable_cache(()=>load(version),['public-article-content-v6',version.id,version.updated_at],{revalidate:old?604800:3600,tags:['public-article-details']})();
  if(result.item)return result;
  // A concurrent edit may have changed updated_at between the two queries.
  // Retry against the current published version; never expose inactive/archived articles.
