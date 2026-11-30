@@ -57,7 +57,15 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   const {actor,db}=await requireV2Api('media.upload');
   const form=await request.formData();
   const file=form.get('file');
-  const alt=String(form.get('alt')??'').trim().slice(0,240);
+  let alt=String(form.get('alt')??'').trim().slice(0,240);
+  let credit='',caption='';
+  const sourceId=String(form.get('source_media_id')??'');
+  if(sourceId){
+    if(!/^[0-9a-f-]{36}$/i.test(sourceId))throw new ApiError('Média source invalide.',400);
+    const {data:source,error}=await db.from('media').select('alt,credit,caption').eq('id',sourceId).maybeSingle();
+    if(error||!source)throw new ApiError('Média source introuvable.',400);
+    alt=source.alt||alt;credit=source.credit||'';caption=source.caption||'';
+  }
   if(!(file instanceof File))throw new ApiError('Fichier manquant.',400);
   const MAX_BYTES = 1024 * 1024;
   const allowed = new Set([
@@ -112,7 +120,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     try {
       const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
         original_path:path, media_url:mediaUrl, alt_text:alt,
-        caption:'', credit:'', mime_type:'image/webp',
+        caption, credit, mime_type:'image/webp',
         size_bytes:processed.length, width_px:1200, height_px:630,
       }});
       return created(asMysqlPublic(item));
@@ -128,7 +136,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   }
   const {data,error}=await db.from('media').insert({
     bucket,path,mime_type:'image/webp',size_bytes:processed.length,
-    width:1200,height:630,alt,uploaded_by:actor.id,
+    width:1200,height:630,alt,caption,credit,uploaded_by:actor.id,
   }).select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at').single();
   if(error){
     try {
