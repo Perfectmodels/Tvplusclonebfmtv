@@ -1,3 +1,4 @@
+import PersonalProfileForm from '../../components/account/PersonalProfileForm';
 import Link from 'next/link';
 import Breadcrumb from '../../components/Breadcrumb';
 import LogoutButton from '../../components/auth/LogoutButton';
@@ -15,7 +16,8 @@ export default async function ComptePage() {
       <h1 className="page-title">Mon compte</h1>
       <p className="page-intro">Gérez vos informations personnelles et vos préférences TV Plus.</p>
 
-      <div className="account-card">
+      {profile&&<PersonalProfileForm profile={profile}/>}
+      <div className="account-card" style={{marginTop:24}}>
         <div className="account-head">
           <span className="account-avatar" aria-hidden="true">{(profile?.full_name || profile?.email || 'U').slice(0, 1).toUpperCase()}</span>
           <div>
