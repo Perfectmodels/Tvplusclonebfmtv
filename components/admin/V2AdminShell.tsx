@@ -44,7 +44,7 @@ const GROUPS=[
 const ROLES:Record<string,string>={
   super_admin:'Super administrateur',admin:'Administrateur',
   chef_web:'Chef du web',redacteur_en_chef:'Rédacteur en chef',journaliste:'Journaliste',lecteur:'Lecteur',
-  editor_in_chief:'Rédacteur en chef',journalist:'Journaliste',
+  editor_in_chief:'Rédacteur en chef',journalist:'Journaliste',writer:'Rédacteur',
   video_editor:'Monteur',community_manager:'Responsable numérique',
 };
 function currentPage(pathname:string) {
