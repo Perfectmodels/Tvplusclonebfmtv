@@ -7,6 +7,10 @@ const nextConfig:NextConfig={
     // Le typage est vérifié localement ; le serveur mutualisé n'a pas @types/node.
     ignoreBuildErrors:true,
   },
+  async redirects(){return [
+    {source:'/articles/:id(\\d+)',destination:'/a/:id',permanent:true},
+    {source:'/articles/article-:id(\\d+)',destination:'/a/:id',permanent:true},
+  ];},
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'www.tvplusafrique.com', port: '', pathname: '/admin/img/uploads/posts/**', search: '' },
