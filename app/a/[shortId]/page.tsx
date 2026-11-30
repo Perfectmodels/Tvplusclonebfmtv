@@ -50,13 +50,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       modifiedTime: item.updatedAt ?? item.publishedAt,
       section: item.category,
       authors: ['La rédaction TV+ Afrique'],
-      images: [{ url: `${siteUrl}/og/${item.shortId || shortId}?v=${encodeURIComponent(item.updatedAt ?? item.publishedAt ?? '1')}`, width: 1200, height: 630, alt: `${item.category} — ${item.title}` }],
+      images: [{ url: `https://tvplusclonebfmtv.vercel.app/og/${item.shortId || shortId}?v=brand3-${encodeURIComponent(item.updatedAt ?? item.publishedAt ?? '1')}`, width: 1200, height: 630, alt: `${item.category} — ${item.title}` }],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: [`${siteUrl}/og/${item.shortId || shortId}?v=${encodeURIComponent(item.updatedAt ?? item.publishedAt ?? '1')}`],
+      images: [`https://tvplusclonebfmtv.vercel.app/og/${item.shortId || shortId}?v=brand3-${encodeURIComponent(item.updatedAt ?? item.publishedAt ?? '1')}`],
     },
   };
 }
