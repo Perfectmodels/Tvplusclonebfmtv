@@ -40,9 +40,8 @@ export default function RedacteurWorkspace({ params }: { params: Promise<{ id: s
     const response = await fetch(`/api/admin-v2/users/${profile.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        first_name: profile.first_name, last_name: profile.last_name, photo_url: profile.photo_url,
-        birth_date: profile.birth_date, phone: profile.phone, city: profile.city, bio: profile.bio,
-        role: profile.role, is_temporary: false,
+        full_name: profile.full_name, avatar_url: profile.photo_url || null,
+        role: profile.role,
       }),
     });
     const body = await response.json();
@@ -78,23 +77,19 @@ export default function RedacteurWorkspace({ params }: { params: Promise<{ id: s
     {profile && editable && <details className="v2-dashboard-panel v2-section-details">
       <summary>Modifier le profil</summary>
       <form onSubmit={save} className="v2-profile-form">
-        {field('first_name', 'Prénom')}{field('last_name', 'Nom')}<label><span>E-mail</span><input value={profile.email} readOnly /></label>
-        {field('photo_url', 'Photo (URL)', 'url')}{field('birth_date', 'Date de naissance', 'date')}
-        {field('phone', 'Téléphone', 'tel')}{field('city', 'Ville')}
+        {field('full_name', 'Nom complet')}<label><span>E-mail</span><input value={profile.email} readOnly /></label>
+        {field('photo_url', 'Photo (URL)', 'url')}
         <label><span>Rôle</span>
           <select value={profile.role} onChange={(e) => setProfile({ ...profile, role: e.target.value })}>
             {Array.from(new Set([profile.role, 'journalist', 'editor_in_chief', 'admin', 'reader'])).map((role) => <option key={role} value={role}>{role}</option>)}
           </select>
-        </label>
-        <label><span>Biographie</span>
-          <textarea value={profile.bio ?? ''} onChange={(e) => setProfile({ ...profile, bio: e.target.value })}/>
         </label>
         <button type="submit">Enregistrer</button>
       </form>
     </details>}
 
     <section className="v2-dashboard-panel" aria-labelledby="articles-title">
-      <header><div><h2 id="articles-title">Articles du rédacteur</h2>{(data?.authorIds ?? [id]).map((authorId, index, authors) => <p key={authorId}><Link href={`/admin-v2/articles?auteur=${authorId}`}>{authors.length === 1 ? 'Voir la liste complète' : `Historique des articles · profil ${index + 1}`}</Link></p>)}</div></header>
+      <header><div><h2 id="articles-title">Derniers articles du rédacteur</h2>{(data?.authorIds ?? [id]).map((authorId, index, authors) => <p key={authorId}><Link href={`/admin-v2/articles?auteur=${authorId}`}>{authors.length === 1 ? 'Voir la liste complète' : `Historique des articles · profil ${index + 1}`}</Link></p>)}</div></header>
       <PaginatedList items={data?.articles ?? []}>{(visible) => <table className="v2-table">
         <thead><tr><th>Titre</th><th>Rubrique</th><th>Pays</th><th>Statut</th><th>Publication</th></tr></thead>
         <tbody>{visible.map((article) => <tr key={article.id}>
