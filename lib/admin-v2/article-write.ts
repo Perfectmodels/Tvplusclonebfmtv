@@ -53,13 +53,14 @@ export function cleanArticlePayload(input: unknown) {
   };
 }
 
-export function invalidatePublicArticle(slug?: string) {
+export function invalidatePublicArticle(slug?: string,existingPublic=false) {
   revalidateTag('public-articles');
+  if(existingPublic)revalidateTag('public-article-details');
   revalidatePath('/');
   revalidatePath('/sitemap.xml');
   revalidatePath('/sitemap-news.xml');
   revalidatePath('/sitemap-videos.xml');
   revalidatePath('/rss.xml');
-  if (slug) revalidatePath('/article/' + slug);
+  if (slug) {revalidateTag('public-article-slug:'+slug);revalidatePath('/article/' + slug);}
 }
 
