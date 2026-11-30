@@ -16,12 +16,56 @@ import { videoWatchUrl } from '../video/providers';
  */
 export const usesTvplusV2 = () => true;
 
+// During an upstream outage, short-circuit requests on this warm function instance.
+// Never substitute an empty successful payload: the existing cache may retain valid data.
+const PUBLIC_FETCH_TIMEOUT_MS=6000;
+const PUBLIC_COOLDOWN_MS=15000;
+let unavailableUntil=0;
+let probeInFlight=false;
+
+function unavailableResponse(status=503){
+  return new Response(JSON.stringify({code:'UPSTREAM_UNAVAILABLE',message:'Supabase indisponible (HTTP '+status+')'}),{status,headers:{'Content-Type':'application/json','Retry-After':'15','Cache-Control':'no-store'}});
+}
+
+const boundedPublicFetch:typeof fetch=async(input,init)=>{
+  const method=(init?.method??(input instanceof Request?input.method:'GET')).toUpperCase();
+  const read=method==='GET'||method==='HEAD';
+  if(read&&(Date.now()<unavailableUntil||probeInFlight))return unavailableResponse();
+  // After the cooldown, allow one read to probe recovery on this instance.
+  const probe=read&&unavailableUntil!==0;
+  if(probe)probeInFlight=true;
+  const deadline=AbortSignal.timeout(PUBLIC_FETCH_TIMEOUT_MS);
+  const callerSignal=init?.signal??(input instanceof Request?input.signal:undefined);
+  const signal=callerSignal?AbortSignal.any([callerSignal,deadline]):deadline;
+  try{
+    const response=await fetch(input,{...init,signal});
+    if(read&&[502,503,504,520,521,522,523,524].includes(response.status)){
+      unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
+    }else if(probe&&response.ok){
+      unavailableUntil=0;
+    }else if(probe){
+      unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
+    }
+    if(response.status>=500 && /text\/html/i.test(response.headers.get('content-type')??'')){
+      void response.body?.cancel().catch(()=>{});
+      return unavailableResponse(response.status);
+    }
+    return response;
+  }catch(error){
+    if(!callerSignal?.aborted&&read)unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
+    if(deadline.aborted&&!callerSignal?.aborted)throw new Error('Supabase public request timeout');
+    throw error;
+  }finally{
+    if(probe)probeInFlight=false;
+  }
+};
 function client() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY sont requis.');
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global:{fetch:boundedPublicFetch},
   });
 }
 
@@ -49,7 +93,7 @@ function imageUrl(media: V2Media | undefined) {
   return client().storage.from(media.bucket).getPublicUrl(media.path).data.publicUrl;
 }
 
-const categoryIndex=unstable_cache(async()=>{const {data,error}=await client().from('categories').select('id,slug,name').order('position');if(error)throw Error(error.message);return (data??[]) as V2Category[];},['public-category-index-v2'],{revalidate:86400,tags:['public-categories']});
+const categoryIndex=cache(unstable_cache(async()=>{const {data,error}=await client().from('categories').select('id,slug,name').order('position');if(error)throw Error(error.message);return (data??[]) as V2Category[];},['public-category-index-v2'],{revalidate:86400,tags:['public-categories']}));
 async function lookups(mediaIds: (string | null)[]) {
   const db = client();
   const unique = Array.from(new Set(mediaIds.filter((id): id is string => Boolean(id))));
@@ -136,16 +180,9 @@ const cachedListV2Articles = unstable_cache(async ({
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
 }, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
-// Retry only transient DB/network failures once. Never cache an empty error response.
-export const listV2Articles=cache(async(options:Parameters<typeof cachedListV2Articles>[0]={})=>{
- try{return await cachedListV2Articles(options);}
- catch(error){
-  const msg=error instanceof Error?error.message:String(error);
-  if(!/statement timeout|canceling statement|fetch failed|connection|timeout|503|502|504/i.test(msg))throw error;
-  console.warn('[public-articles] transient query failure, retrying');
-  return cachedListV2Articles(options);
- }
-});
+// During outages, do not immediately repeat failed database reads. Let the cache
+// preserve its previous successful value; never cache an empty error response.
+export const listV2Articles=cache((options:Parameters<typeof cachedListV2Articles>[0]={})=>cachedListV2Articles(options));
 
 // Cache léger de visibilité et de version. Les anciens corps d'article ne sont
 // pas rechargés lors de chaque consultation ou publication d'une autre actualité.
@@ -283,7 +320,7 @@ export async function searchV2(query: string) {
 export const getV2ArticleReadCount = unstable_cache(async (articleId:string):Promise<number> => {
   if(!/^[0-9a-f-]{36}$/i.test(articleId))return 0;
   const {data,error}=await client().from('article_read_stats').select('reads').eq('article_id',articleId).maybeSingle();
-  if(error)return 0;
+  if(error)throw new Error(error.message);
   return Math.max(0,Number(data?.reads)||0);
 },['tvplus-v2-read-count'],{revalidate:120});
 

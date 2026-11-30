@@ -3,7 +3,8 @@ import Breadcrumb from '../../components/Breadcrumb';
 import ScheduleBoard from '../../components/ScheduleBoard';
 import { getPrograms, getTvSchedule } from '../../lib/db/repository';
 
-export const revalidate = 60;
+// Generate on demand so a temporary database outage cannot block the deployment.
+export const dynamic = 'force-dynamic';
 
 export default async function ProgrammeTvPage() {
   const [{ data: schedule }, { data: programs }] = await Promise.all([
