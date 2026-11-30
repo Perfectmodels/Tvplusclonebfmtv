@@ -136,26 +136,27 @@ export const listV2Articles = unstable_cache(async ({
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
 }, ['v2-public-article-list-v3'], { revalidate: 120, tags: ['public-articles'] });
 
-export const getV2ArticleBySlug = (slug:string) => unstable_cache(async () => {
-  const { data, error } = await client().from('articles').select(SELECT_ARTICLE_DETAIL)
-    .eq('status', 'published').lte('published_at',new Date().toISOString()).eq('slug', slug).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) return { item: null as PublicArticle | null, source: 'supabase' as const };
-  const article = data as V2Article;
-  const index = await lookups([article.cover_media_id]);
-  return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-detail-v3',slug], { revalidate: 3600, tags: ['public-article-details','public-article-slug:'+slug] })();
-
-export const getV2ArticleByShortCode = unstable_cache(async (shortCode: string) => {
-  if (!/^[A-Za-z0-9_-]{8}$/.test(shortCode) && !/^\d{1,7}$/.test(shortCode)) return { item: null as PublicArticle | null, source: 'supabase' as const };
-  const { data, error } = await client().from('articles').select(SELECT_ARTICLE_DETAIL)
-    .eq('status', 'published').lte('published_at',new Date().toISOString()).or(/^\d{1,7}$/.test(shortCode)?'source_post_id.eq.'+shortCode:'short_code.eq.'+shortCode).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) return { item: null as PublicArticle | null, source: 'supabase' as const };
-  const article = data as V2Article;
-  const index = await lookups([article.cover_media_id]);
-  return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-short-code-v3'], { revalidate: 3600, tags: ['public-article-details'] });
+// Cache léger de visibilité et de version. Les anciens corps d'article ne sont
+// pas rechargés lors de chaque consultation ou publication d'une autre actualité.
+type PublicVersion={id:string;updated_at:string;published_at:string};
+const publicVersion=unstable_cache(async(kind:'slug'|'code',key:string):Promise<PublicVersion|null>=>{
+ let query=client().from('articles').select('id,updated_at,published_at').eq('status','published').lte('published_at',new Date().toISOString());
+ query=kind==='slug'?query.eq('slug',key):/^\d{1,7}$/.test(key)?query.eq('source_post_id',Number(key)):query.eq('short_code',key);
+ const {data,error}=await query.maybeSingle();if(error)throw Error(error.message);return data as PublicVersion|null;
+},['public-article-visibility-v4'],{revalidate:120,tags:['public-article-visibility']});
+async function publicDetail(kind:'slug'|'code',key:string){
+ const empty={item:null as PublicArticle|null,source:'supabase' as const};
+ const v=await publicVersion(kind,key);if(!v)return empty;
+ const old=Date.parse(v.published_at)<Date.now()-7*86400000;
+ return unstable_cache(async()=>{
+  const {data,error}=await client().from('articles').select(SELECT_ARTICLE_DETAIL).eq('id',v.id).eq('updated_at',v.updated_at).eq('status','published').lte('published_at',new Date().toISOString()).maybeSingle();
+  if(error)throw Error(error.message);if(!data)return empty;
+  const article=data as V2Article;const index=await lookups([article.cover_media_id]);
+  return {item:mapFull(article,index),source:'supabase' as const};
+ },['public-article-content-v4',v.id,v.updated_at],{revalidate:old?604800:3600,tags:['public-article-details']})();
+}
+export const getV2ArticleBySlug=(slug:string)=>publicDetail('slug',slug);
+export const getV2ArticleByShortCode=(code:string)=>/^[A-Za-z0-9_-]{8}$/.test(code)||/^\d{1,7}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const});
 
 export const getV2Categories = unstable_cache(async () => {
   const { data, error } = await client().from('categories').select('name').order('position');
