@@ -463,7 +463,7 @@ export default function V2ArticleEditor({
                 {form.video_url && canEdit && <button type="button" className="v2-compose-button secondary" onClick={()=>setField('video_url','')}>Retirer la vidéo</button>}
               </div>
               {canEdit && <div className="v2-card" style={{marginBottom:16}}>
-                <strong>Assistant rédactionnel OpenAI</strong>
+                <strong>Assistant rédactionnel Groq</strong>
                 <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>
                   {Object.entries({correct:'Corriger les fautes',improve:'Améliorer',rewrite:'Reformuler',expand:'Développer',shorten:'Raccourcir'}).map(([action,label])=><button key={action} type="button" className="v2-compose-button secondary" disabled={aiBusy || !content.text.trim()} onClick={()=>void assist(action)}>{label}</button>)}
                 </div>
