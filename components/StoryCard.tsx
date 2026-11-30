@@ -41,7 +41,7 @@ export default function StoryCard({
 
   if (variant === 'hero') {
     return (
-      <Link href={href} className="card-hero">
+      <Link href={href} prefetch={false} className="card-hero">
         {story.image ? <StoryImage src={story.image} className="card-hero-image" sizes="(max-width: 1000px) 100vw, (max-width: 1500px) 60vw, 860px" eager /> : <span className="card-hero-image card-image-placeholder"><TvPlusLogo /></span>}
         <span className="card-hero-shade" />
         <span className="card-hero-content">
@@ -58,7 +58,7 @@ export default function StoryCard({
 
   if (variant === 'rail') {
     return (
-      <Link href={href} className="card-rail">
+      <Link href={href} prefetch={false} className="card-rail">
         <span className="card-rail-thumb">
           {story.image ? <StoryImage src={story.image} sizes="132px" /> : <span className="card-image-placeholder"><TvPlusLogo /></span>}
         </span>
@@ -76,7 +76,7 @@ export default function StoryCard({
 
   if (variant === 'list') {
     return (
-      <Link href={href} className="card-list">
+      <Link href={href} prefetch={false} className="card-list">
         <span className="category-label">{story.category}</span>
         <span className="card-list-title">{story.title}</span>
         <span className="card-time">{story.time}</span>
@@ -85,7 +85,7 @@ export default function StoryCard({
   }
 
   return (
-    <Link href={href} className="card-grid">
+    <Link href={href} prefetch={false} className="card-grid">
       <span className="card-grid-image">
         {story.image ? <StoryImage src={story.image} sizes="(max-width: 680px) 100vw, (max-width: 1000px) 50vw, (max-width: 1500px) 25vw, 360px" /> : <span className="card-image-placeholder"><TvPlusLogo /></span>}
         {story.kind && (
