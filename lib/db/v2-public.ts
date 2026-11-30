@@ -1,6 +1,7 @@
 import 'server-only';
 import { getExternalMediaUrl } from '../media-url';
 import { unstable_cache } from 'next/cache';
+import {cache} from 'react';
 import { createClient } from '@supabase/supabase-js';
 import type { Story } from '../data';
 import type { PublicArticle, PublicEpisode, TopicItem } from './repository';
@@ -175,13 +176,12 @@ async function publicDetail(kind:'slug'|'code',key:string){
  const fresh=await readPublicVersion(kind,key);
  return fresh?load(fresh):empty;
 }
-export const getV2ArticleBySlug=(slug:string)=>publicDetail('slug',slug);
-export const getV2ArticleByShortCode=(code:string)=>/^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const});
+export const getV2ArticleBySlug=cache((slug:string)=>publicDetail('slug',slug));
+export const getV2ArticleByShortCode=cache((code:string)=>/^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const}));
 
 export const getV2Categories = unstable_cache(async () => {
-  const { data, error } = await client().from('categories').select('name').order('position');
-  if (error) throw new Error(error.message);
-  return { data: (data ?? []).map((c) => c.name), source: 'supabase' as const };
+  const data=await categoryIndex();
+  return {data:data.map(c=>c.name),source:'supabase' as const};
 }, ['v2-public-categories'], { revalidate: 86400, tags: ['public-categories'] });
 
 export async function getV2FilActu(limit = 20) {
