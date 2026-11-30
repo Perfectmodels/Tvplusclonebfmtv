@@ -93,7 +93,7 @@ function imageUrl(media: V2Media | undefined) {
   return client().storage.from(media.bucket).getPublicUrl(media.path).data.publicUrl;
 }
 
-const categoryIndex=unstable_cache(async()=>{const {data,error}=await client().from('categories').select('id,slug,name').order('position');if(error)throw Error(error.message);return (data??[]) as V2Category[];},['public-category-index-v2'],{revalidate:86400,tags:['public-categories']});
+const categoryIndex=cache(unstable_cache(async()=>{const {data,error}=await client().from('categories').select('id,slug,name').order('position');if(error)throw Error(error.message);return (data??[]) as V2Category[];},['public-category-index-v2'],{revalidate:86400,tags:['public-categories']}));
 async function lookups(mediaIds: (string | null)[]) {
   const db = client();
   const unique = Array.from(new Set(mediaIds.filter((id): id is string => Boolean(id))));
@@ -320,7 +320,7 @@ export async function searchV2(query: string) {
 export const getV2ArticleReadCount = unstable_cache(async (articleId:string):Promise<number> => {
   if(!/^[0-9a-f-]{36}$/i.test(articleId))return 0;
   const {data,error}=await client().from('article_read_stats').select('reads').eq('article_id',articleId).maybeSingle();
-  if(error)return 0;
+  if(error)throw new Error(error.message);
   return Math.max(0,Number(data?.reads)||0);
 },['tvplus-v2-read-count'],{revalidate:120});
 
