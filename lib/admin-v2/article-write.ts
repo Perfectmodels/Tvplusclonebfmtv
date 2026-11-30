@@ -6,9 +6,9 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { COUNTRY_CODES, COUNTRIES, GABON_PROVINCES } from '../editor/countries';
 
 export const articlePayload = z.object({
-  title: z.string().trim().min(5).max(220),
+  title: z.string().trim().min(5, 'Le titre doit comporter au moins 5 caractères.').max(200, 'Le titre est limité à 200 caractères.'),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(120),
-  excerpt: z.string().trim().min(1, 'Le chapeau est requis.').max(2000),
+  excerpt: z.string().trim().min(1, 'Le chapeau est requis.').max(400, 'Le chapeau est limité à 400 caractères.'),
   category_id: z.string().uuid(),
   cover_media_id: z.string().uuid().nullable().optional(),
   content_json: z.unknown(),
@@ -26,7 +26,7 @@ export const articlePayload = z.object({
 
 export function cleanArticlePayload(input: unknown) {
   const parsed = articlePayload.safeParse(input);
-  if (!parsed.success) throw new ApiError('Champs article invalides.', 400, 'BAD_REQUEST', parsed.error.flatten());
+  if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? 'Champs article invalides.', 400, 'BAD_REQUEST', parsed.error.flatten());
   const article = parsed.data;
   if (!article.content_json || typeof article.content_json !== 'object' ||
       (article.content_json as {type?:string}).type !== 'doc' ||
@@ -66,9 +66,17 @@ export async function retryArticleWrite<T extends {error:{code?:string}|null}>(r
  await new Promise(resolve=>setTimeout(resolve,80+Math.floor(Math.random()*170)));
  return await run();
 }
-export function throwArticleWriteError(error:{code?:string},fallback:string,status=400):never{
+export function throwArticleWriteError(error:{code?:string;message?:string},fallback:string,status=400):never{
  if(retryableWriteCodes.has(error.code??'')||error.code==='57014'||error.code==='53300'||error.code==='PGRST003')throw new ApiError('La base est momentanément occupée. Votre texte reste dans l’éditeur : réessayez.',503,'UNAVAILABLE');
  if(error.code==='23505')throw new ApiError('Ce lien est déjà utilisé. Choisissez un autre lien ou vérifiez votre article.',409,'CONFLICT');
+ if(error.code==='23514'){
+  const message=error.message??'';
+  if(message.includes('articles_excerpt_check'))throw new ApiError('Le chapeau dépasse 400 caractères. Raccourcissez-le avant d’enregistrer.',400);
+  if(message.includes('articles_title_check'))throw new ApiError('Le titre doit contenir au maximum 200 caractères.',400);
+  if(message.includes('articles_seo_description_check'))throw new ApiError('La description SEO est trop longue.',400);
+  throw new ApiError('Un champ ne respecte pas les contraintes de l’article. Vérifiez les informations saisies.',400);
+ }
+ if(error.code==='23503')throw new ApiError('La rubrique, la province ou le média sélectionné n’existe plus. Vérifiez les références de l’article.',400);
  if(error.code==='42501')throw new ApiError('Cette modification n’est pas autorisée.',403,'UNAUTHORIZED');
  throw new ApiError(fallback,status,status===403?'UNAUTHORIZED':'BAD_REQUEST');
 }
