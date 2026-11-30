@@ -1,32 +1,111 @@
-import { consolidateAuthorStats, type AuthorStats } from '../../../../lib/admin-v2/author-stats';
+import { NextRequest } from 'next/server';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
-import { handleRoute, ok } from '../../../../lib/api/response';
-import { newsroom } from '../../../../lib/admin-v2/lws';
-
-type Full = {
-  counts: Record<string, number>;
-  total: number;
-  media: number;
-  author_stats: AuthorStats[];
-  daily_written: unknown[];
-  daily_published: unknown[];
-  country_stats: unknown[];
-  review_queue: unknown[];
-  audit: unknown[];
-};
+import { handleRoute, ok, ApiError } from '../../../../lib/api/response';
+import { editorialAuthorName } from '../../../../lib/articles/author-names';
 
 export const dynamic = 'force-dynamic';
+const statuses = ['published','draft','in_review','approved','scheduled','inactive','archived'] as const;
+const DAY = 86400000;
+const HOUR = 3600000;
+const dayKey = (value: string | number) => new Date(new Date(value).getTime() + HOUR).toISOString().slice(0,10);
 
-export const GET = handleRoute(async () => {
-  const { actor } = await requireV2Api('articles.review');
-  const data = await newsroom<Full>(actor, 'dashboard.full');
+export const GET = handleRoute(async (request: NextRequest) => {
+  const { actor, db } = await requireV2Api('articles.review');
+  if (!actor.permissions.includes('articles.read_all')) throw new ApiError('Permission de lecture globale requise.',403,'UNAUTHORIZED');
+  const days = Number(request.nextUrl.searchParams.get('days') ?? '30');
+  if (![7,30,90].includes(days)) throw new ApiError('Période invalide.',400);
+  const now = new Date();
+  const end = now.toISOString();
+  const today = Date.parse(dayKey(now.getTime()) + 'T00:00:00+01:00');
+  const start = new Date(today - (days - 1) * DAY).toISOString();
+  const auditAllowed = actor.permissions.includes('audit.read');
+
+  const [totals, media, queue, audit, overdue, delayed] = await Promise.all([
+    Promise.all(statuses.map(status => db.from('articles').select('id',{count:'exact',head:true}).eq('status',status))),
+    db.from('media').select('id',{count:'exact',head:true}),
+    db.from('articles').select('id,title,status,updated_at,published_at,author_id,source_author_name',{count:'exact'})
+      .in('status',['in_review','approved','scheduled']).order('updated_at',{ascending:true}).order('id').limit(100),
+    auditAllowed ? db.from('audit_logs').select('id,action,entity_id,actor_id,created_at',{count:'exact'})
+      .eq('entity','articles').gte('created_at',start).lte('created_at',end).order('created_at',{ascending:false}).limit(100)
+      : Promise.resolve({data:[],count:0,error:null}),
+    db.from('articles').select('id',{head:true,count:'exact'}).eq('status','scheduled').lt('published_at',end),
+    db.from('articles').select('id',{head:true,count:'exact'}).eq('status','in_review').lt('updated_at',new Date(now.getTime()-48*HOUR).toISOString()),
+  ]);
+  if ([...totals,media,queue,audit,overdue,delayed].some(result => result.error))
+    throw new ApiError('Impossible de charger les indicateurs de contrôle.',503,'UNAVAILABLE');
+
+  // Read only the selected period, in stable keyset batches to avoid the PostgREST row limit.
+  type Row = { id:string; author_id:string; source_author_name:string|null; country_code:string|null;
+    source_country_codes:string[]|null; category_id:string; created_at:string; published_at:string|null };
+  async function readPeriod(column:'created_at'|'published_at'): Promise<Row[]> {
+    const rows: Row[] = [];
+    let cursor: string | null = null;
+    for (;;) {
+      let query = db.from('articles').select('id,author_id,source_author_name,country_code,source_country_codes,category_id,created_at,published_at')
+        .gte(column,start).lte(column,end).order('id').limit(500);
+      if (column === 'published_at') query = query.eq('status','published');
+      if (cursor) query = query.gt('id',cursor);
+      const { data,error } = await query;
+      if (error) throw new ApiError('Impossible de calculer la production.',503,'UNAVAILABLE');
+      const batch = (data ?? []) as Row[];
+      rows.push(...batch);
+      if (batch.length < 500) break;
+      if (rows.length > 50000) throw new ApiError('Période trop volumineuse. Sélectionnez une période plus courte.',503,'UNAVAILABLE');
+      cursor = batch[batch.length-1].id;
+    }
+    return rows;
+  }
+  const [written,published,categories] = await Promise.all([
+    readPeriod('created_at'),readPeriod('published_at'),db.from('categories').select('id,name'),
+  ]);
+  if (categories.error) throw new ApiError('Impossible de charger les rubriques.',503,'UNAVAILABLE');
+  const ids = Array.from(new Set([...written,...published,...(queue.data??[])].map(row=>row.author_id)
+    .concat((audit.data??[]).flatMap(row=>row.actor_id?[row.actor_id]:[])))).filter(Boolean);
+  const names = new Map<string,string>();
+  for (let i=0;i<ids.length;i+=100) {
+    const {data,error}=await db.from('profiles').select('id,full_name').in('id',ids.slice(i,i+100));
+    if(error) throw new ApiError('Impossible de charger les rédacteurs.',503,'UNAVAILABLE');
+    for(const profile of data??[]) names.set(profile.id,profile.full_name || 'Collaborateur');
+  }
+  const authorName = (row:{author_id:string;source_author_name:string|null}) =>
+    editorialAuthorName(row.source_author_name?.trim() || names.get(row.author_id)) || 'Rédaction TV+';
+  const dailyWritten = new Map<string,number>();
+  const dailyPublished = new Map<string,number>();
+  for(let i=0;i<days;i++){
+    const key=dayKey(today+i*DAY); dailyWritten.set(key,0); dailyPublished.set(key,0);
+  }
+  const authors=new Map<string,{full_name:string;total:number;published:number}>();
+  const countries=new Map<string,number>();
+  const categoryCounts=new Map<string,number>();
+  const increment=(map:Map<string,number>,key:string)=>map.set(key,(map.get(key)??0)+1);
+  for(const [rows,kind] of [[written,'total'],[published,'published']] as const){
+    for(const row of rows){
+      const name=authorName(row);
+      const key=name.toLocaleLowerCase('fr').replace(/\s+/g,' ');
+      const entry=authors.get(key)??{full_name:name,total:0,published:0};
+      entry[kind]++; authors.set(key,entry);
+      if(kind==='total'){
+        increment(dailyWritten,dayKey(row.created_at));
+        const codes=Array.isArray(row.source_country_codes)&&row.source_country_codes.length
+          ?row.source_country_codes:[row.country_code];
+        for(const code of new Set(codes.filter((code):code is string=>!!code))) increment(countries,code);
+        increment(categoryCounts,row.category_id);
+      }else if(row.published_at) increment(dailyPublished,dayKey(row.published_at));
+    }
+  }
+  const counts=Object.fromEntries(statuses.map((status,i)=>[status,totals[i].count??0]));
+  const categoryNames=new Map((categories.data??[]).map(row=>[row.id,row.name]));
   return ok({
-    counts: data.counts, total: data.total, media: data.media,
-    authors: consolidateAuthorStats(data.author_stats ?? []),
-    dailyWritten: data.daily_written ?? [],
-    dailyPublished: data.daily_published ?? [],
-    countries: data.country_stats ?? [],
-    reviewQueue: data.review_queue ?? [],
-    audit: data.audit ?? [],
+    days,start,end,counts,total:Object.values(counts).reduce((a,b)=>a+b,0),media:media.count??0,
+    writtenTotal:written.length,publishedTotal:published.length,
+    authors:[...authors.values()].sort((a,b)=>b.total-a.total||b.published-a.published||a.full_name.localeCompare(b.full_name,'fr')),
+    dailyWritten:[...dailyWritten].map(([day,n])=>({day,n})),
+    dailyPublished:[...dailyPublished].map(([day,n])=>({day,n})),
+    countries:[...countries].sort((a,b)=>b[1]-a[1]).map(([country_code,n])=>({country_code,n})),
+    categories:[...categoryCounts].sort((a,b)=>b[1]-a[1]).map(([id,n])=>({id,name:categoryNames.get(id)??'Autres',n})),
+    reviewQueue:(queue.data??[]).map(row=>({...row,author_name:authorName(row)})),
+    queueTotal:queue.count??0, overdue:overdue.count??0, delayed:delayed.count??0,
+    auditAllowed,auditTotal:audit.count??0,
+    audit:(audit.data??[]).map(row=>({...row,actor_name:row.actor_id?(names.get(row.actor_id)??'Collaborateur'):'Automatisation'})),
   });
 });
