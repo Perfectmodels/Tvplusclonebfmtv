@@ -26,18 +26,22 @@ export const PATCH=handleRoute(async (request:NextRequest,{params}:Context)=>{
   const input=await request.json();
   const expected=typeof input.expected_updated_at==='string'?input.expected_updated_at:'';
   if(!expected)throw new ApiError('Version de l’article requise pour éviter les conflits.',400);
+  const submit=input?.submit_for_review===true;
   const patch=cleanArticlePayload(input);
   if (usesLwsCatalog()) {
+    if(submit)throw new ApiError('Soumission directe indisponible sur cet ancien catalogue.',503,'UNAVAILABLE');
     const references=await getReferences(actor,db,patch.category_id,patch.cover_media_id);
     const article=await newsroom<{slug:string}>(actor,'edit',{id,data:patch,expected,references});
     invalidatePublicArticle(article.slug);
     return ok(article);
   }
-  const {data:existing,error:existingError}=await db.from('articles').select('slug,updated_at').eq('id',id).maybeSingle();
+  const {data:existing,error:existingError}=await db.from('articles').select('slug,updated_at,status,author_id').eq('id',id).maybeSingle();
   if(existingError)throw new ApiError('Article inaccessible.',403,'UNAUTHORIZED');
   if(!existing)throw new ApiError('Article introuvable.',404,'NOT_FOUND');
   if(existing.updated_at!==expected)throw new ApiError('L’article a changé depuis votre dernière lecture. Rechargez-le avant d’enregistrer.',409,'CONFLICT');
-  const {data,error}=await db.from('articles').update(patch).eq('id',id).eq('updated_at',expected)
+  if(submit&&!['draft','in_review'].includes(existing.status))throw new ApiError('Cet article ne peut plus être soumis à validation.',409,'CONFLICT');
+  if(submit&&existing.author_id!==actor.id&&!actor.permissions.includes('articles.review'))throw new ApiError('Soumission non autorisée.',403,'UNAUTHORIZED');
+  const {data,error}=await db.from('articles').update(submit?{...patch,status:'in_review',published_at:null}:patch).eq('id',id).eq('updated_at',expected)
     .select('id,slug,short_code,status,updated_at').maybeSingle();
   if(error?.code==='23505')throw new ApiError('Ce lien court est déjà utilisé.',409,'CONFLICT');
   if(error)throw new ApiError('Enregistrement refusé ou impossible.',403,'UNAUTHORIZED');
