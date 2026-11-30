@@ -1,43 +1,23 @@
-import { NextRequest } from 'next/server';
-import { z } from 'zod';
-import { requireV2Api } from '../../../../../lib/auth/v2-admin';
-import { handleRoute, ok, ApiError } from '../../../../../lib/api/response';
-import { newsroom, usesLwsCatalog } from '../../../../../lib/admin-v2/lws';
-import { parseJson } from '../../../../../lib/api/validate';
-
-export const dynamic = 'force-dynamic';
-type Context = { params: Promise<{ id: string }> };
-
-const schema = z.object({
-  role: z.string().regex(/^[a-z_]{2,50}$/).optional(),
-  full_name: z.string().trim().min(2).max(120).optional(),
-  first_name: z.string().trim().max(80).nullable().optional(),
-  last_name: z.string().trim().max(80).nullable().optional(),
-  photo_url: z.string().trim().max(1300).nullable().optional(),
-  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  phone: z.string().trim().max(40).nullable().optional(),
-  city: z.string().trim().max(120).nullable().optional(),
-  bio: z.string().trim().max(2000).nullable().optional(),
-  is_active: z.boolean().optional(),
-  is_temporary: z.boolean().optional(),
-});
-
-export const PATCH = handleRoute(async (request: NextRequest, { params }: Context) => {
-  const { actor, db } = await requireV2Api('users.manage');
-  const { id } = await params;
-  if (!z.string().uuid().safeParse(id).success) throw new ApiError('Identifiant invalide.', 400);
-  if (id === actor.id) throw new ApiError('Vous ne pouvez pas modifier votre propre rôle.', 400);
-  const payload = parseJson(schema, await request.json());
-  if (usesLwsCatalog()) {
-    return ok(await newsroom(actor, 'users.update', { id, data: payload }));
-  }
-  const update: Record<string, unknown> = {};
-  for (const key of ['role', 'full_name', 'first_name', 'last_name', 'photo_url', 'birth_date', 'phone', 'city', 'bio', 'is_active']) {
-    if (key in payload) update[key] = (payload as Record<string, unknown>)[key];
-  }
-  const { data, error } = await db.from('profiles').update(update).eq('id', id)
-    .select('id,email,full_name,role,is_active').maybeSingle();
-  if (error) throw new ApiError('Mise à jour impossible.', 503, 'UNAVAILABLE');
-  if (!data) throw new ApiError('Utilisateur introuvable.', 404, 'NOT_FOUND');
-  return ok(data);
+import {NextRequest} from 'next/server';
+import {z} from 'zod';
+import {requireV2Api} from '../../../../../lib/auth/v2-admin';
+import {handleRoute,ok,ApiError} from '../../../../../lib/api/response';
+import {parseJson} from '../../../../../lib/api/validate';
+export const dynamic='force-dynamic';
+type Context={params:Promise<{id:string}>};
+const schema=z.object({role:z.string().regex(/^[a-z_]{2,50}$/).optional(),full_name:z.string().trim().min(2).max(120).optional(),is_active:z.boolean().optional(),avatar_url:z.string().url().max(1300).nullable().optional()}).strict();
+export const PATCH=handleRoute(async(req:NextRequest,{params}:Context)=>{
+ if(req.headers.get('origin')!==req.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
+ const {actor,db}=await requireV2Api('users.manage'),{id}=await params;
+ if(!z.string().uuid().safeParse(id).success||id===actor.id)throw new ApiError('Modification interdite.',400);
+ const p=parseJson(schema,await req.json());
+ const {data:accounts,error}=await db.rpc('tvplus_admin_account_directory');
+ const target=accounts?.find((v:{id:string})=>v.id===id);
+ if(error||!target)throw new ApiError('Compte indisponible.',404,'NOT_FOUND');
+ if(target.collective||target.role==='super_admin'||((target.role==='admin'||target.pending_role==='admin')&&actor.role!=='super_admin')||p.role==='super_admin'||(p.role==='admin'&&actor.role!=='super_admin'))throw new ApiError('Modification interdite.',403,'UNAUTHORIZED');
+ if(p.role&&target.pending_role)throw new ApiError('Première connexion en attente.',409,'CONFLICT');
+ if(p.role){const {data:role}=await db.from('roles').select('key').eq('key',p.role).maybeSingle();if(!role)throw new ApiError('Rôle inconnu.',400);}
+ const {data:updated,error:updateError}=await db.from('profiles').update(p).eq('id',id).select('id,full_name,role,is_active').maybeSingle();
+ if(updateError||!updated)throw new ApiError('Mise à jour impossible.',503,'UNAVAILABLE');
+ return ok(updated);
 });
