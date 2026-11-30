@@ -26,12 +26,12 @@ export function analyzeWatchItem(item: WatchItem) {
       {
         label: desk?.angle ?? 'Les conséquences concrètes pour les personnes concernées',
         question: desk?.check ?? 'Qui est concerné, où et depuis quand ? Quels effets peut-on documenter ?',
-        prompt: (desk?.angle ?? 'Examiner les conséquences concrètes') + ' — ' + topic,
+        prompt: ((desk?.angle ?? 'Examiner les conséquences concrètes') + ' — ' + topic).slice(0,280),
       },
       {
         label: 'Le contexte et ce qu’il reste à vérifier',
         question: 'Quels faits sont établis par cette source ? Quel document, témoin ou média indépendant peut les confirmer ?',
-        prompt: 'Expliquer le contexte et distinguer les faits établis des questions ouvertes — ' + topic,
+        prompt: ('Expliquer le contexte et distinguer les faits établis des questions ouvertes — ' + topic).slice(0,280),
       },
     ],
   };
