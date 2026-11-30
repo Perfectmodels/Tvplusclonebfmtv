@@ -33,14 +33,19 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<{q?:
 }
 export default async function Home({searchParams}:{searchParams:Promise<{q?:string}>}){
  const {q}=await searchParams;
- const articlePromise=listArticles({search:q,pageSize:q?30:120}).catch(()=>null);
+ // Do not turn a temporary database timeout into an empty homepage.
+ const articlePromise=listArticles(q?{search:q,pageSize:30}:{pageSize:120}).catch(async(error)=>{
+  console.warn('[home] article list temporarily unavailable',error instanceof Error?error.message:'unknown');
+  if(q)throw error;
+  return listArticles({page:1,pageSize:10}).catch(()=>null);
+ });
  if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
  const [result,cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
   articlePromise,
   getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
  ]);
  const articles=result?.items??[];
- const categories=cats.data;
+ const categories=cats.data.length?cats.data:Array.from(new Set(articles.map(a=>a.category)));
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));
@@ -126,8 +131,8 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  <SectionHeading id="home-top-stories-title" title="À la une" moreHref="/actualites" moreLabel="Toutes les actualités"/>
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">
-   {hero?<StoryCard story={hero} variant="hero" eager/>:<p className="empty-state">Les actualités à la une seront bientôt disponibles.</p>}
-   <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/><FilActuFeed items={feed} total={Math.max(0,(result?.total??articles.length)-excluded.length)} excludeSlugs={excluded}/></section>
+   {hero?<StoryCard story={hero} variant="hero" eager/>:<p className="empty-state">Les actualités sont temporairement indisponibles. Veuillez actualiser la page.</p>}
+   <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/>{result?<FilActuFeed items={feed} total={Math.max(0,result.total-excluded.length)} excludeSlugs={excluded}/>:<p role="status">Le fil d’actualité est temporairement indisponible.</p>}</section>
   </div>
   <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense></aside>
  </div>
