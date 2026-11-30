@@ -72,7 +72,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
   const dailyWritten = new Map<string,number>();
   const dailyPublished = new Map<string,number>();
   for(let i=0;i<days;i++){
-    const key=dayKey(today+i*DAY); dailyWritten.set(key,0); dailyPublished.set(key,0);
+    const key=dayKey(Date.parse(start)+i*DAY); dailyWritten.set(key,0); dailyPublished.set(key,0);
   }
   const authors=new Map<string,{full_name:string;total:number;published:number}>();
   const countries=new Map<string,number>();
