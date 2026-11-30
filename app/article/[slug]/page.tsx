@@ -31,14 +31,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** Préserver les anciens liens : redirection permanente vers l'URL canonique courte. */
 export default async function ArticlePage({ params }: Params) {
   const { slug } = await params;
-  const [{ item }, { items }] = await Promise.all([
-    getArticleBySlug(slug), listArticles({ pageSize: 140 }).catch(()=>({items:[]})),
-  ]);
+  const {item}=await getArticleBySlug(slug);
   if (!item) notFound();
   if (item.shortId) permanentRedirect(`/a/${item.shortId}`);
-  const siteUrl = await getSiteUrl();
+  const [{items},siteUrl,initialReadCount]=await Promise.all([listArticles({category:item.category,pageSize:24}).catch(()=>({items:[]})),getSiteUrl(),item.reads??(item.articleId?getV2ArticleReadCount(item.articleId).catch(()=>0):0)]);
   const related=relatedBySeo(item,items,4);
-  const initialReadCount=item.reads ?? (item.articleId ? await getV2ArticleReadCount(item.articleId).catch(()=>0) : 0);
   return (
     <ArticleView
       story={item}
