@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -62,6 +62,7 @@ export default function V2ArticleEditor({
   const [media, setMedia] = useState<Media[]>([]);
   const [loaded, setLoaded] = useState(!id);
   const [saving, setSaving] = useState(false);
+  const writeInFlight=useRef(false);
   const [uploading, setUploading] = useState(false);
   const [cropSource,setCropSource]=useState<CropSource|null>(null);
   useEffect(()=>()=>{if(cropSource?.local)URL.revokeObjectURL(cropSource.url)},[cropSource]);
@@ -218,7 +219,7 @@ export default function V2ArticleEditor({
   const canSubmit = canEdit && ['draft','in_review'].includes(status);
   const submitLabel = status === 'in_review' ? 'Actualiser la soumission' : 'Soumettre à validation';
   const save = useCallback(async (submit = false, publish = false): Promise<{ id: string; slug: string; updated_at: string } | null> => {
-    if (!canEdit || saving || uploading) { setError('Impossible de modifier cet article pendant cette opération.'); return null; }
+    if (!canEdit || saving || uploading || writeInFlight.current) { setError('Impossible de modifier cet article pendant cette opération.'); return null; }
     if (publish && !canReview) { setError('Publication réservée à la rédaction en chef.'); return null; }
     if (submit && !canSubmit) { setError('Cet article ne peut pas être soumis à validation.'); return null; }
     if (!form.title.trim() || !form.excerpt.trim() || !form.slug.trim() || !form.category_id || !form.country_codes.length) {
@@ -234,7 +235,7 @@ export default function V2ArticleEditor({
     if (!content.json || typeof content.json !== 'object') {
       setError('Le contenu de l’article est invalide.'); return null;
     }
-    setSaving(true); setError(''); setSuccess('');
+    writeInFlight.current=true;setSaving(true); setError(''); setSuccess('');
     try {
       const body = {
         ...form, tags, cover_media_id: form.cover_media_id || null,
@@ -246,7 +247,7 @@ export default function V2ArticleEditor({
       const response = await fetch(url, { method: id ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? 'Enregistrement impossible.');
+      if (!response.ok) throw new Error(response.status===409?(result.error?.message??'Conflit de modification')+' Votre texte reste dans cet éditeur. Copiez vos modifications avant de recharger.':result.error?.message??'Enregistrement impossible.');
       setUpdatedAt(result.data.updated_at);
       setStatus(result.data.status);
       if (result.data.short_code) setShortCode(result.data.short_code);
@@ -260,7 +261,7 @@ export default function V2ArticleEditor({
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erreur réseau');
       return null;
-    } finally { setSaving(false); }
+    } finally { writeInFlight.current=false;setSaving(false); }
   }, [canEdit, canSubmit, canReview, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
 
   useEffect(() => {
@@ -295,7 +296,7 @@ export default function V2ArticleEditor({
       | 'deactivate' | 'archive' | 'restore',
     scheduledAt?: string,
   ) {
-    if (saving || uploading) return;
+    if (saving || uploading || writeInFlight.current) return;
     if (action === 'submit') { await save(true); return; }
     if (action === 'schedule' && (!scheduledAt || Date.parse(scheduledAt) <= Date.now()+60_000)) {
       setError('Choisissez une date future, heure de Libreville.');return;
@@ -324,7 +325,7 @@ export default function V2ArticleEditor({
       setScheduleOpen(false);
       setSuccess('Nouveau statut : ' + (statuses[result.data.status] ?? result.data.status) + '.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erreur réseau'); }
-    finally { setSaving(false); }
+    finally { writeInFlight.current=false;setSaving(false); }
   }
 
   function chooseLocal(file:File){
@@ -420,7 +421,7 @@ export default function V2ArticleEditor({
               </div>
               <label className="v2-field v2-compose-title-field">
                 <span>Titre principal <b aria-hidden="true">*</b></span>
-                <input className="v2-editor-title-input" maxLength={220} required disabled={!canEdit}
+                <input className="v2-editor-title-input" maxLength={220} required disabled={!canEdit || saving}
                   placeholder="Quel est le sujet de votre article ?" value={form.title}
                   onChange={event => {
                     const title = event.target.value;
@@ -431,14 +432,14 @@ export default function V2ArticleEditor({
               </label>
               <label className="v2-field">
                 <span>Chapeau / résumé de l’article <b aria-hidden="true">*</b></span>
-                <textarea className="v2-editor-chapeau" maxLength={2000} required disabled={!canEdit}
+                <textarea className="v2-editor-chapeau" maxLength={2000} required disabled={!canEdit || saving}
                   placeholder="Présentez l’essentiel de l’information en deux ou trois phrases…"
                   value={form.excerpt} onChange={event => setField('excerpt', event.target.value)} />
                 <small className="v2-editor-help">Ce texte introduit l’article et sert de description SEO par défaut.</small>
               </label>
               <label className="v2-field v2-compose-keywords">
                 <span>Mots-clés de l’article</span>
-                <input value={keywords} disabled={!canEdit} maxLength={1350}
+                <input value={keywords} disabled={!canEdit || saving} maxLength={1350}
                   placeholder="Gabon, actualité, Libreville, institutions"
                   onChange={event => { setKeywords(event.target.value); setDirty(true); setSuccess(''); }} />
                 <small className="v2-editor-help">Séparez chaque mot-clé par une virgule. <strong>{tagCount}/20</strong> mots-clés.</small>
@@ -455,7 +456,7 @@ export default function V2ArticleEditor({
               </div>
               <div className="v2-field" style={{marginBottom:16}}>
                 <label className="v2-field"><span>Reportage vidéo (facultatif)</span>
-                  <input type="url" maxLength={1300} value={form.video_url} disabled={!canEdit} placeholder="https://www.youtube.com/watch?v=… ou lien Facebook" onChange={event=>setField('video_url',event.target.value)} />
+                  <input type="url" maxLength={1300} value={form.video_url} disabled={!canEdit || saving} placeholder="https://www.youtube.com/watch?v=… ou lien Facebook" onChange={event=>setField('video_url',event.target.value)} />
                 </label>
                 <small className="v2-editor-help">Ajoutez un lien public pour transformer cet article en article vidéo. Le texte, la couverture et le référencement restent inchangés.</small>
                 {form.video_url.trim() && !validVideo && <p className="v2-error" role="alert">Lien YouTube ou Facebook non reconnu.</p>}
@@ -470,7 +471,7 @@ export default function V2ArticleEditor({
                 {aiBusy && <p role="status">Analyse en cours…</p>}
                 {aiProposal && <div><label className="v2-field"><span>Proposition à relire</span><textarea rows={12} value={aiProposal} onChange={e=>setAiProposal(e.target.value)}/></label><button type="button" className="v2-compose-button secondary" onClick={applyAi}>Appliquer au corps</button> <button type="button" className="v2-compose-button secondary" onClick={()=>setAiProposal('')}>Annuler</button></div>}
               </div>}
-              <TiptapEditor initialJson={initialJson} editable={canEdit}
+              <TiptapEditor initialJson={initialJson} editable={canEdit&&!saving}
                 onChange={value => { setContent(value); setDirty(true); }}
                 autosaveHint="Sauvegarde manuelle · Ctrl/⌘ + S" />
             </section>
@@ -503,18 +504,18 @@ export default function V2ArticleEditor({
               <div className="v2-editor-field-grid">
                 <label className="v2-field">
                   <span>Titre SEO personnalisé</span>
-                  <input value={form.seo_title} disabled={!canEdit} maxLength={200}
+                  <input value={form.seo_title} disabled={!canEdit || saving} maxLength={200}
                     placeholder="Par défaut : le titre de l’article"
                     onChange={event => setField('seo_title', event.target.value)} />
                 </label>
                 <label className="v2-field">
                   <span>Identifiant lisible (slug)</span>
-                  <input value={form.slug} disabled={!canEdit} required maxLength={120}
+                  <input value={form.slug} disabled={!canEdit || saving} required maxLength={120}
                     onChange={event => setField('slug', slugify(event.target.value))} />
                 </label>
                 <label className="v2-field is-wide">
                   <span>Description SEO personnalisée</span>
-                  <textarea value={form.seo_description} disabled={!canEdit} maxLength={320}
+                  <textarea value={form.seo_description} disabled={!canEdit || saving} maxLength={320}
                     placeholder="Par défaut : le chapeau de l’article"
                     onChange={event => setField('seo_description', event.target.value)} />
                 </label>
@@ -613,7 +614,7 @@ export default function V2ArticleEditor({
               </div>
               <label className="v2-field">
                 <span>Catégorie <b aria-hidden="true">*</b></span>
-                <select required value={form.category_id} disabled={!canEdit}
+                <select required value={form.category_id} disabled={!canEdit || saving}
                   onChange={event => setField('category_id', event.target.value)}>
                   <option value="">Choisir une rubrique</option>
                   {categories.map(category =>
@@ -622,8 +623,8 @@ export default function V2ArticleEditor({
               </label>
               <div className="v2-field v2-country-picker">
                 <span>Pays concernés <b aria-hidden="true">*</b></span>
-                <div className="v2-country-chips">{COUNTRIES.filter(country=>form.country_codes.includes(country.code)).map(country=><button key={country.code} type="button" disabled={!canEdit} aria-label={'Retirer '+country.name} onClick={()=>{setForm(current=>{const codes=current.country_codes.filter(code=>code!==country.code);return {...current,country_codes:codes,country_code:codes[0]||'',province_slug:codes.includes('GA')?current.province_slug:''}});setDirty(true);setSuccess('')}}>{country.name} <span aria-hidden="true">×</span></button>)}</div>
-                <select aria-label="Ajouter un pays" value="" disabled={!canEdit} onChange={event=>{const code=event.target.value;if(!code)return;setForm(current=>{const codes=Array.from(new Set([...current.country_codes,code]));return {...current,country_codes:codes,country_code:codes[0]}});setDirty(true);setSuccess('')}}>
+                <div className="v2-country-chips">{COUNTRIES.filter(country=>form.country_codes.includes(country.code)).map(country=><button key={country.code} type="button" disabled={!canEdit || saving} aria-label={'Retirer '+country.name} onClick={()=>{setForm(current=>{const codes=current.country_codes.filter(code=>code!==country.code);return {...current,country_codes:codes,country_code:codes[0]||'',province_slug:codes.includes('GA')?current.province_slug:''}});setDirty(true);setSuccess('')}}>{country.name} <span aria-hidden="true">×</span></button>)}</div>
+                <select aria-label="Ajouter un pays" value="" disabled={!canEdit || saving} onChange={event=>{const code=event.target.value;if(!code)return;setForm(current=>{const codes=Array.from(new Set([...current.country_codes,code]));return {...current,country_codes:codes,country_code:codes[0]}});setDirty(true);setSuccess('')}}>
                   <option value="">Ajouter un pays…</option>
                   {COUNTRIES.filter(c=>!form.country_codes.includes(c.code)).map(country=><option key={country.code} value={country.code}>{country.name}</option>)}
                 </select>
@@ -632,7 +633,7 @@ export default function V2ArticleEditor({
               {form.country_codes.includes('GA') &&
                 <label className="v2-field">
                   <span>Province</span>
-                  <select value={form.province_slug} disabled={!canEdit}
+                  <select value={form.province_slug} disabled={!canEdit || saving}
                     onChange={event => setField('province_slug', event.target.value)}>
                     <option value="">Tout le Gabon</option>
                     {GABON_PROVINCES.map(province =>
@@ -641,10 +642,10 @@ export default function V2ArticleEditor({
                 </label>}
               <div className="v2-compose-switches">
                 <label><span><strong>À la une</strong><small>Mettre l’article en avant</small></span>
-                  <input type="checkbox" checked={form.featured} disabled={!canEdit}
+                  <input type="checkbox" checked={form.featured} disabled={!canEdit || saving}
                     onChange={event => setField('featured', event.target.checked)} /></label>
                 <label><span><strong>Alerte info</strong><small>Signaler une actualité urgente</small></span>
-                  <input type="checkbox" checked={form.is_alert} disabled={!canEdit}
+                  <input type="checkbox" checked={form.is_alert} disabled={!canEdit || saving}
                     onChange={event => setField('is_alert', event.target.checked)} /></label>
               </div>
             </section>
@@ -658,11 +659,11 @@ export default function V2ArticleEditor({
                 {cover ? <img src={cover.url} alt={cover.alt || 'Couverture de l’article'} /> :
                   <div><ImagePlus size={23} /><span>Aucune image sélectionnée</span></div>}
               </div>
-              {cover&&<button type="button" className="v2-compose-button secondary v2-cover-adjust" disabled={!canEdit||uploading} onClick={()=>chooseExisting(cover)}><ImageIcon size={16}/> Ajuster le cadrage</button>}
+              {cover&&<button type="button" className="v2-compose-button secondary v2-cover-adjust" disabled={!canEdit||uploading||saving} onClick={()=>chooseExisting(cover)}><ImageIcon size={16}/> Ajuster le cadrage</button>}
               <label className="v2-compose-upload">
                 <ImagePlus size={16} />
                 {uploading ? 'Importation en cours…' : 'Importer une image'}
-                <input type="file" accept="image/*" disabled={!canEdit || uploading}
+                <input type="file" accept="image/*" disabled={!canEdit || uploading || saving}
                   onChange={event => {
                     const file = event.target.files?.[0];
                     if (file) chooseLocal(file);
@@ -675,7 +676,7 @@ export default function V2ArticleEditor({
                 <div className="v2-image-grid">
                   {chosenMedia.map(item =>
                     <button type="button" key={item.id} className="v2-image-choice"
-                      aria-pressed={form.cover_media_id === item.id} disabled={!canEdit}
+                      aria-pressed={form.cover_media_id === item.id} disabled={!canEdit || saving}
                       title={item.alt || 'Choisir cette image'}
                       onClick={() => chooseExisting(item)}>
                       <img src={item.url} alt={item.alt || 'Photo de la médiathèque'} loading="lazy" />
