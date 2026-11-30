@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { handleRoute, ok, created, ApiError } from '../../../../lib/api/response';
-import { cleanArticlePayload, invalidatePublicArticle } from '../../../../lib/admin-v2/article-write';
+import { cleanArticlePayload, invalidatePublicArticle, retryArticleWrite, throwArticleWriteError } from '../../../../lib/admin-v2/article-write';
 import { enrichArticleRows, enrichArticleRowsFromMysql, type ArticleAdminRow } from '../../../../lib/admin-v2/article-records';
 
 import { newsroom, usesLwsCatalog, getReferences } from '../../../../lib/admin-v2/lws';
@@ -55,11 +55,10 @@ export const POST = handleRoute(async (request: NextRequest) => {
     invalidatePublicArticle(article.slug);
     return created(article);
   }
-  const {data,error} = await db.from('articles').insert({
+  const {data,error} = await retryArticleWrite(()=>db.from('articles').insert({
     ...body,source_author_name:actor.name,author_id:actor.id,status:publish?'published':submit?'in_review':'draft',published_at:publish?new Date().toISOString():null
-  }).select('id,slug,short_code,status,updated_at').single();
-  if (error?.code === '23505') throw new ApiError('Ce lien est déjà utilisé.',409,'CONFLICT');
-  if (error) throw new ApiError('Impossible d’enregistrer l’article. Vérifiez les champs et les permissions.',400);
+  }).select('id,slug,short_code,status,updated_at').single());
+  if(error)throwArticleWriteError(error,'Impossible d’enregistrer l’article. Vérifiez les champs et les permissions.');
   if(publish)invalidatePublicArticle(data.slug);
   return created(data);
 });
