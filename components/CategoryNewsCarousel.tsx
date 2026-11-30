@@ -7,6 +7,7 @@ import type {Story} from '../lib/data';
 import {articlePath} from '../lib/articles/urls';
 import {categorySlug} from '../lib/categories';
 import StoryCard from './StoryCard';
+import SafeArticleImage from './SafeArticleImage';
 import SectionHeading from './SectionHeading';
 import { useSwipeNavigation } from '../lib/client/use-swipe-navigation';
 
@@ -74,10 +75,9 @@ export default function CategoryNewsCarousel({
      <div className="editorial-side-track">
       <div className="editorial-side-slide">
        {related.length?related.map(story=>
-        <Link key={story.shortId||story.slug} href={articlePath(story)} className="editorial-mini-article">
+        <Link key={story.shortId||story.slug} href={articlePath(story)} prefetch={false} className="editorial-mini-article">
          <span className="editorial-mini-thumb">
-          {story.image?<img src={story.image} alt="" loading="lazy" decoding="async"/>:
-            <span className="editorial-mini-placeholder">TV+</span>}
+          <SafeArticleImage src={story.image}/>
          </span>
          <span className="editorial-mini-body">
           <span className="editorial-mini-category">{story.category}</span>
