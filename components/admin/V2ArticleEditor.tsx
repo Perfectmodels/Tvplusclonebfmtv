@@ -222,7 +222,8 @@ export default function V2ArticleEditor({
     if (publish && !canReview) { setError('Publication réservée à la rédaction en chef.'); return null; }
     if (submit && !canSubmit) { setError('Cet article ne peut pas être soumis à validation.'); return null; }
     if (!form.title.trim() || !form.excerpt.trim() || !form.slug.trim() || !form.category_id || !form.country_code) {
-      setError('Renseignez le titre, le chapeau, la rubrique et le pays. Pour un sujet de veille Afrique, choisissez le pays concerné.'); return null;
+      setError('Renseignez le titre, le chapeau, la rubrique et le pays. Pour un sujet de veille Afrique, choisissez le pays concerné.');
+      if(!form.category_id||!form.country_code)document.getElementById('classement-title')?.scrollIntoView({behavior:'smooth',block:'center'});return null;
     }
     const detected = parseVideoUrl(form.video_url);
     if (form.video_url.trim() && (!detected || !['youtube','facebook'].includes(detected.platform))) { setError('Collez une URL publique de reportage YouTube ou Facebook valide.'); return null; }
