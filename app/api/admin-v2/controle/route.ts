@@ -16,7 +16,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
   const { start,end,keys } = reportPeriod(days,now);
   const auditAllowed = actor.permissions.includes('audit.read');
 
-  const [totals, media, queue, audit, overdue, delayed] = await Promise.all([
+  const [totals, media, queue, audit, overdue, delayed, visible] = await Promise.all([
     Promise.all(statuses.map(status => db.from('articles').select('id',{count:'exact',head:true}).eq('status',status))),
     db.from('media').select('id',{count:'exact',head:true}),
     db.from('articles').select('id,title,status,updated_at,published_at,author_id,source_author_name',{count:'exact'})
@@ -26,8 +26,9 @@ export const GET = handleRoute(async (request: NextRequest) => {
       : Promise.resolve({data:[],count:0,error:null}),
     db.from('articles').select('id',{head:true,count:'exact'}).eq('status','scheduled').lt('published_at',end),
     db.from('articles').select('id',{head:true,count:'exact'}).eq('status','in_review').lt('updated_at',new Date(now.getTime()-48*REPORT_HOUR).toISOString()),
+    db.from('articles').select('id',{head:true,count:'exact'}).eq('status','published').lte('published_at',end),
   ]);
-  if ([...totals,media,queue,audit,overdue,delayed].some(result => result.error))
+  if ([...totals,media,queue,audit,overdue,delayed,visible].some(result => result.error))
     throw new ApiError('Impossible de charger les indicateurs de contrôle.',503,'UNAVAILABLE');
 
   // Read only the selected period, in stable keyset batches to avoid the PostgREST row limit.
@@ -92,7 +93,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
   const categoryNames=new Map((categories.data??[]).map(row=>[row.id,row.name]));
   return ok({
     days,start,end,counts,total:Object.values(counts).reduce((a,b)=>a+b,0),media:media.count??0,
-    writtenTotal:written.length,publishedTotal:published.length,
+    visible:visible.count??0,writtenTotal:written.length,publishedTotal:published.length,
     authors:[...authors.entries()].map(([key,entry])=>({...entry,key})).sort((a,b)=>b.total-a.total||b.published-a.published||a.full_name.localeCompare(b.full_name,'fr')),
     dailyWritten:[...dailyWritten].map(([day,n])=>({day,n})),
     dailyPublished:[...dailyPublished].map(([day,n])=>({day,n})),
@@ -101,6 +102,6 @@ export const GET = handleRoute(async (request: NextRequest) => {
     reviewQueue:(queue.data??[]).map(row=>({...row,author_name:authorName(row)})),
     queueTotal:queue.count??0, overdue:overdue.count??0, delayed:delayed.count??0,
     auditAllowed,auditTotal:audit.count??0,
-    audit:(audit.data??[]).map(row=>({...row,actor_name:row.actor_id?(names.get(row.actor_id)??'Collaborateur'):'Automatisation'})),
+    audit:(audit.data??[]).map(row=>({...row,id:String(row.id),actor_name:row.actor_id?(names.get(row.actor_id)??'Collaborateur non identifié'):'Acteur non renseigné'})),
   });
 });
