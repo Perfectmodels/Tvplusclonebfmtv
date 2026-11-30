@@ -43,18 +43,21 @@ export const GET = handleRoute(async (request: NextRequest) => {
 
 export const POST = handleRoute(async (request: NextRequest) => {
   const {actor,db} = await requireV2Api('articles.create');
-  const body = cleanArticlePayload(await request.json());
+  const input=await request.json();
+  const submit=input?.submit_for_review===true;
+  const body = cleanArticlePayload(input);
   if (usesLwsCatalog()) {
+    if(submit)throw new ApiError('Soumission directe indisponible sur cet ancien catalogue.',503,'UNAVAILABLE');
     const references = await getReferences(actor, db, body.category_id, body.cover_media_id);
     const article = await newsroom<{slug:string}>(actor,'create',{data:body,references});
     invalidatePublicArticle(article.slug);
     return created(article);
   }
   const {data,error} = await db.from('articles').insert({
-    ...body,source_author_name:actor.name,author_id:actor.id,status:'draft',published_at:null
+    ...body,source_author_name:actor.name,author_id:actor.id,status:submit?'in_review':'draft',published_at:null
   }).select('id,slug,short_code,status,updated_at').single();
   if (error?.code === '23505') throw new ApiError('Ce lien est déjà utilisé.',409,'CONFLICT');
-  if (error) throw new ApiError('Impossible d’enregistrer le brouillon. Vérifiez les champs et les permissions.',400);
+  if (error) throw new ApiError('Impossible d’enregistrer l’article. Vérifiez les champs et les permissions.',400);
   invalidatePublicArticle(data.slug);
   return created(data);
 });
