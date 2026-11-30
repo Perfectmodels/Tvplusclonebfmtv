@@ -36,7 +36,7 @@ export default function FilActuFeed({items,categories=[],total,excludeSlugs=[]}:
  return <div className="tvplus-chronicle" aria-busy={busy}>
   {error&&<p role="alert">{error}</p>}
   {rows.length?<ol className="tvplus-chronicle-list">{rows.map((item,index)=><li key={item.shortId||item.slug}>
-   <Link href={articlePath(item)} className={'tvplus-chronicle-row'+(index===0?' is-latest':'')}>
+   <Link href={articlePath(item)} prefetch={false} className={'tvplus-chronicle-row'+(index===0?' is-latest':'')}>
     <span className="tvplus-chronicle-time">{dateLabel(item)}</span>
     <FeedThumbnail image={item.image}/>
     <span className="tvplus-chronicle-copy"><span className="category-label">{item.category}</span><strong>{item.title}</strong>{item.summary&&<small className="tvplus-chronicle-summary">{item.summary}</small>}</span>
