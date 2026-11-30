@@ -111,7 +111,7 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
   };
 }
 
-export const listV2Articles = unstable_cache(async ({
+const cachedListV2Articles = unstable_cache(async ({
   category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12,
 }: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) => {
   const db = client();
@@ -136,6 +136,16 @@ export const listV2Articles = unstable_cache(async ({
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
 }, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
+// Retry only transient DB/network failures once. Never cache an empty error response.
+export const listV2Articles=cache(async(options:Parameters<typeof cachedListV2Articles>[0]={})=>{
+ try{return await cachedListV2Articles(options);}
+ catch(error){
+  const msg=error instanceof Error?error.message:String(error);
+  if(!/statement timeout|canceling statement|fetch failed|connection|timeout|503|502|504/i.test(msg))throw error;
+  console.warn('[public-articles] transient query failure, retrying');
+  return cachedListV2Articles(options);
+ }
+});
 
 // Cache léger de visibilité et de version. Les anciens corps d'article ne sont
 // pas rechargés lors de chaque consultation ou publication d'une autre actualité.
