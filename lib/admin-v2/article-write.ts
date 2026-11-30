@@ -3,7 +3,7 @@ import { ApiError } from '../api/response';
 import { renderTiptapHtml } from '../editor/render';
 import { parseVideoUrl, videoEmbedUrl } from '../video/providers';
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { COUNTRY_CODES, GABON_PROVINCES } from '../editor/countries';
+import { COUNTRY_CODES, COUNTRIES, GABON_PROVINCES } from '../editor/countries';
 
 export const articlePayload = z.object({
   title: z.string().trim().min(5).max(220),
@@ -16,6 +16,7 @@ export const articlePayload = z.object({
   tags: z.array(z.string().trim().min(1).max(65)).max(20).default([]),
   seo_title: z.string().trim().max(200).nullable().optional(),
   seo_description: z.string().trim().max(320).nullable().optional(),
+  country_codes: z.array(z.string().refine(code=>COUNTRY_CODES.includes(code))).min(1).max(COUNTRY_CODES.length).optional(),
   country_code: z.string().refine(code => COUNTRY_CODES.includes(code), 'Code pays inconnu.').default('GA'),
   province_slug: z.string().trim().max(100).nullable().optional()
     .refine(slug => !slug || GABON_PROVINCES.some(p => p.value === slug), 'Province du Gabon inconnue.'),
@@ -32,7 +33,8 @@ export function cleanArticlePayload(input: unknown) {
       JSON.stringify(article.content_json).length > 120_000) {
     throw new ApiError('Le contenu Tiptap est invalide ou trop volumineux.', 400);
   }
-  const { video_url, ...fields } = article;
+  const { video_url, country_codes, ...fields } = article;
+  const selected=Array.from(new Set(country_codes??[article.country_code]));
   const doc = { ...(article.content_json as Record<string, unknown>) };
   delete doc.tvplusVideoUrl;
   const video = video_url ? parseVideoUrl(video_url) : null;
@@ -44,10 +46,12 @@ export function cleanArticlePayload(input: unknown) {
   const html = player + renderTiptapHtml(doc);
   return {
     ...fields,
+    country_code:selected[0],
+    ...(country_codes?{source_country_codes:selected,source_country_labels:selected.map(code=>COUNTRIES.find(c=>c.code===code)?.name??code)}:{}),
     content_json: doc,
     video_url:video?.url??null,
     is_video_article: Boolean(video || /class="article-video"/.test(html)),
-    province_slug: article.country_code === 'GA' ? article.province_slug ?? null : null,
+    province_slug: selected.includes('GA') ? article.province_slug ?? null : null,
     content_html: html,
     cover_media_id: article.cover_media_id ?? null,
   };
