@@ -93,9 +93,9 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
           <div className="country-navigation-inner shell">
             <strong>Actualités par pays</strong>
             <div className="country-navigation-grid">
-              {EDITORIAL_COUNTRIES.filter(({ code }) => code !== 'FR').map((country) => {
+              {EDITORIAL_COUNTRIES.map((country) => {
                 const href = '/pays/' + country.code.toLowerCase();
-                return <Link href={href} key={country.code} aria-current={active(href)} onClick={close}>
+                return <Link href={href} prefetch={false} key={country.code} aria-current={active(href)} onClick={close}>
                   {country.name}<ChevronRight size={14} aria-hidden="true" />
                 </Link>;
               })}
