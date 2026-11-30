@@ -18,7 +18,7 @@ const cachedArticles = unstable_cache(async () => {
     if (result.items.length < PAGE_SIZE || page * PAGE_SIZE >= result.total) break;
   }
   return articles;
-}, ['seo-general-sitemap-v1'], {revalidate:3600,tags:['public-articles']});
+}, ['seo-general-sitemap-v2'], {revalidate:3600,tags:['public-sitemap']});
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = await getSiteUrl();
