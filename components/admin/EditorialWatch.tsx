@@ -50,7 +50,7 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
     generation.current?.abort();
     setGenerating(false);
     setSelected(item);
-    setAngle(item?.analysis.angles[0]?.prompt ?? '');
+    setAngle((item?.analysis.angles[0]?.prompt ?? '').slice(0,280));
     setNotes('');
     setDraft(null);
     setRemixError('');
@@ -62,7 +62,6 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
     const controller = new AbortController();
     generation.current = controller;
     setGenerating(true);
-    setDraft(null);
     setRemixError('');
     try {
       const response = await fetch('/api/admin-v2/veille/remix', {
@@ -71,8 +70,8 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
         body: JSON.stringify({ id: selected.id, region: selected.region, angle, notes }),
         signal: controller.signal,
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? 'Le remix a échoué.');
+      const result = await response.json().catch(()=>null);
+      if (!response.ok || !result?.data) throw new Error(result?.error?.message ?? (response.status===504?'Le serveur a interrompu la génération. Réessayez.':'Le remix a échoué. Réessayez.'));
       if (!controller.signal.aborted) setDraft(result.data);
     } catch (reason) {
       if (!controller.signal.aborted) setRemixError(reason instanceof Error ? reason.message : 'Le remix a échoué.');
@@ -112,19 +111,20 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
       <div className="v2-watch-angles">
         {selected.analysis.angles.map((idea) => <div key={idea.label}>
           <button type="button" className="admin-btn admin-btn-ghost" aria-pressed={angle === idea.prompt} disabled={generating}
-            onClick={() => { setAngle(idea.prompt); setDraft(null); }}>{idea.label}</button>
+            onClick={() => { setAngle(idea.prompt.slice(0,280)); setDraft(null); }}>{idea.label}</button>
           <p>{idea.question}</p>
         </div>)}
       </div>
+      {snapshot?.canRemix && !snapshot.groqReady && <p className="v2-error" role="alert">Remix indisponible : la configuration OpenAI est absente du serveur.</p>}
       {snapshot?.canRemix && snapshot.groqReady && <form onSubmit={remix}>
         <label className="v2-field"><span>Angle retenu</span>
           <textarea required disabled={generating} value={angle} maxLength={280} onChange={(event) => { setAngle(event.target.value); setDraft(null); }} />
         </label>
         <label className="v2-field"><span>Faits vérifiés à ajouter{selected.summary.length >= 60 && selected.summary !== selected.title ? ' (facultatif)' : ''}</span>
-          <textarea value={notes} maxLength={2200} onChange={(event) => setNotes(event.target.value)} />
+          <textarea disabled={generating} required={selected.analysis.brief} minLength={selected.analysis.brief?60:undefined} placeholder={selected.analysis.brief?'Collez ici les faits vérifiés de la source (60 caractères minimum).':'Ajoutez des éléments vérifiés si nécessaire.'} value={notes} maxLength={2200} onChange={(event) => setNotes(event.target.value)} />
         </label>
-        <button type="submit" className="admin-btn admin-btn-primary" disabled={generating || angle.trim().length < 8}>
-          <Sparkles size={16} aria-hidden="true" />{generating ? 'Réécriture en cours…' : 'Générer une proposition'}
+        <button type="submit" className="admin-btn admin-btn-primary" disabled={generating || angle.trim().length < 8 || (selected.analysis.brief && notes.trim().length < 60)}>
+          <Sparkles size={16} aria-hidden="true" />{generating ? 'Réécriture en cours…' : 'Remixer avec l’IA'}
         </button>
       </form>}
       {remixError && <p className="v2-error" role="alert">{remixError}</p>}
