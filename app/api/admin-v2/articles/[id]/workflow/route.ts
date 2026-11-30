@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireV2AnyApi, hasV2Permission } from '../../../../../../lib/auth/v2-admin';
 import { handleRoute, ok, ApiError } from '../../../../../../lib/api/response';
-import { invalidatePublicArticle } from '../../../../../../lib/admin-v2/article-write';
+import { invalidatePublicArticle, retryArticleWrite, throwArticleWriteError } from '../../../../../../lib/admin-v2/article-write';
 
 import { newsroom, usesLwsCatalog } from '../../../../../../lib/admin-v2/lws';
 
@@ -65,10 +65,10 @@ export const POST=handleRoute(async(request:NextRequest,{params}:Context)=>{
     invalidatePublicArticle(article.slug);
     return ok(updated);
   }
-  const {data,error}=await db.from('articles').update(patch).eq('id',id)
+  const {data,error}=await retryArticleWrite(()=>db.from('articles').update(patch).eq('id',id)
     .eq('updated_at',body.expected_updated_at)
-    .select('id,slug,short_code,status,published_at,updated_at').maybeSingle();
-  if(error)throw new ApiError('Action refusée par les permissions ou la base.',403,'UNAUTHORIZED');
+    .select('id,slug,short_code,status,published_at,updated_at').maybeSingle());
+  if(error)throwArticleWriteError(error,'Action refusée par les permissions ou la base.',403);
   if(!data)throw new ApiError('Conflit de modification. Actualisez cet article.',409,'CONFLICT');
   if(['published','scheduled'].includes(article.status)||['published','scheduled'].includes(data.status))invalidatePublicArticle(article.slug,true);
   return ok(data);
