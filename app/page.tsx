@@ -42,7 +42,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
  const [result,cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
   articlePromise,
-  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
+  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8,includeTotal:false}).catch(()=>null)
  ]);
  const articles=result?.items??[];
  const categories=cats.data.length?cats.data:Array.from(new Set(articles.map(a=>a.category)));

@@ -76,7 +76,8 @@ export default function V2ArticleEditor({
   const [mediaPage, setMediaPage] = useState(1);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [scheduleLocal, setScheduleLocal] = useState(()=>new Date(Date.now()+2*60*60_000).toISOString().slice(0,16));
+  const [scheduleLocal, setScheduleLocal] = useState('');
+  useEffect(()=>{setScheduleLocal(new Date(Date.now()+3*60*60_000).toISOString().slice(0,16));},[]);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProposal, setAiProposal] = useState('');
   const [aiOriginal, setAiOriginal] = useState('');
@@ -159,7 +160,7 @@ export default function V2ArticleEditor({
   useEffect(() => {
     let alive = true;
     // Une indisponibilité de la médiathèque ne doit jamais masquer les rubriques.
-    fetch('/api/admin-v2/categories', { cache: 'no-store' }).then(async response => {
+    fetch('/api/admin-v2/categories?brief=1', { cache: 'no-store' }).then(async response => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message ?? 'Rubriques indisponibles');
       return result.data.items as Category[];

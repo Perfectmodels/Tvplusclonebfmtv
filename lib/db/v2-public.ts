@@ -156,10 +156,10 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
 }
 
 const cachedListV2Articles = unstable_cache(async ({
-  category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12,
-}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) => {
+  category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12, includeTotal = true,
+}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number; includeTotal?: boolean} = {}) => {
   const db = client();
-  let q = db.from('articles').select(SELECT_ARTICLE_LIST, { count: 'exact' }).eq('status', 'published').lte('published_at',new Date().toISOString());
+  let q = db.from('articles').select(SELECT_ARTICLE_LIST, includeTotal ? {count:'exact'} : undefined).eq('status', 'published').lte('published_at',new Date().toISOString());
   if(country&&/^[A-Z]{2}$/.test(country)) q=q.or('country_code.eq.'+country+',source_country_codes.cs.{'+country+'}');
   if(province) q=q.eq('province_slug',province);
   for(const slug of excludeSlugs)q=q.neq('slug',slug);

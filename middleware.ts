@@ -1,7 +1,7 @@
 import {createServerClient} from '@supabase/ssr';
 import {NextResponse,type NextRequest} from 'next/server';
 
-const AUTH_BUDGET_MS=6000;
+const AUTH_BUDGET_MS=2500;
 function unavailable(request:NextRequest){
   const headers={'Cache-Control':'private, no-store','Retry-After':'15'};
   if(request.nextUrl.pathname.startsWith('/api/')){
