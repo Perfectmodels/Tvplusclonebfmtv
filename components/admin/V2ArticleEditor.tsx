@@ -12,12 +12,13 @@ import TiptapEditor, { type EditorValue } from '../editor/TiptapEditor';
 import { COUNTRIES, GABON_PROVINCES } from '../../lib/editor/countries';
 import { parseVideoUrl } from '../../lib/video/providers';
 import ArticleSeoTools from './ArticleSeoTools';
+import CoverCropDialog,{type CropSource} from './CoverCropDialog';
 import { seoDocumentMetrics, seoScore } from '../../lib/seo/score';
 import ReplayEmbed from '../video/ReplayEmbed';
 import { watchDraftKey, watchDraftSchema } from '../../lib/editorial/veille-types';
 
 type Category = { id: string; name: string; slug: string };
-type Media = { id: string; url: string; alt: string; mime_type: string };
+type Media = { id: string; url: string; alt: string; mime_type: string; credit?:string; caption?:string };
 type ArticleForm = {
   title: string; slug: string; excerpt: string; category_id: string;
   cover_media_id: string | null; seo_title: string; seo_description: string;
@@ -62,6 +63,8 @@ export default function V2ArticleEditor({
   const [loaded, setLoaded] = useState(!id);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cropSource,setCropSource]=useState<CropSource|null>(null);
+  useEffect(()=>()=>{if(cropSource?.local)URL.revokeObjectURL(cropSource.url)},[cropSource]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [status, setStatus] = useState('draft');
@@ -317,33 +320,41 @@ export default function V2ArticleEditor({
     finally { setSaving(false); }
   }
 
-  async function upload(file: File) {
+  function chooseLocal(file:File){
+    if(!file.type.startsWith('image/')||!file.size||file.size>15*1024*1024){setError('Choisissez une image de 15 Mo maximum.');return;}
+    setError('');setCropSource({url:URL.createObjectURL(file),name:file.name,alt:form.title||file.name,local:true});
+  }
+  function chooseExisting(item:Media){setField('cover_media_id',item.id);setCropSource({url:item.url,name:'couverture.webp',alt:item.alt||form.title,credit:item.credit,caption:item.caption,mediaId:item.id});}
+  async function upload(file: File):Promise<boolean> {
     if (!file.size || file.size > MAX_IMAGE_BYTES) {
       setError('La photo de couverture ne doit pas dépasser 1 Mo. Compressez-la avant l’import.');
-      return;
+      return false;
     }
     if (!file.type.startsWith('image/')) {
       setError('Choisissez une image JPEG, PNG, WebP, AVIF, GIF ou un autre format photo compatible.');
-      return;
+      return false;
     }
     setError(''); setSuccess(''); setUploading(true);
     try {
       const body = new FormData();
       body.append('file', file);
-      body.append('alt', form.title || file.name);
+      body.append('alt', cropSource?.alt || form.title || file.name);
+      if(cropSource?.mediaId)body.append('source_media_id',cropSource.mediaId);
       const response = await fetch('/api/admin-v2/media', { method: 'POST', body, cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message ?? 'Téléversement impossible');
       const item = result.data as Media;
       setMedia(current => [item, ...current]);
       setField('cover_media_id', item.id);
-      setSuccess('Image vérifiée, optimisée au format WebP 1200 × 630 et enregistrée.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Erreur image'); }
+      setSuccess('Cadrage appliqué · couverture WebP 1200 × 630 enregistrée.');
+      setCropSource(null);return true;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erreur image');return false; }
     finally { setUploading(false); }
   }
 
   return (
     <div className="v2-article-form v2-compose-workspace">
+      {cropSource&&<CoverCropDialog source={cropSource} busy={uploading} onClose={()=>setCropSource(null)} onApply={upload}/>}
       <header className="v2-compose-header">
         <div className="v2-compose-title-block">
           <nav className="v2-compose-breadcrumb" aria-label="Fil d’Ariane">
@@ -653,17 +664,18 @@ export default function V2ArticleEditor({
                 {cover ? <img src={cover.url} alt={cover.alt || 'Couverture de l’article'} /> :
                   <div><ImagePlus size={23} /><span>Aucune image sélectionnée</span></div>}
               </div>
+              {cover&&<button type="button" className="v2-compose-button secondary v2-cover-adjust" disabled={!canEdit||uploading} onClick={()=>chooseExisting(cover)}><ImageIcon size={16}/> Ajuster le cadrage</button>}
               <label className="v2-compose-upload">
                 <ImagePlus size={16} />
                 {uploading ? 'Importation en cours…' : 'Importer une image'}
                 <input type="file" accept="image/*" disabled={!canEdit || uploading}
                   onChange={event => {
                     const file = event.target.files?.[0];
-                    if (file) void upload(file);
+                    if (file) chooseLocal(file);
                     event.target.value = '';
                   }} />
               </label>
-              <p className="v2-compose-cover-help">JPEG, PNG, WebP, AVIF, GIF · maximum 1 Mo.</p>
+              <p className="v2-compose-cover-help">JPEG, PNG, WebP et images compatibles avec votre navigateur · original 15 Mo maximum.</p>
               <details className="v2-compose-library">
                 <summary>Choisir dans la médiathèque</summary>
                 <div className="v2-image-grid">
@@ -671,7 +683,7 @@ export default function V2ArticleEditor({
                     <button type="button" key={item.id} className="v2-image-choice"
                       aria-pressed={form.cover_media_id === item.id} disabled={!canEdit}
                       title={item.alt || 'Choisir cette image'}
-                      onClick={() => setField('cover_media_id', item.id)}>
+                      onClick={() => chooseExisting(item)}>
                       <img src={item.url} alt={item.alt || 'Photo de la médiathèque'} loading="lazy" />
                     </button>)}
                 </div>
