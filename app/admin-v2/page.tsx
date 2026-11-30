@@ -1,4 +1,3 @@
-import { isPanfilEbo } from '../../lib/articles/author-names';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import V2ArticleThumb from '../../components/admin/V2ArticleThumb';
@@ -125,11 +124,10 @@ export default async function DashboardV2() {
   const live=articleRows.slice(8,15).map(row=>articleMap.get(row.id)!).filter(Boolean);
   const scheduled=articleRows.slice(15).map(row=>articleMap.get(row.id)!).filter(Boolean);
   const authorNames=new Map((profiles??[]).map(a=>[a.id,a.full_name||'Rédaction TV+']));
-  authorNames.set('panfil-ebo', 'Panfil Ebo');
   const authorCounts=new Map<string,number>();
   const categoryCounts=new Map<string,number>();
   month.forEach(row=>{
-    const authorKey = isPanfilEbo(authorNames.get(row.author_id)) ? 'panfil-ebo' : row.author_id;
+    const authorKey = row.author_id;
     authorCounts.set(authorKey, (authorCounts.get(authorKey) ?? 0) + 1);
     categoryCounts.set(row.category_id,(categoryCounts.get(row.category_id)??0)+1);
   });
@@ -279,7 +277,7 @@ export default async function DashboardV2() {
               <span className="v2-dashboard-rank">{index+1}</span>
               <span className="v2-dashboard-author-avatar" aria-hidden="true">
                 {(authorNames.get(id)||'TV').slice(0,2).toUpperCase()}</span>
-              <strong>{authorNames.get(id)||'Rédaction TV+'}</strong>
+              <strong>{(id===actor.id||actor.permissions.includes('articles.review')||actor.permissions.includes('users.manage'))?<Link href={'/admin-v2/articles/redacteurs/'+id}>{authorNames.get(id)||'Rédaction TV+'}</Link>:(authorNames.get(id)||'Rédaction TV+')}</strong>
               <span className="v2-dashboard-author-count">{count} article{count>1?'s':''}</span>
             </div>)}
           </div>:<p className="v2-dashboard-empty">Aucune publication enregistrée sur cette période.</p>}
