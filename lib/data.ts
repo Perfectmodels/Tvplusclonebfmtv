@@ -27,6 +27,7 @@ export type Story = {
   seoTitle?: string | null;
   seoDescription?: string | null;
   countryCode?: string;
+  countryCodes?:string[];
   province?: string | null;
   robots?: string | null;
 };
