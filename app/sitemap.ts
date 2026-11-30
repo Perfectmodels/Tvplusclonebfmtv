@@ -53,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.6,
     })),
-    ...Array.from(new Set(articles.map(a=>a.countryCode).filter((code):code is string=>!!code&&/^[A-Z]{2}$/.test(code)))).map(code=>({url:base+'/pays/'+code.toLowerCase(),changeFrequency:'daily' as const})),
+    ...Array.from(new Set(articles.flatMap(a=>a.countryCodes??[a.countryCode]).filter((code):code is string=>!!code&&/^[A-Z]{2}$/.test(code)))).map(code=>({url:base+'/pays/'+code.toLowerCase(),changeFrequency:'daily' as const})),
     ...GABON_PROVINCES.filter(p=>articles.some(a=>a.countryCode==='GA'&&a.province===p.value)).map(p=>({url:base+'/provinces/'+p.value,changeFrequency:'daily' as const})),
     ...articles.filter(article => isIndexable(article) && (!article.publishedAt || (validDate(article.publishedAt)?.getTime() ?? Infinity) <= Date.now())).map((article) => ({
       url: `${base}${articlePath(article)}`,
