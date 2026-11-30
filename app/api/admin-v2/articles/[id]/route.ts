@@ -46,7 +46,6 @@ export const PATCH=handleRoute(async (request:NextRequest,{params}:Context)=>{
   if(error?.code==='23505')throw new ApiError('Ce lien court est déjà utilisé.',409,'CONFLICT');
   if(error)throw new ApiError('Enregistrement refusé ou impossible.',403,'UNAUTHORIZED');
   if(!data)throw new ApiError('Conflit de modification. Actualisez cet article.',409,'CONFLICT');
-  invalidatePublicArticle(existing.slug);
-  invalidatePublicArticle(data.slug);
+  if(['published','scheduled'].includes(existing.status)||['published','scheduled'].includes(data.status)){invalidatePublicArticle(existing.slug,true);if(data.slug!==existing.slug)invalidatePublicArticle(data.slug,true);}
   return ok(data);
 });
