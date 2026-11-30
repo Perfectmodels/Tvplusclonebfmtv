@@ -1,4 +1,6 @@
 import { ImageResponse } from 'next/og';
+import sharp from 'sharp';
+import { officialLogoBase64 } from '../../../lib/brand/official-logo';
 import { isPublicBlobHost } from '../../../lib/media-url';
 import { getArticleByShortId } from '../../../lib/db/repository';
 
@@ -35,6 +37,7 @@ export async function GET(_request: Request, { params }: Props) {
   const { shortId } = await params;
   const { item } = await getArticleByShortId(shortId);
   const photo = item?.image ? await getCoverImage(item.image) : undefined;
+  const logo = 'data:image/png;base64,' + (await sharp(Buffer.from(officialLogoBase64,'base64')).resize(96,96,{fit:'contain',background:'#ffffff'}).png().toBuffer()).toString('base64');
   const headline = (item?.title ?? 'L’actualité du Gabon et de l’Afrique').trim();
   const summary = (item?.seoDescription || item?.chapter || item?.summary || '')
     .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
@@ -63,7 +66,7 @@ export async function GET(_request: Request, { params }: Props) {
         flexDirection: 'column', justifyContent: 'space-between', width: 730,
       }}>
         <div style={{display:'flex',alignItems:'center',gap:14}}>
-          <div style={{display:'flex',background:'#e52436',width:8,height:39,borderRadius:2}} />
+          <img src={logo} alt="" width={72} height={72} style={{borderRadius:36}} />
           <div style={{display:'flex',fontWeight:900,fontSize:30,letterSpacing:-1}}>TV+ AFRIQUE</div>
         </div>
         <div style={{display:'flex',flexDirection:'column',alignItems:'flex-start'}}>
