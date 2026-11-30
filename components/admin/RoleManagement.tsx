@@ -1,68 +1,38 @@
 'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-
-
-type Role = { key: string; label: string; permissions: string[] };
-
-const ALL_PERMISSIONS = [
-  'articles.read', 'articles.read_all', 'articles.create', 'articles.edit_own',
-  'articles.review', 'articles.publish_scheduled', 'categories.manage', 'shows.manage',
-  'media.upload', 'media.delete', 'schedule.manage', 'settings.manage',
-  'studio.reel_manage', 'studio.podcast_manage', 'studio.reportage_manage',
-  'users.manage', 'roles.manage', 'audit.read',
+import {useCallback,useEffect,useState} from 'react';
+import {ShieldCheck,Shield,LockKeyhole,Newspaper,Images,Clapperboard,MessageSquare,Settings,UsersRound,Sparkles,Check,RefreshCw,Save,ChevronRight} from 'lucide-react';
+type Role={key:string;label:string;description?:string;permissions:string[]};
+const groups=[
+ {title:'Rédaction et publication',description:'Production et validation des contenus éditoriaux.',icon:Newspaper,items:{'articles.create':'Créer des articles','articles.read_all':'Consulter la bibliothèque éditoriale','articles.edit_own':'Modifier ses propres articles','articles.review':'Valider et publier les articles','categories.manage':'Gérer les rubriques'}},
+ {title:'Médiathèque',description:'Importation et gestion des ressources visuelles.',icon:Images,items:{'media.upload':'Importer des médias','media.manage':'Administrer les médias'}},
+ {title:'Antenne et audiovisuel',description:'Émissions, vidéos et programmation.',icon:Clapperboard,items:{'videos.manage':'Gérer les vidéos','shows.manage':'Gérer les émissions','schedule.manage':'Gérer la programmation','studio.reel_manage':'Gérer les reels','studio.podcast_manage':'Gérer les podcasts','studio.reportage_manage':'Gérer les reportages','studio.calendar_read':'Consulter le calendrier médias'}},
+ {title:'Communication et audience',description:'Animation et modération des contributions.',icon:MessageSquare,items:{'polls.manage':'Gérer les sondages','contributions.moderate':'Modérer les contributions','social.manage':'Gérer les réseaux sociaux'}},
+ {title:'Intelligence artificielle',description:'Outils d’assistance et suivi des usages.',icon:Sparkles,items:{'ai.use':'Utiliser les assistants IA','ai.read_all':'Consulter les usages IA'}},
+ {title:'Administration et sécurité',description:'Gestion des accès et paramètres de la plateforme.',icon:Settings,items:{'users.manage':'Gérer les utilisateurs','roles.manage':'Gérer les rôles et permissions','settings.manage':'Gérer les paramètres','audit.read':'Consulter le journal d’activité'}}
 ];
-
-export default function RolesPage() {
-  const [roles, setRoles] = useState<Role[]>([]);
-  const [selected, setSelected] = useState<Record<string, string[]>>({});
-  const [message, setMessage] = useState('');
-
-  const load = useCallback(async () => {
-    const response = await fetch('/api/admin-v2/roles', { cache: 'no-store' });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body?.error?.message ?? 'Accès refusé');
-    const items = body.data.items as Role[];
-    setRoles(items);
-    setSelected(Object.fromEntries(items.map((role) => [role.key, role.permissions])));
-  }, []);
-  useEffect(() => { load().catch((error) => setMessage(error.message)); }, [load]);
-
-  const toggle = (key: string, permission: string) => {
-    setSelected((current) => {
-      const values = current[key] ?? [];
-      return { ...current, [key]: values.includes(permission)
-        ? values.filter((item) => item !== permission) : [...values, permission] };
-    });
-  };
-
-  const save = async (role: Role) => {
-    setMessage('');
-    const response = await fetch('/api/admin-v2/roles', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: role.key, label: role.label, permissions: selected[role.key] ?? [] }),
-    });
-    const body = await response.json();
-    setMessage(response.ok ? `Rôle ${role.label} mis à jour.` : (body?.error?.message ?? 'Échec'));
-    if (response.ok) await load();
-  };
-
-  return <div className="v2-newsroom-page">
-    {message && <p className="form-info" role="status">{message}</p>}
-
-    {roles.map((role) => <details key={role.key} className="v2-dashboard-panel v2-section-details">
-      <summary>{role.label} · {(selected[role.key] ?? []).length} permissions</summary>
-      <div className="v2-permission-list">
-        {Array.from(new Set([...ALL_PERMISSIONS, ...role.permissions])).map((permission) => <label key={permission} className="v2-permission-toggle">
-          <input type="checkbox" checked={(selected[role.key] ?? []).includes(permission)}
-            disabled={role.key === 'super_admin'}
-            onChange={() => toggle(role.key, permission)}/>
-          <span>{permission}</span>
-        </label>)}
-      </div>
-      {role.key !== 'super_admin' && <div className="v2-role-actions">
-        <button type="button" onClick={() => save(role)}>Enregistrer</button>
-      </div>}
-    </details>)}
-  </div>;
+const protectedRoles=new Set(['super_admin','reader']);
+const same=(a:string[],b:string[])=>a.length===b.length&&a.every(p=>b.includes(p));
+export default function RoleManagement(){
+ const [roles,setRoles]=useState<Role[]>([]),[key,setKey]=useState(''),[draft,setDraft]=useState<Record<string,string[]>>({}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+ const load=useCallback(async()=>{setLoading(true);setError('');try{const res=await fetch('/api/admin-v2/roles',{cache:'no-store'});const body=await res.json();if(!res.ok)throw Error(body?.error?.message??'Rôles indisponibles.');const items=body.data.items as Role[];setRoles(items);setDraft(Object.fromEntries(items.map(r=>[r.key,r.permissions])));setKey(k=>items.some(r=>r.key===k)?k:(items.find(r=>r.key==='writer')??items[0])?.key??'');}catch(e){setError(e instanceof Error?e.message:'Chargement impossible.');}finally{setLoading(false)}},[]);
+ useEffect(()=>{void load()},[load]);
+ const active=roles.find(r=>r.key===key);
+ const known=roles.find(r=>r.key==='super_admin')?.permissions??[];
+ const selected=active?(draft[key]??active.permissions):[];
+ const locked=!active||protectedRoles.has(key);
+ const dirty=!!active&&!same(selected,active.permissions);
+ const used=new Set(groups.flatMap(g=>Object.keys(g.items)));
+ const sections=[...groups.map(g=>({...g,entries:Object.entries(g.items).filter(([p])=>known.includes(p)||selected.includes(p))})),{title:'Autres permissions',description:'Permissions configurées dans le système.',icon:Shield,entries:Array.from(new Set([...known,...selected])).filter(p=>!used.has(p)).map(p=>[p,p] as [string,string])}].filter(g=>g.entries.length>0);
+ function toggle(p:string){if(locked||busy||!known.includes(p))return;setMessage('');setDraft(d=>({...d,[key]:selected.includes(p)?selected.filter(x=>x!==p):[...selected,p]}))}
+ async function save(){if(!active||locked||!dirty||busy)return;setBusy(true);setMessage('');setError('');try{const res=await fetch('/api/admin-v2/roles',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,label:active.label,permissions:selected})});const body=await res.json();if(!res.ok)throw Error(body?.error?.message??'Enregistrement impossible.');setRoles(r=>r.map(x=>x.key===key?{...x,permissions:body.data.permissions}:x));setDraft(d=>({...d,[key]:body.data.permissions}));setMessage('Permissions enregistrées pour '+active.label+'.');}catch(e){setError(e instanceof Error?e.message:'Enregistrement impossible.');}finally{setBusy(false)}}
+ return <section className="v2-access-workspace">
+ <div className="v2-access-intro"><div><p className="v2-access-kicker">GOUVERNANCE DES ACCÈS</p><h2>Rôles et permissions</h2><p>Définissez les fonctionnalités accessibles à chaque métier.</p></div><button className="v2-access-secondary" type="button" disabled={busy||loading||roles.some(r=>!same(draft[r.key]??r.permissions,r.permissions))} onClick={()=>void load()}><RefreshCw size={16}/> Actualiser</button></div>
+ {error&&<p className="v2-access-feedback is-error" role="alert">{error}</p>}{message&&<p className="v2-access-feedback" role="status"><Check size={16}/>{message}</p>}
+ {loading?<p className="v2-access-feedback" role="status">Chargement des rôles…</p>:!active?<p>Aucun rôle disponible.</p>:<div className="v2-access-grid">
+ <aside className="v2-access-roles" aria-label="Choisir un rôle"><div className="v2-access-list-head"><UsersRound size={17}/><strong>Rôles</strong><span>{roles.length}</span></div>{roles.map(r=>{const count=(draft[r.key]??r.permissions).length;return <button type="button" key={r.key} aria-pressed={key===r.key} className={'v2-access-role'+(key===r.key?' is-selected':'')} disabled={busy} onClick={()=>{setKey(r.key);setMessage('');setError('')}}><span className="v2-access-role-icon">{protectedRoles.has(r.key)?<LockKeyhole size={18}/>:<Shield size={18}/>}</span><span className="v2-access-role-copy"><strong>{r.label}</strong><small>{count} permission{count!==1?'s':''}{!same(draft[r.key]??r.permissions,r.permissions)?' · Modifié':''}</small></span><ChevronRight size={16}/></button>})}</aside>
+ <div className="v2-access-detail"><header className="v2-access-detail-head"><span className="v2-access-feature-icon"><ShieldCheck size={27}/></span><div><h3>{active.label}</h3><p>{active.description||'Configurez les autorisations de ce rôle.'}</p></div><span className="v2-access-count">{selected.length} / {known.length} accès</span></header>
+ {locked&&<div className="v2-access-lock"><LockKeyhole size={17}/> Rôle système protégé. Les autorisations sont consultables uniquement.</div>}
+ <div className="v2-access-modules">{sections.map(g=><section className="v2-access-module" key={g.title}><header><g.icon size={21}/><div><h4>{g.title}</h4><p>{g.description}</p></div></header><div className="v2-access-options">{g.entries.map(([p,label])=><label className="v2-access-option" key={p}><span><strong>{label}</strong><small>{selected.includes(p)?'Autorisé':'Non autorisé'}</small></span><input className="v2-access-switch" type="checkbox" role="switch" checked={selected.includes(p)} disabled={locked||busy||!known.includes(p)} onChange={()=>toggle(p)} aria-label={label}/></label>)}</div></section>)}</div>
+ <footer className="v2-access-footer"><span>{dirty?'Modifications non enregistrées':locked?'Consultation uniquement':'Toutes les modifications sont enregistrées'}</span>{!locked&&<div><button type="button" className="v2-access-secondary" disabled={!dirty||busy} onClick={()=>setDraft(d=>({...d,[key]:active.permissions}))}>Annuler</button><button type="button" className="v2-access-primary" disabled={!dirty||busy} onClick={()=>void save()}><Save size={16}/>{busy?'Enregistrement…':'Enregistrer'}</button></div>}</footer></div></div>}
+ </section>
 }
