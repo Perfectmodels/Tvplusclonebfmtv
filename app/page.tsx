@@ -45,7 +45,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));
  const line=programs.data.find(p=>p.slug==='ligne-rouge'||p.name.toLowerCase().trim()==='ligne rouge');
- const replay=()=>episodes.data.filter(e=>(!!e.videoUrl||!!e.legacyPage)&&(!line||e.programId!==line.id)).slice(0,8).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+e.id,meta:e.duration,source:'',deadLink:true}));
+ const replay=()=>episodes.data.filter(e=>(!!e.videoUrl||!!e.legacyPage)&&(!line||e.programId!==line.id)).slice(0,8).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+e.id,meta:e.duration,source:''}));
  const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,replays=replay(),reports=catalog('reportage'),podcasts=catalog('podcast');
  type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[]};
  const stripMap: Record<HomeBlock,Strip>={
