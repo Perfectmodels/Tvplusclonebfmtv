@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Newspaper, Images, ListTree, Tv, PlayCircle, MonitorPlay,
-  RectangleHorizontal, MessageCircle, Menu, X, LogOut, ExternalLink, Plus, ChevronRight, Rss, ShieldCheck, Shield, Film, Mic, Video, Wallet, Settings, CalendarDays, Clapperboard,
+  RectangleHorizontal, MessageCircle, Menu, X, LogOut, ExternalLink, Plus, ChevronRight, Rss, ShieldCheck, Shield, Film, Mic, Video, Wallet, Settings, CalendarDays, Clapperboard, UserRound, Bell,
 } from 'lucide-react';
 import TvPlusLogo from '../TvPlusLogo';
 
 const GROUPS=[
+  { label:'Espace personnel', links:[{href:'/admin-v2/profil',label:'Mon profil',icon:UserRound,permission:''}] },
   { label:'Pilotage', links:[
     {href:'/admin-v2',label:'Vue générale',icon:LayoutDashboard,permission:''},
     {href:'/admin-v2/controle',label:'Contrôle & rapports',icon:ShieldCheck,permission:'articles.review'},
@@ -59,8 +60,8 @@ function currentPage(pathname:string) {
   return 'Administration';
 }
 
-export default function V2AdminShell({children,role,email,permissions}:{
-  children:React.ReactNode;role:string;email:string;permissions:string[];
+export default function V2AdminShell({children,role,email,permissions,profile}:{
+  children:React.ReactNode;role:string;email:string;permissions:string[];profile:{full_name:string|null;avatar_url?:string|null;bio?:string|null};
 }) {
   const [open,setOpen]=useState(false);
   const pathname=usePathname();
@@ -70,6 +71,10 @@ export default function V2AdminShell({children,role,email,permissions}:{
     router.replace('/connexion');router.refresh();
   };
   const roleLabel=ROLES[role]??'Collaborateur';
+  const missing=[!profile.full_name?.trim()?'nom':null,!profile.avatar_url?'photo de profil':null,!profile.bio?.trim()?'présentation':null].filter(Boolean);
+  const completed=Math.round((3-missing.length)/3*100);
+  const [dismissed,setDismissed]=useState(false);
+  const avatar=(size:number)=><span aria-hidden="true" style={{width:size,height:size,borderRadius:'50%',background:'#e8eff8',color:'#164d89',display:'grid',placeItems:'center',overflow:'hidden',flexShrink:0,fontSize:Math.round(size/3)}}>{profile.avatar_url?<img src={profile.avatar_url} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>:(profile.full_name||email||'U').slice(0,2).toUpperCase()}</span>;
   return <div className="v2-shell v2-newsroom-shell">
     {open&&<button type="button" className="v2-backdrop"
       aria-label="Fermer la navigation" onClick={()=>setOpen(false)}/>}
@@ -101,8 +106,7 @@ export default function V2AdminShell({children,role,email,permissions}:{
         })}
       </nav>
       <div className="v2-sidebar-bottom">
-        <div className="v2-sidebar-person"><span className="v2-sidebar-avatar" aria-hidden="true">{email.slice(0,2).toUpperCase()}</span>
-          <span><strong>{roleLabel}</strong><small>{email}</small></span></div>
+        <Link href="/admin-v2/profil" className="v2-sidebar-person" onClick={()=>setOpen(false)}>{avatar(38)}<span><strong>{profile.full_name||roleLabel}</strong><small>{roleLabel}</small></span></Link>
         <Link href="/" className="v2-nav-item" onClick={()=>setOpen(false)}>
           <ExternalLink size={17}/> Voir le site public</Link>
       </div>
@@ -119,12 +123,12 @@ export default function V2AdminShell({children,role,email,permissions}:{
           {permissions.includes('articles.create') && pathname!=='/admin-v2/articles/new' &&
             <Link href="/admin-v2/articles/new" className="v2-topbar-new-article">
               <Plus size={16}/> <span>Rédiger</span></Link>}
-          <span className="v2-topbar-role" title={email}>{roleLabel}</span>
+          <Link href="/admin-v2/profil" title="Mon profil" aria-label="Mon profil" style={{display:'flex',alignItems:'center',gap:8}}>{avatar(34)}<span className="v2-topbar-role">{profile.full_name||roleLabel}</span></Link>
           <button type="button" className="v2-topbar-signout" onClick={logout}
             aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>
         </div>
       </header>
-      <main className="v2-content" id="admin-contenu">{children}</main>
+      <main className="v2-content" id="admin-contenu">{pathname!=='/admin-v2/profil'&&missing.length>0&&!dismissed&&<section aria-label="Message personnel" style={{display:'flex',gap:12,alignItems:'flex-start',flexWrap:'wrap',margin:'0 0 16px',padding:16,border:'1px solid #cbdcf3',background:'#f0f6ff',color:'#183b65',borderRadius:12}}><Bell size={20} aria-hidden="true"/><div style={{flex:'1 1 220px',minWidth:0}}><strong>Complétez votre profil</strong><p style={{margin:'5px 0',fontSize:13}}>Ajoutez votre {missing.join(', ')} pour personnaliser votre espace.</p><span style={{fontSize:12}}>Profil complété à {completed} %</span><div style={{height:5,background:'#d6e3f5',marginTop:7,maxWidth:240,borderRadius:8}}><div style={{height:5,width:completed+'%',background:'#155eaf',borderRadius:8}}/></div></div><Link href="/admin-v2/profil" className="admin-btn admin-btn-primary">Compléter mon profil</Link><button type="button" aria-label="Masquer ce message" onClick={()=>setDismissed(true)} style={{background:'transparent',border:0,color:'inherit'}}><X size={18}/></button></section>}{children}</main>
     </div>
   </div>;
 }
