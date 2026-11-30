@@ -141,8 +141,8 @@ export default function V2ArticleEditor({
   const countryName = COUNTRIES.filter(country=>form.country_codes.includes(country.code)).map(c=>c.name).join(', ');
   const articleLink = shortCode ? '/a/' + shortCode : null;
   const checks = [
-    { label: 'Titre de l’article', valid: form.title.trim().length >= 5 },
-    { label: 'Chapeau renseigné', valid: form.excerpt.trim().length >= 20 },
+    { label: 'Titre de l’article', valid: form.title.trim().length >= 5 && form.title.trim().length <= 200 },
+    { label: 'Chapeau renseigné', valid: form.excerpt.trim().length >= 20 && form.excerpt.trim().length <= 400 },
     { label: 'Rubrique et pays', valid: Boolean(form.category_id && form.country_codes.length) },
     { label: 'Contenu rédigé', valid: content.words > 0 },
     { label: 'Photo de couverture', valid: Boolean(form.cover_media_id) },
@@ -226,6 +226,12 @@ export default function V2ArticleEditor({
       setError('Renseignez le titre, le chapeau, la rubrique et le pays. Pour un sujet de veille Afrique, choisissez le pays concerné.');
       if(!form.category_id||!form.country_codes.length)document.getElementById('classement-title')?.scrollIntoView({behavior:'smooth',block:'center'});return null;
     }
+    if (form.title.trim().length < 5 || form.title.trim().length > 200 || form.excerpt.trim().length > 400) {
+      setError(form.excerpt.trim().length > 400 ? 'Le chapeau est limité à 400 caractères (' + form.excerpt.trim().length + ' actuellement). Raccourcissez-le sans perdre votre texte.' : 'Le titre doit comporter entre 5 et 200 caractères.');
+      document.getElementById('article-identite')?.scrollIntoView({behavior:'smooth',block:'center'});
+      return null;
+    }
+    if (form.seo_title.trim().length > 200 || form.seo_description.trim().length > 320) { setError('Le titre SEO est limité à 200 caractères et la description SEO à 320 caractères.'); return null; }
     const detected = parseVideoUrl(form.video_url);
     if (form.video_url.trim() && (!detected || !['youtube','facebook'].includes(detected.platform))) { setError('Collez une URL publique de reportage YouTube ou Facebook valide.'); return null; }
     const tags = parseKeywords(keywords);
@@ -421,20 +427,21 @@ export default function V2ArticleEditor({
               </div>
               <label className="v2-field v2-compose-title-field">
                 <span>Titre principal <b aria-hidden="true">*</b></span>
-                <input className="v2-editor-title-input" maxLength={220} required disabled={!canEdit || saving}
+                <input className="v2-editor-title-input" maxLength={200} required disabled={!canEdit || saving}
                   placeholder="Quel est le sujet de votre article ?" value={form.title}
                   onChange={event => {
                     const title = event.target.value;
                     setForm(current => ({ ...current, title, slug: id ? current.slug : slugify(title) }));
                     setDirty(true); setSuccess('');
                   }} />
-                <small className="v2-compose-field-count">{form.title.length} / 220 caractères</small>
+                <small className="v2-compose-field-count">{form.title.length} / 200 caractères</small>
               </label>
               <label className="v2-field">
                 <span>Chapeau / résumé de l’article <b aria-hidden="true">*</b></span>
-                <textarea className="v2-editor-chapeau" maxLength={2000} required disabled={!canEdit || saving}
+                <textarea className="v2-editor-chapeau" maxLength={400} required disabled={!canEdit || saving}
                   placeholder="Présentez l’essentiel de l’information en deux ou trois phrases…"
                   value={form.excerpt} onChange={event => setField('excerpt', event.target.value)} />
+                <small className="v2-compose-field-count" aria-live="polite">{form.excerpt.length} / 400 caractères</small>
                 <small className="v2-editor-help">Ce texte introduit l’article et sert de description SEO par défaut.</small>
               </label>
               <label className="v2-field v2-compose-keywords">
