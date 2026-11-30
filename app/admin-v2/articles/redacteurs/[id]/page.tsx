@@ -67,7 +67,7 @@ export default function RedacteurWorkspace({ params }: { params: Promise<{ id: s
 
     {profile && <section className="v2-dashboard-panel" aria-labelledby="acces-title">
       <header><div><h2 id="acces-title">Accès du rédacteur</h2>
-        <p>Rôle : {profile.role} — {(profile.permissions ?? []).length} permission(s).</p></div></header>
+        <p>Rôle : {profile.role==='writer'?'Rédacteur':profile.role} — {(profile.permissions ?? []).length} permission(s).</p></div></header>
       <ul className="v2-permission-list">{(profile.permissions ?? []).map((permission) =>
         <li key={permission}><code>{permission}</code></li>)}
         {!(profile.permissions ?? []).length && <li>Aucune permission particulière.</li>}
@@ -81,7 +81,7 @@ export default function RedacteurWorkspace({ params }: { params: Promise<{ id: s
         {field('photo_url', 'Photo (URL)', 'url')}
         <label><span>Rôle</span>
           <select value={profile.role} onChange={(e) => setProfile({ ...profile, role: e.target.value })}>
-            {Array.from(new Set([profile.role, 'journalist', 'editor_in_chief', 'admin', 'reader'])).map((role) => <option key={role} value={role}>{role}</option>)}
+            {Array.from(new Set([profile.role, 'writer', 'journalist', 'editor_in_chief', 'admin', 'reader'])).map((role) => <option key={role} value={role}>{role==='writer'?'Rédacteur':role}</option>)}
           </select>
         </label>
         <button type="submit">Enregistrer</button>
