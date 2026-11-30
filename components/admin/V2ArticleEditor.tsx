@@ -22,11 +22,11 @@ type Media = { id: string; url: string; alt: string; mime_type: string; credit?:
 type ArticleForm = {
   title: string; slug: string; excerpt: string; category_id: string;
   cover_media_id: string | null; seo_title: string; seo_description: string;
-  country_code: string; province_slug: string; featured: boolean; is_alert: boolean; video_url: string;
+  country_code: string; country_codes:string[]; province_slug: string; featured: boolean; is_alert: boolean; video_url: string;
 };
 const initialForm: ArticleForm = {
   title: '', slug: '', excerpt: '', category_id: '', cover_media_id: null,
-  seo_title: '', seo_description: '', country_code: 'GA', province_slug: '',
+  seo_title: '', seo_description: '', country_code: 'GA', country_codes:['GA'], province_slug: '',
   featured: false, is_alert: false, video_url: '',
 };
 const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -118,7 +118,7 @@ export default function V2ArticleEditor({
       const text = draft.paragraphs.join(' ');
       setForm({
         ...initialForm, title: draft.title, slug: slugify(draft.title), excerpt: draft.excerpt,
-        seo_title: draft.title, seo_description: draft.excerpt, country_code: draft.region === 'gabon' ? 'GA' : '',
+        seo_title: draft.title, seo_description: draft.excerpt, country_code: draft.region === 'gabon' ? 'GA' : '', country_codes:draft.region==='gabon'?['GA']:[],
       });
       setKeywords(draft.keywords.join(', '));
       setInitialJson(json);
@@ -137,12 +137,12 @@ export default function V2ArticleEditor({
   const detectedVideo = parseVideoUrl(form.video_url);
   const validVideo = detectedVideo && ['youtube','facebook'].includes(detectedVideo.platform) ? detectedVideo : null;
   const categoryName = categories.find(category => category.id === form.category_id)?.name ?? 'Rubrique non définie';
-  const countryName = COUNTRIES.find(country => country.code === form.country_code)?.name ?? form.country_code;
+  const countryName = COUNTRIES.filter(country=>form.country_codes.includes(country.code)).map(c=>c.name).join(', ');
   const articleLink = shortCode ? '/a/' + shortCode : null;
   const checks = [
     { label: 'Titre de l’article', valid: form.title.trim().length >= 5 },
     { label: 'Chapeau renseigné', valid: form.excerpt.trim().length >= 20 },
-    { label: 'Rubrique et pays', valid: Boolean(form.category_id && form.country_code) },
+    { label: 'Rubrique et pays', valid: Boolean(form.category_id && form.country_codes.length) },
     { label: 'Contenu rédigé', valid: content.words > 0 },
     { label: 'Photo de couverture', valid: Boolean(form.cover_media_id) },
     { label: 'Mots-clés saisis', valid: tagCount > 0 },
@@ -183,7 +183,7 @@ export default function V2ArticleEditor({
           title: article.title, slug: article.slug, excerpt: article.excerpt ?? '',
           category_id: article.category_id, cover_media_id: article.cover_media_id,
           seo_title: article.seo_title ?? '', seo_description: article.seo_description ?? '',
-          country_code: article.country_code ?? 'GA', province_slug: article.province_slug ?? '',
+          country_code: article.country_code ?? 'GA', country_codes:Array.from(new Set([article.country_code??'GA',...(article.source_country_codes??[])])).filter(code=>COUNTRIES.some(c=>c.code===code)), province_slug: article.province_slug ?? '',
           featured: Boolean(article.featured), is_alert: Boolean(article.is_alert),
           video_url: typeof article.content_json?.tvplusVideoUrl === 'string' ? article.content_json.tvplusVideoUrl : '',
         });
@@ -221,9 +221,9 @@ export default function V2ArticleEditor({
     if (!canEdit || saving || uploading) { setError('Impossible de modifier cet article pendant cette opération.'); return null; }
     if (publish && !canReview) { setError('Publication réservée à la rédaction en chef.'); return null; }
     if (submit && !canSubmit) { setError('Cet article ne peut pas être soumis à validation.'); return null; }
-    if (!form.title.trim() || !form.excerpt.trim() || !form.slug.trim() || !form.category_id || !form.country_code) {
+    if (!form.title.trim() || !form.excerpt.trim() || !form.slug.trim() || !form.category_id || !form.country_codes.length) {
       setError('Renseignez le titre, le chapeau, la rubrique et le pays. Pour un sujet de veille Afrique, choisissez le pays concerné.');
-      if(!form.category_id||!form.country_code)document.getElementById('classement-title')?.scrollIntoView({behavior:'smooth',block:'center'});return null;
+      if(!form.category_id||!form.country_codes.length)document.getElementById('classement-title')?.scrollIntoView({behavior:'smooth',block:'center'});return null;
     }
     const detected = parseVideoUrl(form.video_url);
     if (form.video_url.trim() && (!detected || !['youtube','facebook'].includes(detected.platform))) { setError('Collez une URL publique de reportage YouTube ou Facebook valide.'); return null; }
@@ -238,7 +238,7 @@ export default function V2ArticleEditor({
     try {
       const body = {
         ...form, tags, cover_media_id: form.cover_media_id || null,
-        province_slug: form.country_code === 'GA' ? form.province_slug || null : null,
+        province_slug: form.country_codes.includes('GA') ? form.province_slug || null : null,
         seo_title: form.seo_title || null, seo_description: form.seo_description || null,
         content_json: content.json, expected_updated_at: updatedAt, submit_for_review: submit, publish_now: publish,
       };
@@ -487,7 +487,7 @@ export default function V2ArticleEditor({
                   excerpt: form.excerpt, words: content.words, keywords: tagCount,
                   ...seoDocumentMetrics(content.json, process.env.NEXT_PUBLIC_SITE_URL),
                   cover: Boolean(form.cover_media_id), coverAlt: Boolean(cover?.alt?.trim()),
-                  classified: Boolean(form.category_id && form.country_code),
+                  classified: Boolean(form.category_id && form.country_codes.length),
                   validSlug: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug),
                 })}
                 onApply={canEdit ? (field, value) => {
@@ -620,23 +620,16 @@ export default function V2ArticleEditor({
                     <option value={category.id} key={category.id}>{category.name}</option>)}
                 </select>
               </label>
-              <label className="v2-field">
-                <span>Pays concerné <b aria-hidden="true">*</b></span>
-                <select value={form.country_code} disabled={!canEdit}
-                  onChange={event => {
-                    const country = event.target.value;
-                    setForm(current => ({
-                      ...current, country_code: country,
-                      province_slug: country === 'GA' ? current.province_slug : '',
-                    }));
-                    setDirty(true); setSuccess('');
-                  }}>
-                  <option value="">Sélectionner un pays</option>
-                  {COUNTRIES.map(country =>
-                    <option value={country.code} key={country.code}>{country.name}</option>)}
+              <div className="v2-field v2-country-picker">
+                <span>Pays concernés <b aria-hidden="true">*</b></span>
+                <div className="v2-country-chips">{COUNTRIES.filter(country=>form.country_codes.includes(country.code)).map(country=><button key={country.code} type="button" disabled={!canEdit} aria-label={'Retirer '+country.name} onClick={()=>{setForm(current=>{const codes=current.country_codes.filter(code=>code!==country.code);return {...current,country_codes:codes,country_code:codes[0]||'',province_slug:codes.includes('GA')?current.province_slug:''}});setDirty(true);setSuccess('')}}>{country.name} <span aria-hidden="true">×</span></button>)}</div>
+                <select aria-label="Ajouter un pays" value="" disabled={!canEdit} onChange={event=>{const code=event.target.value;if(!code)return;setForm(current=>{const codes=Array.from(new Set([...current.country_codes,code]));return {...current,country_codes:codes,country_code:codes[0]}});setDirty(true);setSuccess('')}}>
+                  <option value="">Ajouter un pays…</option>
+                  {COUNTRIES.filter(c=>!form.country_codes.includes(c.code)).map(country=><option key={country.code} value={country.code}>{country.name}</option>)}
                 </select>
-              </label>
-              {form.country_code === 'GA' &&
+                <small>{form.country_codes.length} pays sélectionné(s). Tous les pays et territoires sont classés par ordre alphabétique.</small>
+              </div>
+              {form.country_codes.includes('GA') &&
                 <label className="v2-field">
                   <span>Province</span>
                   <select value={form.province_slug} disabled={!canEdit}
