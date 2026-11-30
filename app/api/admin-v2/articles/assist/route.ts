@@ -4,7 +4,7 @@ import { requireV2Api } from '../../../../../lib/auth/v2-admin';
 import { handleRoute, ok } from '../../../../../lib/api/response';
 import { parseJson } from '../../../../../lib/api/validate';
 import { completeGroq, requireGroqKey } from '../../../../../lib/editorial/groq';
-export const maxDuration = 60;
+export const maxDuration = 90;
 const input = z.object({ action: z.enum(['correct','improve','rewrite','expand','shorten']), text: z.string().trim().min(1).max(24000) });
 const instructions = {correct:'Corrige uniquement les fautes.', improve:'Améliore la fluidité et la qualité journalistique.', rewrite:'Reformule sans répétitions.', expand:'Développe uniquement les faits fournis, sans inventer.', shorten:'Condense en conservant les faits essentiels.'};
 export const POST = handleRoute(async (request: NextRequest) => {
