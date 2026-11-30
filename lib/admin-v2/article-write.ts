@@ -57,15 +57,29 @@ export function cleanArticlePayload(input: unknown) {
   };
 }
 
-export function invalidatePublicArticle(slug?: string,existingPublic=false) {
-  revalidateTag('public-articles');
-  revalidateTag('public-article-visibility');
-  // The content cache is versioned by updated_at; only visibility is invalidated.
-  revalidatePath('/');
-  revalidatePath('/sitemap.xml');
-  revalidatePath('/sitemap-news.xml');
-  revalidatePath('/sitemap-videos.xml');
-  revalidatePath('/rss.xml');
-  if (slug) {revalidateTag('public-article-slug:'+slug);revalidatePath('/article/' + slug);}
+// Retry only database errors that explicitly abort the transaction. Never
+// repeat an ambiguous network failure or overwrite a newer article version.
+const retryableWriteCodes=new Set(['40001','40P01','55P03']);
+export async function retryArticleWrite<T extends {error:{code?:string}|null}>(run:()=>PromiseLike<T>):Promise<T>{
+ const first=await run();
+ if(!first.error||!retryableWriteCodes.has(first.error.code??''))return first;
+ await new Promise(resolve=>setTimeout(resolve,80+Math.floor(Math.random()*170)));
+ return await run();
 }
-
+export function throwArticleWriteError(error:{code?:string},fallback:string,status=400):never{
+ if(retryableWriteCodes.has(error.code??'')||error.code==='57014'||error.code==='53300'||error.code==='PGRST003')throw new ApiError('La base est momentanément occupée. Votre texte reste dans l’éditeur : réessayez.',503,'UNAVAILABLE');
+ if(error.code==='23505')throw new ApiError('Ce lien est déjà utilisé. Choisissez un autre lien ou vérifiez votre article.',409,'CONFLICT');
+ if(error.code==='42501')throw new ApiError('Cette modification n’est pas autorisée.',403,'UNAUTHORIZED');
+ throw new ApiError(fallback,status,status===403?'UNAUTHORIZED':'BAD_REQUEST');
+}
+export function invalidatePublicArticle(slug?: string,existingPublic=false) {
+ // A committed write must not be reported as failed because cache refresh failed.
+ // Sitemaps and RSS have their own time-based refresh; no full catalogue rebuild
+ // on each publication.
+ try{
+  revalidateTag('public-articles');
+  if(existingPublic)revalidateTag('public-article-visibility');
+  revalidatePath('/');
+  if(slug)revalidatePath('/article/'+slug);
+ }catch(error){console.warn('[article-write] post-commit cache invalidation failed',error instanceof Error?error.message:'unknown');}
+}
