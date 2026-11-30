@@ -1,4 +1,4 @@
-node_modules
+﻿node_modules
 .next
 out
 .env
@@ -9,3 +9,12 @@ out
 
 # Secrets privés LWS (jamais commités, hors public_html sur le serveur)
 tvplus-v3-private.php
+
+# Vercel / env locaux
+.vercel
+.env*
+
+
+# API locale de test (contient un secret)
+.local-api
+
