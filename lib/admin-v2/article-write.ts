@@ -55,7 +55,8 @@ export function cleanArticlePayload(input: unknown) {
 
 export function invalidatePublicArticle(slug?: string,existingPublic=false) {
   revalidateTag('public-articles');
-  if(existingPublic)revalidateTag('public-article-details');
+  revalidateTag('public-article-visibility');
+  // The content cache is versioned by updated_at; only visibility is invalidated.
   revalidatePath('/');
   revalidatePath('/sitemap.xml');
   revalidatePath('/sitemap-news.xml');
