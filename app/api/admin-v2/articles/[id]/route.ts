@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { requireV2Api, requireV2AnyApi } from '../../../../../lib/auth/v2-admin';
 import { handleRoute, ok, ApiError } from '../../../../../lib/api/response';
-import { cleanArticlePayload, invalidatePublicArticle } from '../../../../../lib/admin-v2/article-write';
+import { cleanArticlePayload, invalidatePublicArticle, retryArticleWrite, throwArticleWriteError } from '../../../../../lib/admin-v2/article-write';
 
 import { newsroom, usesLwsCatalog, getReferences } from '../../../../../lib/admin-v2/lws';
 
@@ -41,10 +41,9 @@ export const PATCH=handleRoute(async (request:NextRequest,{params}:Context)=>{
   if(existing.updated_at!==expected)throw new ApiError('L’article a changé depuis votre dernière lecture. Rechargez-le avant d’enregistrer.',409,'CONFLICT');
   if(submit&&!['draft','in_review'].includes(existing.status))throw new ApiError('Cet article ne peut plus être soumis à validation.',409,'CONFLICT');
   if(submit&&existing.author_id!==actor.id&&!actor.permissions.includes('articles.review'))throw new ApiError('Soumission non autorisée.',403,'UNAUTHORIZED');
-  const {data,error}=await db.from('articles').update(submit?{...patch,status:'in_review',published_at:null}:patch).eq('id',id).eq('updated_at',expected)
-    .select('id,slug,short_code,status,updated_at').maybeSingle();
-  if(error?.code==='23505')throw new ApiError('Ce lien court est déjà utilisé.',409,'CONFLICT');
-  if(error)throw new ApiError('Enregistrement refusé ou impossible.',403,'UNAUTHORIZED');
+  const {data,error}=await retryArticleWrite(()=>db.from('articles').update(submit?{...patch,status:'in_review',published_at:null}:patch).eq('id',id).eq('updated_at',expected)
+    .select('id,slug,short_code,status,updated_at').maybeSingle());
+  if(error)throwArticleWriteError(error,'Enregistrement refusé ou impossible.',403);
   if(!data)throw new ApiError('Conflit de modification. Actualisez cet article.',409,'CONFLICT');
   if(['published','scheduled'].includes(existing.status)||['published','scheduled'].includes(data.status)){invalidatePublicArticle(existing.slug,true);if(data.slug!==existing.slug)invalidatePublicArticle(data.slug,true);}
   return ok(data);
