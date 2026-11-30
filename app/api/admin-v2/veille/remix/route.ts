@@ -8,7 +8,7 @@ import { remixSchema, watchDraftSchema, watchRegions } from '../../../../../lib/
 import { getEditorialWatch } from '../../../../../lib/rss/editorial-watch';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 90;
 
 const input = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/),
@@ -30,7 +30,7 @@ export const POST = handleRoute(async (request: NextRequest) => {
   if (!item) throw new ApiError('Ce sujet a quitté la veille. Actualisez la liste.', 404, 'NOT_FOUND');
   const hasExcerpt = item.summary.length >= 60 && item.summary.toLocaleLowerCase('fr') !== item.title.toLocaleLowerCase('fr');
   if (!hasExcerpt && notes.length < 60) {
-    throw new ApiError('Ce flux ne fournit pas assez de détails. Consultez la source et ajoutez des faits vérifiés dans les notes.');
+    throw new ApiError('Ce sujet ne contient qu’un titre ou un extrait trop court. Collez au moins 60 caractères de faits vérifiés dans les notes pour lancer le remix.');
   }
 
   const raw = await completeGroq(key, [
@@ -43,9 +43,11 @@ export const POST = handleRoute(async (request: NextRequest) => {
     ].join(' ') },
     { role: 'user', content: JSON.stringify({ titre: item.title, média: item.source, extraitRSS: item.summary, angle, notes }) },
   ], 4000, true);
-  let json: unknown;
-  try { json = JSON.parse(raw); } catch { json = null; }
-  const parsed = remixSchema.safeParse(json);
-  if (!parsed.success) throw new ApiError('La réponse OpenAI est incomplète. Essayez une nouvelle génération.', 502, 'UNAVAILABLE');
-  return ok(watchDraftSchema.parse({ ...parsed.data, region, source: item.source, href: item.href }));
+  let json:unknown;
+  try{json=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''));}catch{json=null;}
+  const parsed=remixSchema.safeParse(json);
+  if(!parsed.success){console.warn('[editorial-ai] remix invalid output',{fields:parsed.error.issues.map(i=>i.path.join('.'))});throw new ApiError('La proposition IA ne respecte pas le format attendu. Relancez la génération.',502,'UNAVAILABLE');}
+  const draft=watchDraftSchema.safeParse({...parsed.data,region,source:item.source.trim().slice(0,180),href:item.href});
+  if(!draft.success)throw new ApiError('La référence de la source est invalide. Actualisez la veille.',400);
+  return ok(draft.data);
 });
