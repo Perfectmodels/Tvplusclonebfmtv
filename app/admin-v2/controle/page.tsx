@@ -8,7 +8,7 @@ import { ShieldCheck, ClipboardCheck, CalendarClock, ScrollText, Download, Refre
 
 type Control = {
   days:number; start:string; end:string; counts:Record<string,number>; total:number; media:number;
-  writtenTotal:number; publishedTotal:number; queueTotal:number; overdue:number; delayed:number;
+  visible:number; writtenTotal:number; publishedTotal:number; queueTotal:number; overdue:number; delayed:number;
   authors:{key:string;full_name:string; total:number; published:number}[];
   dailyWritten:{day:string;n:number}[]; dailyPublished:{day:string;n:number}[];
   countries:{country_code:string;n:number}[]; categories:{id:string;name:string;n:number}[];
@@ -16,7 +16,7 @@ type Control = {
   auditAllowed:boolean; auditTotal:number;
   audit:{id:string;action:string;entity_id:string|null;created_at:string|null;actor_name:string}[];
 };
-const labels:Record<string,string>={published:'En ligne',draft:'Brouillon',in_review:'En validation',approved:'Validé',scheduled:'Programmé',inactive:'Hors ligne',archived:'Archivé'};
+const labels:Record<string,string>={published:'Publié',draft:'Brouillon',in_review:'En validation',approved:'Validé',scheduled:'Programmé',inactive:'Hors ligne',archived:'Archivé'};
 const actions:Record<string,string>={insert:'Création',update:'Modification',delete:'Suppression'};
 const fmt=new Intl.NumberFormat('fr-FR');
 const dateFmt=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Libreville',dateStyle:'short',timeStyle:'short'});
@@ -30,7 +30,7 @@ function downloadReport(data:Control){
   const rows:unknown[][]=[
     ['TV+ Afrique — Rapport éditorial',data.days+' jours'],
     ['Début',dateText(data.start),'Fin',dateText(data.end)],[],
-    ['Indicateurs globaux','Nombre'],['Total articles',data.total],['Médias',data.media],
+    ['Indicateurs globaux','Nombre'],['Total articles',data.total],['Visibles sur le site',data.visible],['Médias',data.media],
     ...Object.entries(data.counts).map(([status,n])=>[labels[status]??status,n]),
     ['En validation depuis plus de 48 h',data.delayed],['Programmations échues',data.overdue],[],
     ['Production sur la période','Nombre'],['Créations',data.writtenTotal],['Articles actuellement publiés, datés de la période',data.publishedTotal],[],
@@ -38,7 +38,7 @@ function downloadReport(data:Control){
     ['Rédacteur','Créés','Publiés'],...data.authors.map(a=>[a.full_name,a.total,a.published]),[],
     ['Pays','Articles créés'],...data.countries.map(c=>[countryName(c.country_code),c.n]),[],
     ['Rubrique','Articles créés'],...data.categories.map(c=>[c.name,c.n]),[],
-    ['File de validation (100 premiers au maximum)','Rédacteur','Statut','Dernière modification','Date de publication'],...data.reviewQueue.map(q=>[q.title,q.author_name,labels[q.status]??q.status,dateText(q.updated_at),dateText(q.published_at)]),
+    ['File de validation globale (100 premiers au maximum)','Rédacteur','Statut','Dernière modification','Date de publication'],...data.reviewQueue.map(q=>[q.title,q.author_name,labels[q.status]??q.status,dateText(q.updated_at),dateText(q.published_at)]),
   ];
   if(data.auditAllowed)rows.push([],['Journal (100 dernières actions au maximum)','Acteur','Date'],...data.audit.map(a=>[actions[a.action.toLowerCase()]??a.action,a.actor_name,dateText(a.created_at)]));
   const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(reportCsvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
@@ -114,7 +114,7 @@ export default function ControlePage(){
     {ready&&data&&<>
       <section aria-label="Indicateurs globaux" className="v2-dashboard-kpis">
         {[
-          ['Articles enregistrés',data.total,''],['Articles en ligne',data.counts.published??0,'published'],
+          ['Articles enregistrés',data.total,''],['Articles en ligne',data.visible,'published'],
           ['À valider',data.counts.in_review??0,'in_review'],['Validés',data.counts.approved??0,'approved'],
           ['Programmés',data.counts.scheduled??0,'scheduled'],['Brouillons',data.counts.draft??0,'draft'],
           ['Hors ligne',data.counts.inactive??0,'inactive'],['Archivés',data.counts.archived??0,'archived'],
@@ -159,7 +159,7 @@ export default function ControlePage(){
           <input aria-label="Rechercher dans toute la file" placeholder="Titre ou rédacteur" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/>
           <select aria-label="Filtrer par statut" value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}><option value="">Tous les statuts</option><option value="in_review">En validation</option><option value="approved">Validés</option><option value="scheduled">Programmés</option></select>
         </div>
-        {queueLoading?<p role="status">Chargement de la file…</p>:queueError?<p role="alert" className="form-error">{queueError}</p>:queue.length?<><table className="v2-table"><thead><tr><th>Article</th><th>Rédacteur</th><th>Statut</th><th>Modifié</th><th>Publication prévue</th></tr></thead><tbody>
+        {queueLoading?<p role="status">Chargement de la file…</p>:queueError?<div role="alert"><p className="form-error">{queueError}</p><button className="v2-newsroom-secondary" type="button" onClick={()=>setRefresh(v=>v+1)}>Réessayer</button></div>:queue.length?<><table className="v2-table"><thead><tr><th>Article</th><th>Rédacteur</th><th>Statut</th><th>Modifié</th><th>Publication prévue</th></tr></thead><tbody>
           {queue.map(item=><tr key={item.id}><td data-label="Article"><Link href={'/admin-v2/articles/'+item.id+'/edit'}>{item.title}</Link></td><td data-label="Rédacteur">{item.author_name}</td><td data-label="Statut">{labels[item.status]??item.status}</td><td data-label="Modifié">{dateText(item.updated_at)}</td><td data-label="Publication prévue">{item.status==='scheduled'?dateText(item.published_at):'—'}</td></tr>)}
         </tbody></table><nav className="v2-local-pagination" aria-label="Pagination de la file"><button type="button" className="admin-btn admin-btn-ghost" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Précédent</button><span>Page {page} / {queuePages}</span><button type="button" className="admin-btn admin-btn-ghost" disabled={page>=queuePages} onClick={()=>setPage(p=>p+1)}>Suivant</button></nav></>:<p>Aucun article correspondant dans la file.</p>}
         <Link href={'/admin-v2/articles'+(status?'?status='+status:'')}>Accéder à la liste complète des articles</Link>
