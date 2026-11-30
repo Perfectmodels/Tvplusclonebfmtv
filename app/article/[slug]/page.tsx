@@ -12,7 +12,7 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const { item } = await getArticleBySlug(slug);
-  if (!item) return { title: 'Article introuvable — TV+ Afrique' };
+  if (!item) return { title: 'Article introuvable — TV+ Afrique', robots:{index:false,follow:false} };
   const base = await getSiteUrl();
   const url = item.shortId ? `${base}/a/${item.shortId}` : `${base}/article/${slug}`;
   const title = item.seoTitle || item.title;
@@ -32,13 +32,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function ArticlePage({ params }: Params) {
   const { slug } = await params;
   const [{ item }, { items }] = await Promise.all([
-    getArticleBySlug(slug), listArticles({ pageSize: 140 }),
+    getArticleBySlug(slug), listArticles({ pageSize: 140 }).catch(()=>({items:[]})),
   ]);
   if (!item) notFound();
   if (item.shortId) permanentRedirect(`/a/${item.shortId}`);
   const siteUrl = await getSiteUrl();
   const related=relatedBySeo(item,items,4);
-  const initialReadCount=item.reads ?? (item.articleId ? await getV2ArticleReadCount(item.articleId) : 0);
+  const initialReadCount=item.reads ?? (item.articleId ? await getV2ArticleReadCount(item.articleId).catch(()=>0) : 0);
   return (
     <ArticleView
       story={item}
