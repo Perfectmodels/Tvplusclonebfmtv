@@ -2,12 +2,10 @@ import { NextRequest } from 'next/server';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { handleRoute, ok, ApiError } from '../../../../lib/api/response';
 import { editorialAuthorName } from '../../../../lib/articles/author-names';
+import { reportDay, reportPeriod, reportCountries, REPORT_HOUR } from '../../../../lib/admin-v2/control-report';
 
 export const dynamic = 'force-dynamic';
 const statuses = ['published','draft','in_review','approved','scheduled','inactive','archived'] as const;
-const DAY = 86400000;
-const HOUR = 3600000;
-const dayKey = (value: string | number) => new Date(new Date(value).getTime() + HOUR).toISOString().slice(0,10);
 
 export const GET = handleRoute(async (request: NextRequest) => {
   const { actor, db } = await requireV2Api('articles.review');
@@ -15,9 +13,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
   const days = Number(request.nextUrl.searchParams.get('days') ?? '30');
   if (![7,30,90].includes(days)) throw new ApiError('Période invalide.',400);
   const now = new Date();
-  const end = now.toISOString();
-  const today = Date.parse(dayKey(now.getTime()) + 'T00:00:00+01:00');
-  const start = new Date(today - (days - 1) * DAY).toISOString();
+  const { start,end,keys } = reportPeriod(days,now);
   const auditAllowed = actor.permissions.includes('audit.read');
 
   const [totals, media, queue, audit, overdue, delayed] = await Promise.all([
@@ -26,10 +22,10 @@ export const GET = handleRoute(async (request: NextRequest) => {
     db.from('articles').select('id,title,status,updated_at,published_at,author_id,source_author_name',{count:'exact'})
       .in('status',['in_review','approved','scheduled']).order('updated_at',{ascending:true}).order('id').limit(100),
     auditAllowed ? db.from('audit_logs').select('id,action,entity_id,actor_id,created_at',{count:'exact'})
-      .eq('entity','articles').gte('created_at',start).lte('created_at',end).order('created_at',{ascending:false}).limit(100)
+      .eq('entity','articles').gte('created_at',start).lte('created_at',end).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100)
       : Promise.resolve({data:[],count:0,error:null}),
     db.from('articles').select('id',{head:true,count:'exact'}).eq('status','scheduled').lt('published_at',end),
-    db.from('articles').select('id',{head:true,count:'exact'}).eq('status','in_review').lt('updated_at',new Date(now.getTime()-48*HOUR).toISOString()),
+    db.from('articles').select('id',{head:true,count:'exact'}).eq('status','in_review').lt('updated_at',new Date(now.getTime()-48*REPORT_HOUR).toISOString()),
   ]);
   if ([...totals,media,queue,audit,overdue,delayed].some(result => result.error))
     throw new ApiError('Impossible de charger les indicateurs de contrôle.',503,'UNAVAILABLE');
@@ -45,12 +41,12 @@ export const GET = handleRoute(async (request: NextRequest) => {
         .gte(column,start).lte(column,end).order('id').limit(500);
       if (column === 'published_at') query = query.eq('status','published');
       if (cursor) query = query.gt('id',cursor);
-      const { data,error } = await query;
+      const { data,error }: {data:Row[]|null;error:unknown} = await query;
       if (error) throw new ApiError('Impossible de calculer la production.',503,'UNAVAILABLE');
       const batch = (data ?? []) as Row[];
       rows.push(...batch);
-      if (batch.length < 500) break;
       if (rows.length > 50000) throw new ApiError('Période trop volumineuse. Sélectionnez une période plus courte.',503,'UNAVAILABLE');
+      if (!batch.length) break;
       cursor = batch[batch.length-1].id;
     }
     return rows;
@@ -65,15 +61,13 @@ export const GET = handleRoute(async (request: NextRequest) => {
   for (let i=0;i<ids.length;i+=100) {
     const {data,error}=await db.from('profiles').select('id,full_name').in('id',ids.slice(i,i+100));
     if(error) throw new ApiError('Impossible de charger les rédacteurs.',503,'UNAVAILABLE');
-    for(const profile of data??[]) names.set(profile.id,profile.full_name || 'Collaborateur');
+    for(const profile of data??[]) if(profile.full_name?.trim())names.set(profile.id,profile.full_name.trim());
   }
   const authorName = (row:{author_id:string;source_author_name:string|null}) =>
     editorialAuthorName(row.source_author_name?.trim() || names.get(row.author_id)) || 'Rédaction TV+';
   const dailyWritten = new Map<string,number>();
   const dailyPublished = new Map<string,number>();
-  for(let i=0;i<days;i++){
-    const key=dayKey(Date.parse(start)+i*DAY); dailyWritten.set(key,0); dailyPublished.set(key,0);
-  }
+  for(const key of keys){dailyWritten.set(key,0);dailyPublished.set(key,0);}
   const authors=new Map<string,{full_name:string;total:number;published:number}>();
   const countries=new Map<string,number>();
   const categoryCounts=new Map<string,number>();
@@ -82,15 +76,16 @@ export const GET = handleRoute(async (request: NextRequest) => {
     for(const row of rows){
       const name=authorName(row);
       const key=name.toLocaleLowerCase('fr').replace(/\s+/g,' ');
-      const entry=authors.get(key)??{full_name:name,total:0,published:0};
-      entry[kind]++; authors.set(key,entry);
+      // Keep unknown accounts separate instead of assigning all their output to one writer.
+      const groupKey=(!row.source_author_name?.trim()&&!names.has(row.author_id))?'unknown:'+row.author_id:key;
+      const entry=authors.get(groupKey)??{full_name:name,total:0,published:0};
+      entry[kind]++; authors.set(groupKey,entry);
       if(kind==='total'){
-        increment(dailyWritten,dayKey(row.created_at));
-        const codes=Array.isArray(row.source_country_codes)&&row.source_country_codes.length
-          ?row.source_country_codes:[row.country_code];
-        for(const code of new Set(codes.filter((code):code is string=>!!code))) increment(countries,code);
+        increment(dailyWritten,reportDay(row.created_at));
+        const codes=reportCountries(row.source_country_codes,row.country_code);
+        for(const code of codes) increment(countries,code);
         increment(categoryCounts,row.category_id);
-      }else if(row.published_at) increment(dailyPublished,dayKey(row.published_at));
+      }else if(row.published_at) increment(dailyPublished,reportDay(row.published_at));
     }
   }
   const counts=Object.fromEntries(statuses.map((status,i)=>[status,totals[i].count??0]));
@@ -98,7 +93,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
   return ok({
     days,start,end,counts,total:Object.values(counts).reduce((a,b)=>a+b,0),media:media.count??0,
     writtenTotal:written.length,publishedTotal:published.length,
-    authors:[...authors.values()].sort((a,b)=>b.total-a.total||b.published-a.published||a.full_name.localeCompare(b.full_name,'fr')),
+    authors:[...authors.entries()].map(([key,entry])=>({...entry,key})).sort((a,b)=>b.total-a.total||b.published-a.published||a.full_name.localeCompare(b.full_name,'fr')),
     dailyWritten:[...dailyWritten].map(([day,n])=>({day,n})),
     dailyPublished:[...dailyPublished].map(([day,n])=>({day,n})),
     countries:[...countries].sort((a,b)=>b[1]-a[1]).map(([country_code,n])=>({country_code,n})),
