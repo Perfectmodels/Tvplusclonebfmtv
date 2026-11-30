@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import PaginatedList from '../../../components/admin/PaginatedList';
+import { reportCsvCell } from '../../../lib/admin-v2/control-report';
 import { ShieldCheck, ClipboardCheck, CalendarClock, ScrollText, Download, RefreshCw, AlertTriangle, BarChart3 } from 'lucide-react';
 
 type Control = {
   days:number; start:string; end:string; counts:Record<string,number>; total:number; media:number;
   writtenTotal:number; publishedTotal:number; queueTotal:number; overdue:number; delayed:number;
-  authors:{full_name:string; total:number; published:number}[];
+  authors:{key:string;full_name:string; total:number; published:number}[];
   dailyWritten:{day:string;n:number}[]; dailyPublished:{day:string;n:number}[];
   countries:{country_code:string;n:number}[]; categories:{id:string;name:string;n:number}[];
   reviewQueue:{id:string;title:string;status:string;updated_at:string|null;published_at:string|null;author_name:string}[];
@@ -24,11 +25,6 @@ const regionNames=new Intl.DisplayNames(['fr'],{type:'region'});
 const dateText=(v:string|null)=>v&&Number.isFinite(Date.parse(v))?dateFmt.format(new Date(v)):'—';
 const dayText=(v:string)=>dayFmt.format(new Date(v+'T12:00:00+01:00'));
 function countryName(code:string){try{return regionNames.of(code)||code;}catch{return code;}}
-function csvCell(value:unknown){
-  let s=String(value??'');
-  if(/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(s))s="'"+s;
-  return '"'+s.replace(/"/g,'""')+'"';
-}
 function downloadReport(data:Control){
   const published=new Map(data.dailyPublished.map(d=>[d.day,d.n]));
   const rows:unknown[][]=[
@@ -45,7 +41,7 @@ function downloadReport(data:Control){
     ['File de validation (100 premiers au maximum)','Rédacteur','Statut','Dernière modification','Date de publication'],...data.reviewQueue.map(q=>[q.title,q.author_name,labels[q.status]??q.status,dateText(q.updated_at),dateText(q.published_at)]),
   ];
   if(data.auditAllowed)rows.push([],['Journal (100 dernières actions au maximum)','Acteur','Date'],...data.audit.map(a=>[actions[a.action.toLowerCase()]??a.action,a.actor_name,dateText(a.created_at)]));
-  const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(reportCsvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);const a=document.createElement('a');
   a.href=url;a.download='TVPlus-rapport-editorial-'+data.days+'j-'+data.end.slice(0,10)+'.csv';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -58,6 +54,10 @@ export default function ControlePage(){
   const [message,setMessage]=useState('');
   const [search,setSearch]=useState('');
   const [status,setStatus]=useState('');
+  const [page,setPage]=useState(1);
+  const [queueData,setQueueData]=useState<{items:Control['reviewQueue'];total:number;page:number;pageSize:number}|null>(null);
+  const [queueLoading,setQueueLoading]=useState(true);
+  const [queueError,setQueueError]=useState('');
   useEffect(()=>{
     const controller=new AbortController();
     setLoading(true);setMessage('');
@@ -71,8 +71,27 @@ export default function ControlePage(){
     return ()=>controller.abort();
   },[days,refresh]);
   const publishedByDay=new Map(data?.dailyPublished.map(d=>[d.day,d.n])??[]);
-  const queue=(data?.reviewQueue??[]).filter(item=>
-    (!status||item.status===status)&&(!search.trim()||(item.title+' '+item.author_name).toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr'))));
+  useEffect(()=>{
+    const controller=new AbortController();
+    setQueueLoading(true);setQueueError('');
+    const timer=window.setTimeout(async()=>{
+      try{
+        const params=new URLSearchParams({page:String(page),status,q:search});
+        const response=await fetch('/api/admin-v2/controle/file?'+params,{cache:'no-store',signal:controller.signal});
+        const body=await response.json();
+        if(!response.ok)throw new Error(body?.error?.message??'File indisponible.');
+        if(!controller.signal.aborted){
+          const maxPage=Math.max(1,Math.ceil(body.data.total/body.data.pageSize));
+          if(page>maxPage)setPage(maxPage);
+          else setQueueData(body.data);
+        }
+      }catch(error){if(!controller.signal.aborted)setQueueError(error instanceof Error?error.message:'Erreur de connexion.');}
+      finally{if(!controller.signal.aborted)setQueueLoading(false);}
+    },search?250:0);
+    return()=>{controller.abort();window.clearTimeout(timer);};
+  },[page,status,search,refresh]);
+  const queue=queueData?.items??[];
+  const queuePages=Math.max(1,Math.ceil((queueData?.total??0)/(queueData?.pageSize??15)));
   const ready=!!data&&!loading&&!message&&data.days===days;
   return <div className="v2-newsroom-page">
     <header className="v2-newsroom-page-header">
@@ -122,7 +141,7 @@ export default function ControlePage(){
         <section className="v2-dashboard-panel">
           <header><div><h2>Production par rédacteur</h2><p>Créations et publications sur la période.</p></div><BarChart3 size={21}/></header>
           {data.authors.length?<PaginatedList key={'authors-'+days} items={data.authors}>{rows=><table className="v2-table"><thead><tr><th>Rédacteur</th><th>Créés</th><th>Publiés</th></tr></thead><tbody>
-            {rows.map(a=><tr key={a.full_name}><td data-label="Rédacteur">{a.full_name}</td><td data-label="Créés">{a.total}</td><td data-label="Publiés">{a.published}</td></tr>)}
+            {rows.map(a=><tr key={a.key}><td data-label="Rédacteur">{a.full_name}</td><td data-label="Créés">{a.total}</td><td data-label="Publiés">{a.published}</td></tr>)}
           </tbody></table>}</PaginatedList>:<p>Aucune production sur cette période.</p>}
         </section>
       </div>
@@ -135,14 +154,14 @@ export default function ControlePage(){
         </section>
       </div>
       <section className="v2-dashboard-panel">
-        <header><div><h2>File de validation</h2><p>{data.queueTotal} article(s) · {data.reviewQueue.length} chargé(s), les plus anciens modifiés en premier.</p></div><ClipboardCheck size={21}/></header>
+        <header><div><h2>File de validation</h2><p>{queueData?.total??data.queueTotal} article(s) correspondant(s) · les plus anciens modifiés en premier.</p></div><ClipboardCheck size={21}/></header>
         <div style={{display:'flex',flexWrap:'wrap',gap:12,marginBottom:12}}>
-          <input aria-label="Rechercher dans la file chargée" placeholder="Titre ou rédacteur" value={search} onChange={e=>setSearch(e.target.value)}/>
-          <select aria-label="Filtrer par statut" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tous les statuts</option><option value="in_review">En validation</option><option value="approved">Validés</option><option value="scheduled">Programmés</option></select>
+          <input aria-label="Rechercher dans toute la file" placeholder="Titre ou rédacteur" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/>
+          <select aria-label="Filtrer par statut" value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}><option value="">Tous les statuts</option><option value="in_review">En validation</option><option value="approved">Validés</option><option value="scheduled">Programmés</option></select>
         </div>
-        {queue.length?<PaginatedList key={status+':'+search} items={queue}>{rows=><table className="v2-table"><thead><tr><th>Article</th><th>Rédacteur</th><th>Statut</th><th>Modifié</th><th>Publication prévue</th></tr></thead><tbody>
-          {rows.map(item=><tr key={item.id}><td data-label="Article"><Link href={'/admin-v2/articles/'+item.id+'/edit'}>{item.title}</Link></td><td data-label="Rédacteur">{item.author_name}</td><td data-label="Statut">{labels[item.status]??item.status}</td><td data-label="Modifié">{dateText(item.updated_at)}</td><td data-label="Publication prévue">{item.status==='scheduled'?dateText(item.published_at):'—'}</td></tr>)}
-        </tbody></table>}</PaginatedList>:<p>Aucun article correspondant dans la file chargée.</p>}
+        {queueLoading?<p role="status">Chargement de la file…</p>:queueError?<p role="alert" className="form-error">{queueError}</p>:queue.length?<><table className="v2-table"><thead><tr><th>Article</th><th>Rédacteur</th><th>Statut</th><th>Modifié</th><th>Publication prévue</th></tr></thead><tbody>
+          {queue.map(item=><tr key={item.id}><td data-label="Article"><Link href={'/admin-v2/articles/'+item.id+'/edit'}>{item.title}</Link></td><td data-label="Rédacteur">{item.author_name}</td><td data-label="Statut">{labels[item.status]??item.status}</td><td data-label="Modifié">{dateText(item.updated_at)}</td><td data-label="Publication prévue">{item.status==='scheduled'?dateText(item.published_at):'—'}</td></tr>)}
+        </tbody></table><nav className="v2-local-pagination" aria-label="Pagination de la file"><button type="button" className="admin-btn admin-btn-ghost" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Précédent</button><span>Page {page} / {queuePages}</span><button type="button" className="admin-btn admin-btn-ghost" disabled={page>=queuePages} onClick={()=>setPage(p=>p+1)}>Suivant</button></nav></>:<p>Aucun article correspondant dans la file.</p>}
         <Link href={'/admin-v2/articles'+(status?'?status='+status:'')}>Accéder à la liste complète des articles</Link>
       </section>
       {data.auditAllowed&&<section className="v2-dashboard-panel">
