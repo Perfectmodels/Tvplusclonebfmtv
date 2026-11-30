@@ -1,42 +1,23 @@
-import { requireV2Api, hasV2Permission } from '../../../../../../lib/auth/v2-admin';
-import { handleRoute, ok, ApiError } from '../../../../../../lib/api/response';
-import { newsroom } from '../../../../../../lib/admin-v2/lws';
-import { consolidateAuthorStats, type AuthorStats } from '../../../../../../lib/admin-v2/author-stats';
-import { isPanfilEbo } from '../../../../../../lib/articles/author-names';
-
-export const dynamic = 'force-dynamic';
-type Context = { params: Promise<{ id: string }> };
-type Workspace = {
-  profile: { id: string; full_name: string | null };
-  articles: { id: string; published_at: string | null; created_at: string | null }[];
-  counts: Record<string, number>;
-  total: number;
-};
-
-export const GET = handleRoute(async (_request: Request, { params }: Context) => {
-  const { actor } = await requireV2Api('articles.read_all');
-  const { id } = await params;
-  const canSeeOtherProfiles = hasV2Permission(actor, 'articles.review') || hasV2Permission(actor, 'users.manage');
-  if (id !== actor.id && !canSeeOtherProfiles) throw new ApiError('Accès à cet espace refusé.', 403, 'UNAUTHORIZED');
-  const workspace = await newsroom<Workspace>(actor, 'users.workspace', { id });
-  if (!canSeeOtherProfiles || !isPanfilEbo(workspace.profile.full_name)) return ok(workspace);
-
-  const { author_stats } = await newsroom<{ author_stats: AuthorStats[] }>(actor, 'dashboard.full');
-  const canonical = consolidateAuthorStats(author_stats ?? []).find((row) => isPanfilEbo(row.full_name));
-  if (!canonical) return ok(workspace);
-  const ids = [canonical.id, ...(canonical.aliasIds ?? [])];
-  const workspaces = await Promise.all(ids.map((profileId) =>
-    profileId === id ? workspace : newsroom<Workspace>(actor, 'users.workspace', { id: profileId })));
-  const counts: Record<string, number> = {};
-  for (const item of workspaces) {
-    for (const [status, count] of Object.entries(item.counts)) counts[status] = (counts[status] ?? 0) + count;
-  }
-  return ok({
-    profile: { ...workspaces[0].profile, full_name: 'Panfil Ebo' },
-    articles: workspaces.flatMap((item) => item.articles).sort((a, b) =>
-      (b.published_at ?? b.created_at ?? '').localeCompare(a.published_at ?? a.created_at ?? '')),
-    counts,
-    total: workspaces.reduce((total, item) => total + item.total, 0),
-    authorIds: ids,
-  });
+import {requireV2Api,hasV2Permission} from '../../../../../../lib/auth/v2-admin';
+import {handleRoute,ok,ApiError} from '../../../../../../lib/api/response';
+import {z} from 'zod';
+export const dynamic='force-dynamic';
+type Context={params:Promise<{id:string}>};
+const statuses=['published','draft','in_review','approved','scheduled','inactive','archived'];
+export const GET=handleRoute(async(_req:Request,{params}:Context)=>{
+ const {actor,db}=await requireV2Api('articles.read_all');const {id}=await params;
+ if(!z.string().uuid().safeParse(id).success)throw new ApiError('Identifiant invalide.',400);
+ if(id!==actor.id&&!hasV2Permission(actor,'articles.review')&&!hasV2Permission(actor,'users.manage'))throw new ApiError('Accès refusé.',403,'UNAUTHORIZED');
+ const [profile,articles,totals]=await Promise.all([
+  db.from('profiles').select('id,full_name,role,is_active,avatar_url').eq('id',id).maybeSingle(),
+  db.from('articles').select('id,title,status,country_code,published_at,created_at,categories(name)').eq('author_id',id).order('published_at',{ascending:false,nullsFirst:false}).limit(100),
+  Promise.all([db.from('articles').select('id',{count:'exact',head:true}).eq('author_id',id),...statuses.map(s=>db.from('articles').select('id',{count:'exact',head:true}).eq('author_id',id).eq('status',s))])
+ ]);
+ if(profile.error||articles.error||totals.some(t=>t.error))throw new ApiError('Espace rédacteur indisponible.',503,'UNAVAILABLE');
+ if(!profile.data)throw new ApiError('Profil introuvable.',404,'NOT_FOUND');
+ const {data:role,error}=await db.from('roles').select('permissions').eq('key',profile.data.role).maybeSingle();
+ if(error)throw new ApiError('Rôle indisponible.',503,'UNAVAILABLE');
+ let email=id===actor.id?actor.email:'';
+ if(hasV2Permission(actor,'users.manage')){const {data}=await db.rpc('tvplus_admin_account_directory');email=data?.find((p:{id:string;email:string})=>p.id===id)?.email??email;}
+ return ok({profile:{...profile.data,email,photo_url:profile.data.avatar_url,permissions:role?.permissions??[]},articles:(articles.data??[]).map(a=>({...a,category:Array.isArray(a.categories)?a.categories[0]?.name??null:(a.categories as {name?:string}|null)?.name??null})),counts:Object.fromEntries(statuses.map((s,i)=>[s,totals[i+1].count??0])),total:totals[0].count??0,authorIds:[id]});
 });
