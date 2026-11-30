@@ -5,7 +5,7 @@ import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {type Permission} from './permissions';
 export type AuthUser={id:string;email?:string;created_at?:string;user_metadata?:Record<string,unknown>};
-export type AuthProfile={id:string;email:string;full_name:string|null;role:string;created_at:string;is_active?:boolean;permissions?:string[]};
+export type AuthProfile={id:string;email:string;full_name:string|null;role:string;created_at:string;is_active?:boolean;avatar_url?:string|null;bio?:string;permissions?:string[]};
 export async function createAuthClient(){
  const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key)throw new Error('Configuration Supabase manquante.');
@@ -21,7 +21,7 @@ const identity=cache(async()=>{
   const metadata=claims?.claims?.app_metadata as Record<string,unknown>|undefined;
   if(claimsError||typeof user.app_metadata.tvplus_activation_id!=='string'||metadata?.tvplus_activation_id!==user.app_metadata.tvplus_activation_id)return null;
  }
- const {data:p,error:pe}=await db.from('profiles').select('id,full_name,role,is_active,created_at').eq('id',user.id).maybeSingle();
+ const {data:p,error:pe}=await db.from('profiles').select('id,full_name,role,is_active,created_at,avatar_url,bio').eq('id',user.id).maybeSingle();
  if(pe||!p||p.is_active!==true)return null;
  const {data:r,error:re}=await db.from('roles').select('permissions').eq('key',p.role).maybeSingle();
  if(re||!r||!Array.isArray(r.permissions))return null;
