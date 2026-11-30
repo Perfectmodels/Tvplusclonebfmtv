@@ -16,12 +16,32 @@ import { videoWatchUrl } from '../video/providers';
  */
 export const usesTvplusV2 = () => true;
 
+// A public read must not occupy a Vercel function for minutes if the origin is down.
+const PUBLIC_FETCH_TIMEOUT_MS=6000;
+const boundedPublicFetch:typeof fetch=async(input,init)=>{
+  const deadline=AbortSignal.timeout(PUBLIC_FETCH_TIMEOUT_MS);
+  const callerSignal=init?.signal??(input instanceof Request?input.signal:undefined);
+  const signal=callerSignal?AbortSignal.any([callerSignal,deadline]):deadline;
+  try{
+    const response=await fetch(input,{...init,signal});
+    if(response.status>=500 && /text\/html/i.test(response.headers.get('content-type')??'')){
+      // Do not propagate the upstream HTML, IP addresses or Cloudflare page to logs.
+      void response.body?.cancel().catch(()=>{});
+      return new Response(JSON.stringify({code:'UPSTREAM_UNAVAILABLE',message:'Supabase indisponible (HTTP '+response.status+')'}),{status:response.status,headers:{'Content-Type':'application/json'}});
+    }
+    return response;
+  }catch(error){
+    if(deadline.aborted&&!callerSignal?.aborted)throw new Error('Supabase public request timeout');
+    throw error;
+  }
+};
 function client() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY sont requis.');
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global:{fetch:boundedPublicFetch},
   });
 }
 
@@ -136,16 +156,9 @@ const cachedListV2Articles = unstable_cache(async ({
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
 }, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
-// Retry only transient DB/network failures once. Never cache an empty error response.
-export const listV2Articles=cache(async(options:Parameters<typeof cachedListV2Articles>[0]={})=>{
- try{return await cachedListV2Articles(options);}
- catch(error){
-  const msg=error instanceof Error?error.message:String(error);
-  if(!/statement timeout|canceling statement|fetch failed|connection|timeout|503|502|504/i.test(msg))throw error;
-  console.warn('[public-articles] transient query failure, retrying');
-  return cachedListV2Articles(options);
- }
-});
+// During outages, do not immediately repeat failed database reads. Let the cache
+// preserve its previous successful value; never cache an empty error response.
+export const listV2Articles=cache((options:Parameters<typeof cachedListV2Articles>[0]={})=>cachedListV2Articles(options));
 
 // Cache léger de visibilité et de version. Les anciens corps d'article ne sont
 // pas rechargés lors de chaque consultation ou publication d'une autre actualité.
