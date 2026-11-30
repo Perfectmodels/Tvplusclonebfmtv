@@ -70,6 +70,6 @@ export const POST=handleRoute(async(request:NextRequest,{params}:Context)=>{
     .select('id,slug,short_code,status,published_at,updated_at').maybeSingle();
   if(error)throw new ApiError('Action refusée par les permissions ou la base.',403,'UNAUTHORIZED');
   if(!data)throw new ApiError('Conflit de modification. Actualisez cet article.',409,'CONFLICT');
-  invalidatePublicArticle(article.slug);
+  if(['published','scheduled'].includes(article.status)||['published','scheduled'].includes(data.status))invalidatePublicArticle(article.slug,true);
   return ok(data);
 });
