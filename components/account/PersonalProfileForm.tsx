@@ -3,7 +3,7 @@ import {useState,useRef,useEffect} from 'react';
 import {useRouter} from 'next/navigation';
 import {Camera,UserRound,CheckCircle2} from 'lucide-react';
 type Profile={full_name:string|null;email:string;avatar_url?:string|null;bio?:string|null;role:string};
-const labels:Record<string,string>={super_admin:'Super administrateur',admin:'Administrateur',editor_in_chief:'Rédacteur en chef',journalist:'Journaliste',video_editor:'Éditeur vidéo',community_manager:'Community manager',reader:'Lecteur'};
+const labels:Record<string,string>={super_admin:'Super administrateur',admin:'Administrateur',editor_in_chief:'Rédacteur en chef',journalist:'Journaliste',writer:'Rédacteur',video_editor:'Éditeur vidéo',community_manager:'Community manager',reader:'Lecteur'};
 export default function PersonalProfileForm({profile}:{profile:Profile}){
  const router=useRouter(),input=useRef<HTMLInputElement>(null);
  const [name,setName]=useState(profile.full_name??''),[bio,setBio]=useState(profile.bio??''),[avatar,setAvatar]=useState(profile.avatar_url??''),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
