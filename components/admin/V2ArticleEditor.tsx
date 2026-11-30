@@ -124,7 +124,7 @@ export default function V2ArticleEditor({
       setInitialJson(json);
       setContent({ json, text, words: text.split(/\s+/).length });
       setDirty(true);
-      setSuccess('Proposition importée. Relisez les faits et choisissez la rubrique avant d’enregistrer.');
+      setSuccess('Proposition importée. Relisez les faits, choisissez la rubrique et le pays, puis transmettez ou publiez selon vos droits.');
     } catch {
       setError('Le brouillon de veille n’a pas pu être chargé.');
     }
@@ -217,11 +217,12 @@ export default function V2ArticleEditor({
 
   const canSubmit = canEdit && ['draft','in_review'].includes(status);
   const submitLabel = status === 'in_review' ? 'Actualiser la soumission' : 'Soumettre à validation';
-  const save = useCallback(async (submit = false): Promise<{ id: string; slug: string; updated_at: string } | null> => {
+  const save = useCallback(async (submit = false, publish = false): Promise<{ id: string; slug: string; updated_at: string } | null> => {
     if (!canEdit || saving || uploading) { setError('Impossible de modifier cet article pendant cette opération.'); return null; }
+    if (publish && !canReview) { setError('Publication réservée à la rédaction en chef.'); return null; }
     if (submit && !canSubmit) { setError('Cet article ne peut pas être soumis à validation.'); return null; }
     if (!form.title.trim() || !form.excerpt.trim() || !form.slug.trim() || !form.category_id || !form.country_code) {
-      setError('Le titre, le chapeau, la rubrique et le pays sont obligatoires.'); return null;
+      setError('Renseignez le titre, le chapeau, la rubrique et le pays. Pour un sujet de veille Afrique, choisissez le pays concerné.'); return null;
     }
     const detected = parseVideoUrl(form.video_url);
     if (form.video_url.trim() && (!detected || !['youtube','facebook'].includes(detected.platform))) { setError('Collez une URL publique de reportage YouTube ou Facebook valide.'); return null; }
@@ -238,7 +239,7 @@ export default function V2ArticleEditor({
         ...form, tags, cover_media_id: form.cover_media_id || null,
         province_slug: form.country_code === 'GA' ? form.province_slug || null : null,
         seo_title: form.seo_title || null, seo_description: form.seo_description || null,
-        content_json: content.json, expected_updated_at: updatedAt, submit_for_review: submit,
+        content_json: content.json, expected_updated_at: updatedAt, submit_for_review: submit, publish_now: publish,
       };
       const url = id ? '/api/admin-v2/articles/' + id : '/api/admin-v2/articles';
       const response = await fetch(url, { method: id ? 'PATCH' : 'POST',
@@ -249,7 +250,7 @@ export default function V2ArticleEditor({
       setStatus(result.data.status);
       if (result.data.short_code) setShortCode(result.data.short_code);
       setDirty(false);
-      setSuccess(submit ? 'Article transmis à la rédaction en chef pour validation.' : 'Article enregistré.');
+      setSuccess(publish ? 'Article publié sur le site.' : submit ? 'Article transmis à la rédaction en chef pour validation.' : 'Article enregistré.');
       if (!id) {
         if (fromWatch) { try { sessionStorage.removeItem(watchDraftKey + ':' + actorId); } catch {} }
         router.replace('/admin-v2/articles/' + result.data.id + '/edit');
@@ -259,7 +260,7 @@ export default function V2ArticleEditor({
       setError(e instanceof Error ? e.message : 'Erreur réseau');
       return null;
     } finally { setSaving(false); }
-  }, [canEdit, canSubmit, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
+  }, [canEdit, canSubmit, canReview, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -300,8 +301,8 @@ export default function V2ArticleEditor({
     }
     if (action === 'archive' && !window.confirm('Archiver cet article et le retirer du site public ?')) return;
     if (action === 'deactivate' && !window.confirm('Retirer cet article du site public ?')) return;
-    if (!id) return;
     if (action === 'publish' && !window.confirm('Publier cet article sur le site public ?')) return;
+    if (!id) { if(action==='publish'&&canReview)await save(false,true); return; }
     let version = updatedAt;
     if (dirty) {
       const saved = await save();
@@ -564,7 +565,7 @@ export default function V2ArticleEditor({
                 {id && canReview && status === 'in_review' &&
                   <button type="button" className="v2-compose-button secondary" disabled={saving}
                     onClick={() => void workflow('approve')}><Check size={16} /> Valider</button>}
-                {id && canReview && ['draft','in_review','approved','scheduled'].includes(status) &&
+                {canReview && ['draft','in_review','approved','scheduled'].includes(status) &&
                   <button type="button" className="v2-compose-button publish" disabled={saving}
                     onClick={() => void workflow('publish')}><ArrowUpRight size={16}/> Mettre en ligne</button>}
                 {id && canReview && status === 'inactive' &&
