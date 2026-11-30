@@ -16,23 +16,47 @@ import { videoWatchUrl } from '../video/providers';
  */
 export const usesTvplusV2 = () => true;
 
-// A public read must not occupy a Vercel function for minutes if the origin is down.
+// During an upstream outage, short-circuit requests on this warm function instance.
+// Never substitute an empty successful payload: the existing cache may retain valid data.
 const PUBLIC_FETCH_TIMEOUT_MS=6000;
+const PUBLIC_COOLDOWN_MS=15000;
+let unavailableUntil=0;
+let probeInFlight=false;
+
+function unavailableResponse(status=503){
+  return new Response(JSON.stringify({code:'UPSTREAM_UNAVAILABLE',message:'Supabase indisponible (HTTP '+status+')'}),{status,headers:{'Content-Type':'application/json','Retry-After':'15','Cache-Control':'no-store'}});
+}
+
 const boundedPublicFetch:typeof fetch=async(input,init)=>{
+  const method=(init?.method??(input instanceof Request?input.method:'GET')).toUpperCase();
+  const read=method==='GET'||method==='HEAD';
+  if(read&&(Date.now()<unavailableUntil||probeInFlight))return unavailableResponse();
+  // After the cooldown, allow one read to probe recovery on this instance.
+  const probe=read&&unavailableUntil!==0;
+  if(probe)probeInFlight=true;
   const deadline=AbortSignal.timeout(PUBLIC_FETCH_TIMEOUT_MS);
   const callerSignal=init?.signal??(input instanceof Request?input.signal:undefined);
   const signal=callerSignal?AbortSignal.any([callerSignal,deadline]):deadline;
   try{
     const response=await fetch(input,{...init,signal});
+    if(read&&[502,503,504,520,521,522,523,524].includes(response.status)){
+      unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
+    }else if(probe&&response.ok){
+      unavailableUntil=0;
+    }else if(probe){
+      unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
+    }
     if(response.status>=500 && /text\/html/i.test(response.headers.get('content-type')??'')){
-      // Do not propagate the upstream HTML, IP addresses or Cloudflare page to logs.
       void response.body?.cancel().catch(()=>{});
-      return new Response(JSON.stringify({code:'UPSTREAM_UNAVAILABLE',message:'Supabase indisponible (HTTP '+response.status+')'}),{status:response.status,headers:{'Content-Type':'application/json'}});
+      return unavailableResponse(response.status);
     }
     return response;
   }catch(error){
+    if(!callerSignal?.aborted&&read)unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
     if(deadline.aborted&&!callerSignal?.aborted)throw new Error('Supabase public request timeout');
     throw error;
+  }finally{
+    if(probe)probeInFlight=false;
   }
 };
 function client() {
