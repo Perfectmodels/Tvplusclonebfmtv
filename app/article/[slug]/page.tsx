@@ -17,14 +17,15 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const url = item.shortId ? `${base}/a/${item.shortId}` : `${base}/article/${slug}`;
   const title = item.seoTitle || item.title;
   const description = item.seoDescription || item.chapter || item.summary;
+  const fallbackImage = 'https://tvplusclonebfmtv.vercel.app/brand/social-v3.png';
   return {
     title, description,
     alternates: { canonical: url },
     openGraph: {
       type: 'article', title, description, url, siteName: 'TV+ Afrique',
-      images: item.image ? [{ url: item.image, width: 1200, height: 630, alt: item.coverAlt || item.title }] : [],
+      images: item.image ? [{ url: item.image, width: 1200, height: 630, alt: item.coverAlt || item.title }] : [{url:fallbackImage,width:1200,height:630,alt:'Logo officiel TV+ Afrique'}],
     },
-    twitter: { card: 'summary_large_image', title, description, images: item.image ? [item.image] : [] },
+    twitter: { card: 'summary_large_image', title, description, images: item.image ? [item.image] : [fallbackImage] },
   };
 }
 
