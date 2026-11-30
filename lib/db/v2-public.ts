@@ -48,19 +48,19 @@ function imageUrl(media: V2Media | undefined) {
   return client().storage.from(media.bucket).getPublicUrl(media.path).data.publicUrl;
 }
 
+const categoryIndex=unstable_cache(async()=>{const {data,error}=await client().from('categories').select('id,slug,name').order('position');if(error)throw Error(error.message);return (data??[]) as V2Category[];},['public-category-index-v2'],{revalidate:86400,tags:['public-categories']});
 async function lookups(mediaIds: (string | null)[]) {
   const db = client();
   const unique = Array.from(new Set(mediaIds.filter((id): id is string => Boolean(id))));
   const [categories, media] = await Promise.all([
-    db.from('categories').select('id,slug,name').order('position'),
+    categoryIndex(),
     unique.length
       ? db.from('media').select('id,imgbb_url,bucket,path,alt,caption,credit').in('id', unique)
       : Promise.resolve({ data: [], error: null }),
   ]);
-  if (categories.error) throw new Error(categories.error.message);
   if (media.error) throw new Error(media.error.message);
   return {
-    categories: new Map(((categories.data ?? []) as V2Category[]).map((c) => [c.id, c])),
+    categories: new Map(categories.map((c) => [c.id, c])),
     media: new Map(((media.data ?? []) as V2Media[]).map((m) => [m.id, m])),
   };
 }
@@ -120,8 +120,7 @@ export const listV2Articles = unstable_cache(async ({
   for(const slug of excludeSlugs)q=q.neq('slug',slug);
   if(videoOnly)q=q.eq('is_video_article',true);
   if (category) {
-    const { data: cat, error } = await db.from('categories').select('id').eq('slug', categorySlug(category)).maybeSingle();
-    if (error) throw new Error(error.message);
+    const cat=(await categoryIndex()).find(c=>c.slug===categorySlug(category));
     if (!cat) return { items: [] as Story[], total: 0, page, pageSize, source: 'supabase' as const };
     q = q.eq('category_id', cat.id);
   }
@@ -135,9 +134,9 @@ export const listV2Articles = unstable_cache(async ({
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
-}, ['v2-public-article-list'], { revalidate: 300, tags: ['public-articles'] });
+}, ['v2-public-article-list-v3'], { revalidate: 120, tags: ['public-articles'] });
 
-export const getV2ArticleBySlug = unstable_cache(async (slug: string) => {
+export const getV2ArticleBySlug = (slug:string) => unstable_cache(async () => {
   const { data, error } = await client().from('articles').select(SELECT_ARTICLE_DETAIL)
     .eq('status', 'published').lte('published_at',new Date().toISOString()).eq('slug', slug).maybeSingle();
   if (error) throw new Error(error.message);
@@ -145,7 +144,7 @@ export const getV2ArticleBySlug = unstable_cache(async (slug: string) => {
   const article = data as V2Article;
   const index = await lookups([article.cover_media_id]);
   return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-detail'], { revalidate: 90, tags: ['public-articles'] });
+}, ['v2-public-article-detail-v3',slug], { revalidate: 3600, tags: ['public-article-details','public-article-slug:'+slug] })();
 
 export const getV2ArticleByShortCode = unstable_cache(async (shortCode: string) => {
   if (!/^[A-Za-z0-9_-]{8}$/.test(shortCode) && !/^\d{1,7}$/.test(shortCode)) return { item: null as PublicArticle | null, source: 'supabase' as const };
@@ -156,7 +155,7 @@ export const getV2ArticleByShortCode = unstable_cache(async (shortCode: string) 
   const article = data as V2Article;
   const index = await lookups([article.cover_media_id]);
   return { item: mapFull(article, index), source: 'supabase' as const };
-}, ['v2-public-article-short-code'], { revalidate: 90, tags: ['public-articles'] });
+}, ['v2-public-article-short-code-v3'], { revalidate: 3600, tags: ['public-article-details'] });
 
 export const getV2Categories = unstable_cache(async () => {
   const { data, error } = await client().from('categories').select('name').order('position');
