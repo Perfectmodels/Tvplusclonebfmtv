@@ -1508,3 +1508,31 @@
 @media(max-width:900px){.v2-access-grid{grid-template-columns:1fr}.v2-access-roles{grid-template-columns:repeat(2,minmax(0,1fr))}.v2-access-list-head{grid-column:1/-1}}
 @media(max-width:480px){.v2-access-intro,.v2-access-detail-head,.v2-access-footer{padding:14px}.v2-access-modules{padding:12px;gap:10px}.v2-access-role{gap:6px;padding:8px;min-height:58px}.v2-access-role-icon{width:27px;height:27px}.v2-access-role>svg{display:none}.v2-access-role-copy strong{font-size:12px}.v2-access-role-copy small{font-size:10px}.v2-access-lock{margin:12px 12px 0}.v2-access-footer>div{width:100%}.v2-access-footer>div>button{flex:1;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.v2-access-switch,.v2-access-switch:before{transition:none}}
+
+.v2-access-people-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.v2-access-people-summary>div{display:flex;align-items:center;gap:12px;background:white;border:1px solid #dfe7f1;border-radius:11px;padding:16px;min-width:0}
+.v2-access-people-summary>div>svg{color:#2a5d9b;flex:none}
+.v2-access-people-summary>div>span{display:grid;gap:5px;min-width:0}
+.v2-access-people-summary small{font-size:12px;color:#64758d}
+.v2-access-people-summary strong{font-size:23px;color:#102b54}
+.v2-access-people-body{padding:18px 22px;display:grid;gap:14px}
+.v2-access-search{display:flex;align-items:center;gap:10px;max-width:480px;padding:10px 12px;border:1px solid #d4dfed;border-radius:9px;color:#64758d;background:#fff}
+.v2-access-search input{min-width:0;width:100%;font:inherit;font-size:13px;color:#173c77;border:0;background:transparent;outline:none}
+.v2-access-search:focus-within{outline:2px solid #7aa8e6}
+.v2-access-people-list{display:grid;gap:10px}
+.v2-access-person{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:16px;border:1px solid #e0e8f2;border-radius:10px;padding:14px;background:#fff;min-width:0}
+.v2-access-person-identity{display:flex;gap:10px;align-items:center;min-width:0}
+.v2-access-person-avatar{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#edf3fb;color:#2c578e}
+.v2-access-person-identity>div{display:grid;gap:4px;min-width:0}
+.v2-access-person-identity strong{font-size:14px;color:#153457}
+.v2-access-person-identity small{font-size:12px;color:#64758d;overflow-wrap:anywhere}
+.v2-access-person-state{font-size:11px;color:#6b7280;line-height:1.4}
+.v2-access-person-state.is-active{color:#23734d}
+.v2-access-person-role{display:grid;gap:8px;min-width:0}
+.v2-access-person-role label{display:grid;gap:5px;font-size:11px;color:#526b88;font-weight:750}
+.v2-access-person-role select{min-width:0;width:100%;min-height:40px;padding:8px;border:1px solid #d4dfed;border-radius:7px;color:#173c77;background:#f8fafd;font:inherit;font-size:12px}
+.v2-access-person-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.v2-access-person-actions a{text-decoration:none}
+.v2-newsroom-shell .v2-user a[aria-label="Mon profil"]>span:first-child{display:grid}
+@media(max-width:1150px){.v2-access-person{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.v2-access-person>.v2-access-person-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:620px){.v2-access-people-summary{gap:6px}.v2-access-people-summary>div{padding:10px;display:grid;gap:7px}.v2-access-people-summary small{font-size:10px}.v2-access-people-summary strong{font-size:20px}.v2-access-people-body{padding:12px}.v2-access-person{grid-template-columns:1fr;gap:12px}.v2-access-person>.v2-access-person-actions{justify-content:flex-start}.v2-access-person-actions>*{min-height:44px}}
