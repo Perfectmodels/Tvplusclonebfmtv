@@ -34,7 +34,7 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<{q?:
 export default async function Home({searchParams}:{searchParams:Promise<{q?:string}>}){
  const {q}=await searchParams;
  // Do not turn a temporary database timeout into an empty homepage.
- const articlePromise=listArticles(q?{search:q,pageSize:30}:{pageSize:120}).catch(async(error)=>{
+ const articlePromise=listArticles(q?{search:q,pageSize:30,includeTotal:false}:{pageSize:60}).catch(async(error)=>{
   console.warn('[home] article list temporarily unavailable',error instanceof Error?error.message:'unknown');
   if(q)throw error;
   return listArticles({page:1,pageSize:10}).catch(()=>null);
@@ -44,8 +44,15 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   articlePromise,
   getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8,includeTotal:false}).catch(()=>null)
  ]);
- const articles=result?.items??[];
- const categories=cats.data.length?cats.data:Array.from(new Set(articles.map(a=>a.category)));
+ const initialArticles=result?.items??[];
+ const categories=cats.data.length?cats.data:Array.from(new Set(initialArticles.map(a=>a.category)));
+ // Une rubrique peu fréquente ne doit pas disparaître lorsqu'on réduit le lot initial.
+ // On complète au maximum quatre rubriques, sans recalculer leurs totaux.
+ const sparse=result?categories.filter(name=>initialArticles.filter(a=>categorySlug(a.category)===categorySlug(name)).length<2).slice(0,4):[];
+ const supplemental=await Promise.all(sparse.map(category=>listArticles({category,pageSize:3,includeTotal:false}).catch(()=>null)));
+ const seen=new Set(initialArticles.map(a=>a.shortId||a.slug));
+ const articles=[...initialArticles];
+ for(const batch of supplemental)for(const story of batch?.items??[]){const key=story.shortId||story.slug;if(!seen.has(key)){seen.add(key);articles.push(story);}}
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));

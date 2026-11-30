@@ -155,26 +155,45 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
   };
 }
 
+type ArticleFilters = {categoryId?:string;country?:string;province?:string;excludeSlugs:string[];videoOnly:boolean;search?:string};
+function articleQuery(filters:ArticleFilters, countOnly=false) {
+  let q=client().from('articles').select(SELECT_ARTICLE_LIST,countOnly?{count:'exact',head:true}:undefined)
+    .eq('status','published').lte('published_at',new Date().toISOString());
+  if(filters.country&&/^[A-Z]{2}$/.test(filters.country)) q=q.or('country_code.eq.'+filters.country+',source_country_codes.cs.{'+filters.country+'}');
+  if(filters.province)q=q.eq('province_slug',filters.province);
+  for(const slug of filters.excludeSlugs)q=q.neq('slug',slug);
+  if(filters.videoOnly)q=q.eq('is_video_article',true);
+  if(filters.categoryId)q=q.eq('category_id',filters.categoryId);
+  if(filters.search?.trim()){
+    const safe=filters.search.trim().slice(0,120).replace(/[(),%_]/g,' ');
+    q=q.or(`title.ilike.%${safe}%,excerpt.ilike.%${safe}%`);
+  }
+  return q;
+}
+
+// The same filtered total is shared by every page; never cache a failed count as zero.
+const cachedArticleCount=unstable_cache(async(filters:ArticleFilters)=>{
+  const {count,error}=await articleQuery(filters,true);
+  if(error)throw new Error(error.message);
+  if(count===null)throw new Error('Décompte des articles indisponible.');
+  return count;
+},['public-article-count-v1'],{revalidate:120,tags:['public-articles']});
+
 const cachedListV2Articles = unstable_cache(async ({
   category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12, includeTotal = true,
 }: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number; includeTotal?: boolean} = {}) => {
-  const db = client();
-  let q = db.from('articles').select(SELECT_ARTICLE_LIST, includeTotal ? {count:'exact'} : undefined).eq('status', 'published').lte('published_at',new Date().toISOString());
-  if(country&&/^[A-Z]{2}$/.test(country)) q=q.or('country_code.eq.'+country+',source_country_codes.cs.{'+country+'}');
-  if(province) q=q.eq('province_slug',province);
-  for(const slug of excludeSlugs)q=q.neq('slug',slug);
-  if(videoOnly)q=q.eq('is_video_article',true);
+  let categoryId:string|undefined;
   if (category) {
     const cat=(await categoryIndex()).find(c=>c.slug===categorySlug(category));
     if (!cat) return { items: [] as Story[], total: 0, page, pageSize, source: 'supabase' as const };
-    q = q.eq('category_id', cat.id);
+    categoryId=cat.id;
   }
-  if (search?.trim()) {
-    const safe = search.trim().slice(0, 120).replace(/[(),%_]/g, ' ');
-    q = q.or(`title.ilike.%${safe}%,excerpt.ilike.%${safe}%`);
-  }
+  const filters:ArticleFilters={categoryId,country,province,excludeSlugs,videoOnly,search};
   const start = (page - 1) * pageSize;
-  const { data, count, error } = await q.order('published_at', { ascending: false }).order('id',{ascending:false}).range(start, start + pageSize - 1);
+  const [{data,error},count]=await Promise.all([
+    articleQuery(filters).order('published_at', { ascending: false }).order('id',{ascending:false}).range(start, start + pageSize - 1),
+    includeTotal?cachedArticleCount(filters):Promise.resolve(null),
+  ]);
   if (error) throw new Error(error.message);
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
