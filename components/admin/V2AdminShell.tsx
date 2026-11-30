@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Newspaper, Images, ListTree, Tv, PlayCircle, MonitorPlay,
   RectangleHorizontal, MessageCircle, Menu, X, LogOut, ExternalLink, Plus, ChevronRight, Rss, ShieldCheck, Shield, Film, Mic, Video, Wallet, Settings, CalendarDays, Clapperboard, UserRound, Bell,
@@ -65,10 +65,13 @@ export default function V2AdminShell({children,role,email,permissions,profile}:{
 }) {
   const [open,setOpen]=useState(false);
   const pathname=usePathname();
-  const router=useRouter();
+  const [signingOut,setSigningOut]=useState(false);
+  const [logoutError,setLogoutError]=useState('');
   const logout=async()=>{
-    await fetch('/api/auth/logout',{method:'POST',cache:'no-store'});
-    router.replace('/connexion');router.refresh();
+    if(signingOut)return;
+    setSigningOut(true);setLogoutError('');
+    try{const response=await fetch('/api/auth/logout',{method:'POST',cache:'no-store',credentials:'same-origin'});const body=await response.json();if(!response.ok||!body?.data?.signedOut)throw Error(body?.error?.message??'Déconnexion impossible.');window.location.replace('/connexion');}
+    catch(e){setLogoutError(e instanceof Error?e.message:'Déconnexion impossible. Réessayez.');setSigningOut(false);}
   };
   const roleLabel=ROLES[role]??'Collaborateur';
   const missing=[!profile.full_name?.trim()?'nom':null,!profile.avatar_url?'photo de profil':null,!profile.bio?.trim()?'présentation':null].filter(Boolean);
@@ -106,9 +109,10 @@ export default function V2AdminShell({children,role,email,permissions,profile}:{
         })}
       </nav>
       <div className="v2-sidebar-bottom">
-        <Link href="/admin-v2/profil" className="v2-sidebar-person" onClick={()=>setOpen(false)}>{avatar(38)}<span><strong>{profile.full_name||roleLabel}</strong><small>{roleLabel}</small></span></Link>
         <Link href="/" className="v2-nav-item" onClick={()=>setOpen(false)}>
           <ExternalLink size={17}/> Voir le site public</Link>
+        <button type="button" className="v2-sidebar-logout" onClick={logout} disabled={signingOut}><LogOut size={18}/><span>{signingOut?'Déconnexion…':'Se déconnecter'}</span></button>
+        {logoutError&&<p role="alert" className="v2-sidebar-logout-error">{logoutError}</p>}
       </div>
     </aside>
     <div className="v2-main">
@@ -124,8 +128,6 @@ export default function V2AdminShell({children,role,email,permissions,profile}:{
             <Link href="/admin-v2/articles/new" className="v2-topbar-new-article">
               <Plus size={16}/> <span>Rédiger</span></Link>}
           <Link href="/admin-v2/profil" title="Mon profil" aria-label="Mon profil" style={{display:'flex',alignItems:'center',gap:8}}>{avatar(34)}<span className="v2-topbar-role">{profile.full_name||roleLabel}</span></Link>
-          <button type="button" className="v2-topbar-signout" onClick={logout}
-            aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>
         </div>
       </header>
       <main className="v2-content" id="admin-contenu">{pathname!=='/admin-v2/profil'&&missing.length>0&&!dismissed&&<section aria-label="Message personnel" style={{display:'flex',gap:12,alignItems:'flex-start',flexWrap:'wrap',margin:'0 0 16px',padding:16,border:'1px solid #cbdcf3',background:'#f0f6ff',color:'#183b65',borderRadius:12}}><Bell size={20} aria-hidden="true"/><div style={{flex:'1 1 220px',minWidth:0}}><strong>Complétez votre profil</strong><p style={{margin:'5px 0',fontSize:13}}>Ajoutez votre {missing.join(', ')} pour personnaliser votre espace.</p><span style={{fontSize:12}}>Profil complété à {completed} %</span><div style={{height:5,background:'#d6e3f5',marginTop:7,maxWidth:240,borderRadius:8}}><div style={{height:5,width:completed+'%',background:'#155eaf',borderRadius:8}}/></div></div><Link href="/admin-v2/profil" className="admin-btn admin-btn-primary">Compléter mon profil</Link><button type="button" aria-label="Masquer ce message" onClick={()=>setDismissed(true)} style={{background:'transparent',border:0,color:'inherit'}}><X size={18}/></button></section>}{children}</main>
