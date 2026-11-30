@@ -215,8 +215,11 @@ export default function V2ArticleEditor({
     return () => { alive = false; };
   }, [id]);
 
-  const save = useCallback(async (): Promise<{ id: string; slug: string; updated_at: string } | null> => {
-    if (!canEdit) { setError('Vous ne pouvez pas modifier cet article.'); return null; }
+  const canSubmit = canEdit && ['draft','in_review'].includes(status);
+  const submitLabel = status === 'in_review' ? 'Actualiser la soumission' : 'Soumettre à validation';
+  const save = useCallback(async (submit = false): Promise<{ id: string; slug: string; updated_at: string } | null> => {
+    if (!canEdit || saving || uploading) { setError('Impossible de modifier cet article pendant cette opération.'); return null; }
+    if (submit && !canSubmit) { setError('Cet article ne peut pas être soumis à validation.'); return null; }
     if (!form.title.trim() || !form.excerpt.trim() || !form.slug.trim() || !form.category_id || !form.country_code) {
       setError('Le titre, le chapeau, la rubrique et le pays sont obligatoires.'); return null;
     }
@@ -235,7 +238,7 @@ export default function V2ArticleEditor({
         ...form, tags, cover_media_id: form.cover_media_id || null,
         province_slug: form.country_code === 'GA' ? form.province_slug || null : null,
         seo_title: form.seo_title || null, seo_description: form.seo_description || null,
-        content_json: content.json, expected_updated_at: updatedAt,
+        content_json: content.json, expected_updated_at: updatedAt, submit_for_review: submit,
       };
       const url = id ? '/api/admin-v2/articles/' + id : '/api/admin-v2/articles';
       const response = await fetch(url, { method: id ? 'PATCH' : 'POST',
@@ -246,7 +249,7 @@ export default function V2ArticleEditor({
       setStatus(result.data.status);
       if (result.data.short_code) setShortCode(result.data.short_code);
       setDirty(false);
-      setSuccess('Article enregistré.');
+      setSuccess(submit ? 'Article transmis à la rédaction en chef pour validation.' : 'Article enregistré.');
       if (!id) {
         if (fromWatch) { try { sessionStorage.removeItem(watchDraftKey + ':' + actorId); } catch {} }
         router.replace('/admin-v2/articles/' + result.data.id + '/edit');
@@ -256,7 +259,7 @@ export default function V2ArticleEditor({
       setError(e instanceof Error ? e.message : 'Erreur réseau');
       return null;
     } finally { setSaving(false); }
-  }, [canEdit, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
+  }, [canEdit, canSubmit, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -290,6 +293,8 @@ export default function V2ArticleEditor({
       | 'deactivate' | 'archive' | 'restore',
     scheduledAt?: string,
   ) {
+    if (saving || uploading) return;
+    if (action === 'submit') { await save(true); return; }
     if (action === 'schedule' && (!scheduledAt || Date.parse(scheduledAt) <= Date.now()+60_000)) {
       setError('Choisissez une date future, heure de Libreville.');return;
     }
@@ -384,9 +389,9 @@ export default function V2ArticleEditor({
           <div className="v2-compose-action-row">
             <button type="button" className="v2-compose-button secondary" onClick={() => setPreviewOpen(true)}
               disabled={!loaded}><Eye size={17} /> Prévisualiser</button>
-            {canEdit && <button type="button" className="v2-compose-button primary"
-              onClick={() => void save()} disabled={saving || !loaded}>
-              <Save size={16} /> {saving ? 'Enregistrement…' : 'Enregistrer'}
+            {canEdit && (status !== 'in_review' || dirty) && <button type="button" className="v2-compose-button primary"
+              onClick={() => void save(canSubmit)} disabled={saving || uploading || !loaded}>
+              {canSubmit ? <Send size={16}/> : <Save size={16}/>} {saving ? (canSubmit?'Transmission…':'Enregistrement…') : canSubmit ? submitLabel : 'Enregistrer les modifications'}
             </button>}
           </div>
         </div>
@@ -555,13 +560,7 @@ export default function V2ArticleEditor({
                 Ces repères sont indicatifs. La publication dépend aussi des droits et de la validation éditoriale.
               </p>
               <div className="v2-compose-publish-actions">
-                {canEdit && <button type="button" className="v2-compose-button primary"
-                  disabled={saving} onClick={() => void save()}>
-                  <Save size={16} /> {saving ? 'Enregistrement…' : 'Enregistrer'}
-                </button>}
-                {id && canEdit && ['draft', 'in_review'].includes(status) &&
-                  <button type="button" className="v2-compose-button secondary" disabled={saving}
-                    onClick={() => void workflow('submit')}><Send size={15} /> Soumettre pour validation</button>}
+                {canSubmit && <p className="v2-compose-check-note">{status==='in_review'?'Cet article est en attente de validation. Les modifications seront transmises lors de l’actualisation.':'Le bouton Soumettre à validation enregistre votre article et le transmet directement à la rédaction en chef.'}</p>}
                 {id && canReview && status === 'in_review' &&
                   <button type="button" className="v2-compose-button secondary" disabled={saving}
                     onClick={() => void workflow('approve')}><Check size={16} /> Valider</button>}
@@ -696,12 +695,12 @@ export default function V2ArticleEditor({
         </div>
       )}
 
-      {loaded && canEdit &&
+      {loaded && canEdit && (status !== 'in_review' || dirty) &&
         <div className="v2-compose-mobile-save">
           <span>{dirty ? 'Modifications en attente' : statuses[status] ?? status}</span>
           <button type="button" className="v2-compose-button primary"
-            disabled={saving} onClick={() => void save()}>
-            <Save size={15} /> {saving ? 'Enregistrement…' : 'Enregistrer'}
+            disabled={saving || uploading} onClick={() => void save(canSubmit)}>
+            {canSubmit ? <Send size={15}/> : <Save size={15}/>} {saving ? (canSubmit?'Transmission…':'Enregistrement…') : canSubmit ? submitLabel : 'Enregistrer les modifications'}
           </button>
         </div>}
 
