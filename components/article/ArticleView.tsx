@@ -2,6 +2,7 @@ import { UserRound } from 'lucide-react';
 import Breadcrumb from '../Breadcrumb';
 import ShareButtons from '../ShareButtons';
 import StoryCard from '../StoryCard';
+import SafeArticleImage from '../SafeArticleImage';
 import ArticleReadCounter from './ArticleReadCounter';
 import ReplayEmbed from '../video/ReplayEmbed';
 import {parseVideoUrl} from '../../lib/video/providers';
@@ -66,7 +67,7 @@ export default function ArticleView({
             {story.image && (
               <figure className="article-cover">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={story.image} alt={story.coverAlt || ''} decoding="async" fetchPriority="high" />
+                <SafeArticleImage src={story.image} alt={story.coverAlt || ''} eager/>
                 {(story.coverCaption || story.coverCredit) && (
                   <figcaption>{[story.coverCaption, story.coverCredit].filter(Boolean).join(' · ')}</figcaption>
                 )}
