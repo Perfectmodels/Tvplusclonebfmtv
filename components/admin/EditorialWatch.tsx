@@ -115,7 +115,7 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
           <p>{idea.question}</p>
         </div>)}
       </div>
-      {snapshot?.canRemix && !snapshot.groqReady && <p className="v2-error" role="alert">Remix indisponible : la configuration OpenAI est absente du serveur.</p>}
+      {snapshot?.canRemix && !snapshot.groqReady && <p className="v2-error" role="alert">Remix indisponible : la configuration Groq est absente du serveur.</p>}
       {snapshot?.canRemix && snapshot.groqReady && <form onSubmit={remix}>
         <label className="v2-field"><span>Angle retenu</span>
           <textarea required disabled={generating} value={angle} maxLength={280} onChange={(event) => { setAngle(event.target.value); setDraft(null); }} />
@@ -143,7 +143,7 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
           <RotateCw size={16} aria-hidden="true" /> Actualiser
         </button>
       </form>
-      {snapshot?.canRemix && !snapshot.groqReady && <p className="v2-note">Remix IA indisponible. La clé OpenAI doit être configurée.</p>}
+      {snapshot?.canRemix && !snapshot.groqReady && <p className="v2-note">Remix IA indisponible. La clé Groq doit être configurée.</p>}
       {error && <p className="v2-error" role="alert">{error}</p>}
       {loading ? <p role="status">Collecte des flux…</p> : snapshot && <>
         <p role="status">{snapshot.total} sujet{snapshot.total !== 1 ? 's' : ''} disponible{snapshot.total !== 1 ? 's' : ''}.</p>
