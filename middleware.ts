@@ -1,6 +1,7 @@
 import {createServerClient} from '@supabase/ssr';
 import {NextResponse,type NextRequest} from 'next/server';
 export async function middleware(request:NextRequest){
+ if(request.nextUrl.pathname==='/api/auth/logout')return NextResponse.next();
  if(/^\/admin(?:\/|$)/.test(request.nextUrl.pathname)){
  const destination=new URL('/admin-v2'+request.nextUrl.pathname.slice(6),request.url);destination.search=request.nextUrl.search;return NextResponse.redirect(destination,307);
  }
