@@ -33,12 +33,13 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<{q?:
 }
 export default async function Home({searchParams}:{searchParams:Promise<{q?:string}>}){
  const {q}=await searchParams;
- const result=await listArticles({search:q,pageSize:q?30:200}).catch(()=>null);
- const articles=result?.items??[];
- if(q)return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;
- const [cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
+ const articlePromise=listArticles({search:q,pageSize:q?30:120}).catch(()=>null);
+ if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
+ const [result,cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
+  articlePromise,
   getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
  ]);
+ const articles=result?.items??[];
  const categories=cats.data;
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
