@@ -65,7 +65,6 @@ export default function V2ArticleEditor({
   const writeInFlight=useRef(false);
   const [uploading, setUploading] = useState(false);
   const [cropSource,setCropSource]=useState<CropSource|null>(null);
-  useEffect(()=>()=>{if(cropSource?.local)URL.revokeObjectURL(cropSource.url)},[cropSource]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [status, setStatus] = useState('draft');
@@ -336,18 +335,13 @@ export default function V2ArticleEditor({
   }
 
   function chooseLocal(file:File){
-    if(!file.type.startsWith('image/')||!file.size||file.size>15*1024*1024){setError('Choisissez une image de 15 Mo maximum.');return;}
-    setError('');setCropSource({url:URL.createObjectURL(file),name:file.name,alt:form.title||file.name,local:true});
+    if(!file.size||file.size>15*1024*1024){setError('Choisissez une image de 15 Mo maximum.');return;}
+    setError('');setCropSource({file,name:file.name,alt:form.title||file.name});
   }
   function chooseExisting(item:Media){setField('cover_media_id',item.id);setCropSource({url:item.url,name:'couverture.webp',alt:item.alt||form.title,credit:item.credit,caption:item.caption,mediaId:item.id});}
-  async function upload(file: File):Promise<boolean> {
+  async function upload(file: File):Promise<void> {
     if (!file.size || file.size > MAX_IMAGE_BYTES) {
-      setError('La photo de couverture ne doit pas dépasser 1 Mo. Compressez-la avant l’import.');
-      return false;
-    }
-    if (!file.type.startsWith('image/')) {
-      setError('Choisissez une image JPEG, PNG, WebP, AVIF, GIF ou un autre format photo compatible.');
-      return false;
+      throw new Error('La photo de couverture ne doit pas dépasser 1 Mo après recadrage.');
     }
     setError(''); setSuccess(''); setUploading(true);
     try {
@@ -362,9 +356,8 @@ export default function V2ArticleEditor({
       setMedia(current => [item, ...current]);
       setField('cover_media_id', item.id);
       setSuccess('Cadrage appliqué · couverture WebP 1200 × 630 enregistrée.');
-      setCropSource(null);return true;
-    } catch (e) { setError(e instanceof Error ? e.message : 'Erreur image');return false; }
-    finally { setUploading(false); }
+      setCropSource(null);
+    } finally { setUploading(false); }
   }
 
   return (
@@ -671,14 +664,14 @@ export default function V2ArticleEditor({
               <label className="v2-compose-upload">
                 <ImagePlus size={16} />
                 {uploading ? 'Importation en cours…' : 'Importer une image'}
-                <input type="file" accept="image/*" disabled={!canEdit || uploading || saving}
+                <input type="file" accept="image/*,.avif,.bmp,.heic,.heif,.tif,.tiff" disabled={!canEdit || uploading || saving}
                   onChange={event => {
                     const file = event.target.files?.[0];
                     if (file) chooseLocal(file);
                     event.target.value = '';
                   }} />
               </label>
-              <p className="v2-compose-cover-help">JPEG, PNG, WebP et images compatibles avec votre navigateur · original 15 Mo maximum.</p>
+              <p className="v2-compose-cover-help">JPEG, PNG, WebP, AVIF, GIF et autres formats compatibles · original 15 Mo maximum.</p>
               <details className="v2-compose-library">
                 <summary>Choisir dans la médiathèque</summary>
                 <div className="v2-image-grid">

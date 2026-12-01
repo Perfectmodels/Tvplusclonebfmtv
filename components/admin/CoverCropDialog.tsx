@@ -3,21 +3,89 @@ import {useEffect,useRef,useState} from 'react';
 import Cropper,{type Area,type Point} from 'react-easy-crop';
 import {Crop,RotateCcw,X,Check,ZoomIn} from 'lucide-react';
 
-export type CropSource={url:string;name:string;alt:string;credit?:string;caption?:string;mediaId?:string;local?:boolean};
-export default function CoverCropDialog({source,busy,onClose,onApply}:{source:CropSource;busy:boolean;onClose:()=>void;onApply:(file:File)=>Promise<boolean>}){
+const MAX_SERVER_SOURCE_BYTES = 4 * 1024 * 1024;
+const MAX_COVER_BYTES = 1024 * 1024;
+
+export type CropSource = {
+  name: string;
+  alt: string;
+  credit?: string;
+  caption?: string;
+} & ({file: File; mediaId?: never} | {file?: never; mediaId: string; url: string});
+
+async function canDecode(url: string) {
+  const image = new Image();
+  image.src = url;
+  return image.decode().then(() => true, () => false);
+}
+
+export default function CoverCropDialog({source,busy,onClose,onApply}:{source:CropSource;busy:boolean;onClose:()=>void;onApply:(file:File)=>Promise<void>}){
  const dialog=useRef<HTMLDialogElement>(null);
- const [crop,setCrop]=useState<Point>({x:0,y:0}),[zoom,setZoom]=useState(1),[area,setArea]=useState<Area|null>(null),[error,setError]=useState(''),[processing,setProcessing]=useState(false),[src,setSrc]=useState(source.local?source.url:''),[loading,setLoading]=useState(!source.local);
+ const [crop,setCrop]=useState<Point>({x:0,y:0}),[zoom,setZoom]=useState(1),[area,setArea]=useState<Area|null>(null),[error,setError]=useState(''),[processing,setProcessing]=useState(false),[src,setSrc]=useState(''),[loading,setLoading]=useState(true);
  useEffect(()=>{dialog.current?.showModal();return()=>dialog.current?.close()},[]);
- useEffect(()=>{if(source.local)return;let alive=true;let objectUrl='';const controller=new AbortController();
- (async()=>{try{const res=await fetch('/api/admin-v2/media/crop-source?id='+encodeURIComponent(source.mediaId??''),{signal:controller.signal,cache:'no-store'});if(!res.ok){const body=await res.json().catch(()=>null);throw Error(body?.error?.message??'Image inaccessible pour le recadrage.');}const blob=await res.blob();if(!alive)return;objectUrl=URL.createObjectURL(blob);setSrc(objectUrl);}catch(e){if(alive)setError(e instanceof Error?e.message:'Image inaccessible.');}finally{if(alive)setLoading(false)}})();
- return()=>{alive=false;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)}},[source]);
+
+ useEffect(() => {
+   const controller = new AbortController();
+   const { signal } = controller;
+   let objectUrl = '';
+   const endpoint = '/api/admin-v2/media/crop-source';
+
+   async function load() {
+     let response: Response;
+     if (source.file) {
+       objectUrl = URL.createObjectURL(source.file);
+       if (await canDecode(objectUrl)) {
+         if (!signal.aborted) setSrc(objectUrl);
+         return;
+       }
+       if (signal.aborted) return;
+       URL.revokeObjectURL(objectUrl);
+       objectUrl = '';
+       if (source.file.size > MAX_SERVER_SOURCE_BYTES) {
+         throw new Error('Ce format nécessite une conversion. Exportez la photo en JPEG, PNG ou WebP, ou importez un original de 4 Mo maximum.');
+       }
+       const body = new FormData();
+       body.set('file', source.file);
+       response = await fetch(endpoint, { method: 'POST', body, signal });
+     } else {
+       response = await fetch(endpoint + '?id=' + encodeURIComponent(source.mediaId), { signal, cache: 'no-store' });
+     }
+
+     if (!response.ok) {
+       const body = await response.json().catch(() => null);
+       throw new Error(body?.error?.message ?? 'Impossible de préparer l’image pour le recadrage.');
+     }
+     const blob = await response.blob();
+     if (signal.aborted) return;
+     objectUrl = URL.createObjectURL(blob);
+     if (!await canDecode(objectUrl)) throw new Error('L’aperçu de cette image est illisible.');
+     if (!signal.aborted) setSrc(objectUrl);
+   }
+
+   void load().catch(error => {
+     if (!signal.aborted) setError(error instanceof Error ? error.message : 'Image inaccessible.');
+   }).finally(() => {
+     if (!signal.aborted) setLoading(false);
+   });
+
+   return () => {
+     controller.abort();
+     if (objectUrl) URL.revokeObjectURL(objectUrl);
+   };
+ }, [source]);
  async function apply(){if(!area||!src||processing||busy)return;setProcessing(true);setError('');
  try{const image=new Image();image.src=src;await image.decode();const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=630;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Recadrage indisponible.');
  ctx.fillStyle='#fff';ctx.fillRect(0,0,1200,630);ctx.drawImage(image,area.x,area.y,area.width,area.height,0,0,1200,630);
- let blob:Blob|null=null;for(const q of [.88,.75,.6,.45]){blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',q));if(blob&&blob.size<=1024*1024)break;}
- if(!blob||blob.size>1024*1024)throw Error('Impossible de compresser cette image.');
- const file=new File([blob],source.name.replace(/\.[^.]+$/,'')+'-couverture.webp',{type:'image/webp'});
- if(!await onApply(file))setError('Enregistrement du cadrage impossible. Réessayez.');
+ let blob: Blob | null = null;
+ for (const quality of [.88, .75, .6, .45]) {
+   blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+   if (blob?.type === 'image/jpeg' && blob.size <= MAX_COVER_BYTES) break;
+ }
+ if (!blob || blob.type !== 'image/jpeg' || blob.size > MAX_COVER_BYTES) {
+   throw new Error('Impossible de compresser cette image.');
+ }
+ const name = source.name.replace(/\.[^.]+$/, '') + '-couverture.jpg';
+ await onApply(new File([blob], name, {type: blob.type}));
  }catch(e){setError(e instanceof Error?e.message:'Recadrage impossible.');}finally{setProcessing(false)}}
  const disabled=busy||processing;
  return <dialog ref={dialog} className="v2-cover-crop-dialog" aria-labelledby="cover-crop-title" onCancel={e=>{e.preventDefault();if(!disabled)onClose()}}>

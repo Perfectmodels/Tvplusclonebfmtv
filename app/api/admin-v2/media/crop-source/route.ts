@@ -22,7 +22,36 @@ export const GET=handleRoute(async(req:NextRequest)=>{
   if(!response.ok||!response.body||Number(response.headers.get('content-length')??0)>MAX_BYTES)throw Error('Image inaccessible');
   const chunks:Uint8Array[]=[];let size=0;const reader=response.body.getReader();
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES){await reader.cancel();throw Error('Image trop grande');}chunks.push(value);}}finally{reader.releaseLock();}
-  const bytes=await sharp(Buffer.concat(chunks),{limitInputPixels:35_000_000,animated:false,failOn:'error'}).rotate().resize({width:3000,height:3000,fit:'inside',withoutEnlargement:true}).webp({quality:92}).toBuffer();
-  return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+  return await createPreview(Buffer.concat(chunks));
  }catch{throw new ApiError('Image inaccessible ou trop volumineuse. Importez la photo originale.',400)}
+});
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+async function createPreview(input: Buffer): Promise<Response> {
+ const image = sharp(input, {limitInputPixels:35_000_000, animated:false, failOn:'error'});
+ const {format} = await image.metadata();
+ if (!format || !['jpeg', 'png', 'webp', 'avif', 'heif', 'gif', 'tiff'].includes(format)) {
+  throw new Error('Unsupported image format');
+ }
+ const bytes = await image.rotate()
+  .resize({width:2048, height:2048, fit:'inside', withoutEnlargement:true})
+  .flatten({background:'#ffffff'}).jpeg({quality:85}).toBuffer();
+ return new Response(new Uint8Array(bytes), {headers:{
+  'Content-Type':'image/jpeg', 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff',
+ }});
+}
+
+export const POST = handleRoute(async (req: NextRequest) => {
+ const {actor} = await requireV2AnyApi(['articles.edit_own','articles.review','articles.create']);
+ rateLimit(req, {prefix:'cover-crop-source', subject:actor.id, limit:40, windowMs:600000});
+ const form = await req.formData().catch(() => null);
+ const file = form?.get('file');
+ if (!(file instanceof File) || !file.size) throw new ApiError('Fichier image manquant.',400);
+ if (file.size > MAX_UPLOAD_BYTES) throw new ApiError('La conversion accepte des fichiers de 4 Mo maximum.',413);
+
+ try {
+  return await createPreview(Buffer.from(await file.arrayBuffer()));
+ } catch {
+  throw new ApiError('Ce fichier est illisible ou utilise un format incompatible. Exportez la photo en JPEG, PNG ou WebP puis réessayez.',400);
+ }
 });
