@@ -16,9 +16,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(canonicalSiteUrl()),
   alternates:{types:{'application/rss+xml':'/rss.xml'}},
   applicationName: 'TV+ Afrique',
-  icons:{icon:[{url:'https://tvplusclonebfmtv.vercel.app/brand/icon-v3.png',type:'image/png',sizes:'512x512'}],apple:[{url:'https://tvplusclonebfmtv.vercel.app/brand/icon-v3.png',sizes:'512x512'}]},
-  openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website',url:canonicalSiteUrl(),images:[{url:'https://tvplusclonebfmtv.vercel.app/brand/social-v3.png',width:1200,height:630,alt:'TV+ Afrique — L’actualité du Gabon et de l’Afrique'}] },
-  twitter:{card:'summary_large_image',images:['https://tvplusclonebfmtv.vercel.app/brand/social-v3.png']},
+  icons:{icon:[{url:'/identite/logo-tvplus.png',type:'image/png',sizes:'192x192'}],apple:[{url:'/identite/logo-tvplus.png',sizes:'192x192'}]},
+  openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website',url:canonicalSiteUrl(),images:[{url:'/identite/apercu-tvplus.jpg',width:1200,height:630,alt:'TV+ Afrique — L’actualité du Gabon et de l’Afrique'}] },
+  twitter:{card:'summary_large_image',images:['/identite/apercu-tvplus.jpg']},
   title: 'TV+ Afrique — L’actualité du Gabon en continu',
   description:
     'Actualités, décryptages, vidéos et direct au Gabon : politique, société, économie, sport et international sur TV+ Afrique.',

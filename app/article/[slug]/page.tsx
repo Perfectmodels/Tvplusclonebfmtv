@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const url = item.shortId ? `${base}/a/${item.shortId}` : `${base}/article/${slug}`;
   const title = item.seoTitle || item.title;
   const description = item.seoDescription || item.chapter || item.summary;
-  const fallbackImage = 'https://tvplusclonebfmtv.vercel.app/brand/social-v3.png';
+  const fallbackImage = base+'/identite/apercu-tvplus.jpg';
   return {
     title, description,
     alternates: { canonical: url },
