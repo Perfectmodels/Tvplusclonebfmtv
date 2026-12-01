@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { requireV2Api, requireV2AnyApi } from '../../../../../lib/auth/v2-admin';
-import { handleRoute, ok, ApiError } from '../../../../../lib/api/response';
+import { handleRoute, ok, confirmed, ApiError } from '../../../../../lib/api/response';
 import { cleanArticlePayload, invalidatePublicArticle, retryArticleWrite, throwArticleWriteError } from '../../../../../lib/admin-v2/article-write';
 
 import { newsroom, usesLwsCatalog, getReferences } from '../../../../../lib/admin-v2/lws';
@@ -33,7 +33,7 @@ export const PATCH=handleRoute(async (request:NextRequest,{params}:Context)=>{
     const references=await getReferences(actor,db,patch.category_id,patch.cover_media_id);
     const article=await newsroom<{slug:string}>(actor,'edit',{id,data:patch,expected,references});
     invalidatePublicArticle(article.slug);
-    return ok(article);
+    return confirmed(article, "Article enregistré.");
   }
   const {data:existing,error:existingError}=await db.from('articles').select('slug,updated_at,status,author_id').eq('id',id).maybeSingle();
   if(existingError)throw new ApiError('Article inaccessible.',403,'UNAUTHORIZED');
@@ -46,5 +46,5 @@ export const PATCH=handleRoute(async (request:NextRequest,{params}:Context)=>{
   if(error)throwArticleWriteError(error,'Enregistrement refusé ou impossible.',403);
   if(!data)throw new ApiError('Conflit de modification. Actualisez cet article.',409,'CONFLICT');
   if(['published','scheduled'].includes(existing.status)||['published','scheduled'].includes(data.status)){invalidatePublicArticle(existing.slug,true);if(data.slug!==existing.slug)invalidatePublicArticle(data.slug,true);}
-  return ok(data);
+  return confirmed(data, submit ? 'Article transmis pour validation.' : 'Article enregistré.');
 });

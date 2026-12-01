@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireV2AnyApi, hasV2Permission } from '../../../../../../lib/auth/v2-admin';
-import { handleRoute, ok, ApiError } from '../../../../../../lib/api/response';
+import { handleRoute, confirmed, ApiError } from '../../../../../../lib/api/response';
 import { invalidatePublicArticle, retryArticleWrite, throwArticleWriteError } from '../../../../../../lib/admin-v2/article-write';
 
 import { newsroom, usesLwsCatalog } from '../../../../../../lib/admin-v2/lws';
@@ -59,11 +59,17 @@ export const POST=handleRoute(async(request:NextRequest,{params}:Context)=>{
   if(body.action==='approve'){
     patch.reviewed_by=actor.id;patch.reviewed_at=new Date().toISOString();
   }
+  const feedback = {
+    submit: 'Article transmis pour validation.', approve: 'Article validé.',
+    publish: 'Article publié.', revert: 'Article remis en brouillon.',
+    schedule: 'Publication programmée.', activate: 'Article remis en ligne.',
+    deactivate: 'Article retiré du site.', archive: 'Article archivé.', restore: 'Article restauré.',
+  };
   // Archives et désactivations préservent la date historique, mais ne sont plus visibles côté public.
   if (usesLwsCatalog()) {
     const updated=await newsroom(actor,'transition',{id,data:patch,expected:body.expected_updated_at});
     invalidatePublicArticle(article.slug);
-    return ok(updated);
+    return confirmed(updated, feedback[body.action]);
   }
   const {data,error}=await retryArticleWrite(()=>db.from('articles').update(patch).eq('id',id)
     .eq('updated_at',body.expected_updated_at)
@@ -71,5 +77,5 @@ export const POST=handleRoute(async(request:NextRequest,{params}:Context)=>{
   if(error)throwArticleWriteError(error,'Action refusée par les permissions ou la base.',403);
   if(!data)throw new ApiError('Conflit de modification. Actualisez cet article.',409,'CONFLICT');
   if(['published','scheduled'].includes(article.status)||['published','scheduled'].includes(data.status))invalidatePublicArticle(article.slug,true);
-  return ok(data);
+  return confirmed(data, feedback[body.action]);
 });

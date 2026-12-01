@@ -11,6 +11,7 @@ import {
 import TiptapEditor, { type EditorValue } from '../editor/TiptapEditor';
 import { COUNTRIES, GABON_PROVINCES } from '../../lib/editor/countries';
 import { parseVideoUrl } from '../../lib/video/providers';
+import {useToast} from './ToastProvider';
 import ArticleSeoTools from './ArticleSeoTools';
 import CoverCropDialog,{type CropSource} from './CoverCropDialog';
 import { seoDocumentMetrics, seoScore } from '../../lib/seo/score';
@@ -54,6 +55,7 @@ export default function V2ArticleEditor({
   id, actorId, canReview, fromWatch = false,
 }: { id?: string; actorId: string; canReview: boolean; fromWatch?: boolean }) {
   const router = useRouter();
+  const {fromServer} = useToast();
   const [form, setForm] = useState<ArticleForm>(initialForm);
   const [keywords, setKeywords] = useState('');
   const [content, setContent] = useState<EditorValue>({ json: emptyDoc, text: '', words: 0 });
@@ -72,6 +74,7 @@ export default function V2ArticleEditor({
   const [ownerId, setOwnerId] = useState(actorId);
   const [shortCode, setShortCode] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [libraryOpened, setLibraryOpened] = useState(false);
   const [mediaPage, setMediaPage] = useState(1);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -157,6 +160,27 @@ export default function V2ArticleEditor({
   };
 
   useEffect(() => {
+    if (!libraryOpened) return;
+    const controller = new AbortController();
+    fetch('/api/admin-v2/media?pageSize=60&includeTotal=0', {signal: controller.signal})
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error?.message ?? 'Médiathèque indisponible.');
+        const items = result.data.items as Media[];
+        if (!controller.signal.aborted) {
+          setMedia(current => [...current, ...items.filter(item => !current.some(existing => existing.id === item.id))]);
+        }
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setError(error.message);
+          setLibraryOpened(false);
+        }
+      });
+    return () => controller.abort();
+  }, [libraryOpened]);
+
+  useEffect(() => {
     let alive = true;
     // Une indisponibilité de la médiathèque ne doit jamais masquer les rubriques.
     fetch('/api/admin-v2/categories?brief=1', { cache: 'no-store' }).then(async response => {
@@ -164,13 +188,6 @@ export default function V2ArticleEditor({
       if (!response.ok) throw new Error(result.error?.message ?? 'Rubriques indisponibles');
       return result.data.items as Category[];
     }).then(items => { if (alive) setCategories(items); })
-      .catch(e => { if (alive) setError(e.message); });
-
-    fetch('/api/admin-v2/media?pageSize=60', { cache: 'no-store' }).then(async response => {
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? 'Médiathèque indisponible');
-      return result.data.items as Media[];
-    }).then(items => { if (alive) setMedia(items); })
       .catch(e => { if (alive) setError(e.message); });
 
     if (id) {
@@ -253,12 +270,12 @@ export default function V2ArticleEditor({
       const response = await fetch(url, { method: id ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
       const result = await response.json();
+      fromServer(result);
       if (!response.ok) throw new Error(response.status===409?(result.error?.message??'Conflit de modification')+' Votre texte reste dans cet éditeur. Copiez vos modifications avant de recharger.':result.error?.message??'Enregistrement impossible.');
       setUpdatedAt(result.data.updated_at);
       setStatus(result.data.status);
       if (result.data.short_code) setShortCode(result.data.short_code);
       setDirty(false);
-      setSuccess(publish ? 'Article publié sur le site.' : submit ? 'Article transmis à la rédaction en chef pour validation.' : 'Article enregistré.');
       if (!id) {
         if (fromWatch) { try { sessionStorage.removeItem(watchDraftKey + ':' + actorId); } catch {} }
         router.replace('/admin-v2/articles/' + result.data.id + '/edit');
@@ -268,7 +285,7 @@ export default function V2ArticleEditor({
       setError(e instanceof Error ? e.message : 'Erreur réseau');
       return null;
     } finally { writeInFlight.current=false;setSaving(false); }
-  }, [canEdit, canSubmit, canReview, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
+  }, [canEdit, canSubmit, canReview, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId, fromServer]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -324,12 +341,12 @@ export default function V2ArticleEditor({
         body: JSON.stringify({ action, expected_updated_at: version, ...(scheduledAt ? {scheduled_at:scheduledAt} : {}) }), cache: 'no-store',
       });
       const result = await response.json();
+      fromServer(result);
       if (!response.ok) throw new Error(result.error?.message ?? 'Action impossible');
       setStatus(result.data.status);
       setPublicationDate(result.data.published_at ?? null);
       setUpdatedAt(result.data.updated_at);
       setScheduleOpen(false);
-      setSuccess('Nouveau statut : ' + (statuses[result.data.status] ?? result.data.status) + '.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erreur réseau'); }
     finally { writeInFlight.current=false;setSaving(false); }
   }
@@ -351,11 +368,11 @@ export default function V2ArticleEditor({
       if(cropSource?.mediaId)body.append('source_media_id',cropSource.mediaId);
       const response = await fetch('/api/admin-v2/media', { method: 'POST', body, cache: 'no-store' });
       const result = await response.json();
+      fromServer(result);
       if (!response.ok) throw new Error(result.error?.message ?? 'Téléversement impossible');
       const item = result.data as Media;
       setMedia(current => [item, ...current]);
       setField('cover_media_id', item.id);
-      setSuccess('Cadrage appliqué · couverture WebP 1200 × 630 enregistrée.');
       setCropSource(null);
     } finally { setUploading(false); }
   }
@@ -672,7 +689,7 @@ export default function V2ArticleEditor({
                   }} />
               </label>
               <p className="v2-compose-cover-help">JPEG, PNG, WebP, AVIF, GIF et autres formats compatibles · original 15 Mo maximum.</p>
-              <details className="v2-compose-library">
+              <details className="v2-compose-library" onToggle={event => { if (event.currentTarget.open) setLibraryOpened(true); }}>
                 <summary>Choisir dans la médiathèque</summary>
                 <div className="v2-image-grid">
                   {chosenMedia.map(item =>

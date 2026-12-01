@@ -7,6 +7,7 @@ type Toast = { id: number; type: 'success' | 'error'; message: string };
 type ToastContextValue = {
   success: (message: string) => void;
   error: (message: string) => void;
+  fromServer: (result: {toast?: {type: string; message: string}}) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -26,8 +27,15 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 4500);
   }, []);
 
+  const fromServer = useCallback((result: {toast?: {type: string; message: string}}) => {
+    const toast = result?.toast;
+    if ((toast?.type === 'success' || toast?.type === 'error') && typeof toast.message === 'string') {
+      push(toast.type, toast.message);
+    }
+  }, [push]);
+
   return (
-    <ToastContext.Provider value={{ success: (m) => push('success', m), error: (m) => push('error', m) }}>
+    <ToastContext.Provider value={{ success: (m) => push('success', m), error: (m) => push('error', m), fromServer }}>
       {children}
       <div className="toast-stack" aria-live="polite">
         {toasts.map((toast) => (

@@ -5,7 +5,7 @@ import { del, put } from '@vercel/blob';
 import { BLOB_MEDIA_BUCKET, getExternalMediaUrl } from '../../../../lib/media-url';
 import { LWS_MEDIA_BUCKET, lwsMediaUrl, writeLwsMedia } from '../../../../lib/media/lws-storage';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
-import { ApiError, handleRoute, ok, created } from '../../../../lib/api/response';
+import { ApiError, handleRoute, ok, confirmed } from '../../../../lib/api/response';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -34,6 +34,7 @@ export const GET=handleRoute(async(request:NextRequest)=>{
   const page=Math.min(500,Math.max(1,Number(params.get('page'))||1));
   const size=Math.min(60,Math.max(1,Number(params.get('pageSize'))||32));
   const mediaId = params.get('id');
+  const includeTotal = params.get('includeTotal') !== '0';
   if (usesLwsCatalog()) {
     const result = await newsroom<{items:MysqlMedia[];total:number;page:number;pageSize:number}>(actor,'media.list',{
       data:{page,pageSize:size,id:mediaId||null},
@@ -48,7 +49,7 @@ export const GET=handleRoute(async(request:NextRequest)=>{
     if(error)throw new ApiError('Lecture du média impossible.',503,'UNAVAILABLE');
     return ok({items:data?[asPublic(db,data)]:[],total:data?1:0,page:1,pageSize:1});
   }
-  const {data,count,error}=await db.from('media').select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at',{count:'exact'})
+  const {data,count,error}=await db.from('media').select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at',includeTotal ? {count:'exact'} : undefined)
     .order('created_at',{ascending:false}).range((page-1)*size,page*size-1);
   if(error)throw new ApiError('Médiathèque indisponible.',503,'UNAVAILABLE');
   return ok({items:(data??[]).map(item=>asPublic(db,item)),total:count??0,page,pageSize:size});
@@ -134,7 +135,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
         caption, credit, mime_type:'image/webp',
         size_bytes:processed.length, width_px:1200, height_px:630,
       }});
-      return created(asMysqlPublic(item));
+      return confirmed(asMysqlPublic(item), 'Couverture enregistrée.', 201);
     } catch (error) {
       await cleanup();
       throw error;
@@ -148,5 +149,5 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     await cleanup();
     throw new ApiError('Image envoyée mais impossible à enregistrer dans la médiathèque.',403,'UNAUTHORIZED');
   }
-  return created(asPublic(db,data));
+  return confirmed(asPublic(db,data), 'Couverture enregistrée.', 201);
 });

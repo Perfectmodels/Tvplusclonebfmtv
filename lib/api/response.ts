@@ -32,9 +32,16 @@ export function created<T>(data: T) {
   return NextResponse.json({ success: true, data }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
+export function confirmed<T>(data: T, message: string, status = 200) {
+  return NextResponse.json(
+    { success: true, data, toast: { type: 'success', message } },
+    { status, headers: { 'Cache-Control': 'private, no-store' } },
+  );
+}
+
 export function fail(message: string, status = 400, code: ErrorCode = 'BAD_REQUEST', details?: unknown) {
   return NextResponse.json(
-    { success: false, error: { message, code, ...(details ? { details } : {}) } },
+    { success: false, toast: { type: 'error', message }, error: { message, code, ...(details ? { details } : {}) } },
     { status, headers: { 'Cache-Control': 'private, no-store' } },
   );
 }

@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
-import { handleRoute, ok, created, ApiError } from '../../../../lib/api/response';
+import { handleRoute, ok, confirmed, ApiError } from '../../../../lib/api/response';
 import { cleanArticlePayload, invalidatePublicArticle, retryArticleWrite, throwArticleWriteError } from '../../../../lib/admin-v2/article-write';
 import { enrichArticleRows, enrichArticleRowsFromMysql, type ArticleAdminRow } from '../../../../lib/admin-v2/article-records';
 
@@ -53,12 +53,12 @@ export const POST = handleRoute(async (request: NextRequest) => {
     const references = await getReferences(actor, db, body.category_id, body.cover_media_id);
     const article = await newsroom<{slug:string}>(actor,'create',{data:body,references});
     invalidatePublicArticle(article.slug);
-    return created(article);
+    return confirmed(article, 'Article enregistré.', 201);
   }
   const {data,error} = await retryArticleWrite(()=>db.from('articles').insert({
     ...body,source_author_name:actor.name,author_id:actor.id,status:publish?'published':submit?'in_review':'draft',published_at:publish?new Date().toISOString():null
   }).select('id,slug,short_code,status,updated_at').single());
   if(error)throwArticleWriteError(error,'Impossible d’enregistrer l’article. Vérifiez les champs et les permissions.');
   if(publish)invalidatePublicArticle(data.slug);
-  return created(data);
+  return confirmed(data, publish ? 'Article publié.' : submit ? 'Article transmis pour validation.' : 'Article enregistré.', 201);
 });
