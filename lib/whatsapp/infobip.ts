@@ -14,7 +14,8 @@ export function config(){
  if(url.protocol!=='https:'||!/^([a-z0-9-]+\.)?api\.infobip\.com$/i.test(url.hostname)||url.port||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw new ApiError('Adresse Infobip invalide.',503,'UNAVAILABLE');
  const sender=phoneSchema.parse(process.env.INFOBIP_WHATSAPP_SENDER||'447860088970');
  const key=process.env.INFOBIP_API_KEY?.trim();
- return {origin:url.origin,sender,key,enabled:process.env.INFOBIP_SEND_ENABLED==='true'&&!!key,botEnabled:process.env.INFOBIP_BOT_ENABLED==='true'&&process.env.INFOBIP_SEND_ENABLED==='true'&&!!key};
+ const enabled=process.env.INFOBIP_SEND_ENABLED==='true'&&process.env.WHATSAPP_SUPABASE_CONSENTS_VERIFIED==='true'&&!!key;
+ return {origin:url.origin,sender,key,enabled,botEnabled:enabled&&process.env.INFOBIP_BOT_ENABLED==='true'};
 }
 export function templates():Template[]{
  try{const parsed=z.array(templateSchema).max(50).parse(JSON.parse(process.env.INFOBIP_APPROVED_TEMPLATES||'[]'));return [testTemplate,...parsed.filter(t=>t.purpose!=='test')];}catch{return [testTemplate];}

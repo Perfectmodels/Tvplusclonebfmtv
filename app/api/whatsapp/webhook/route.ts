@@ -1,7 +1,7 @@
 import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 import {NextRequest} from 'next/server';
 import {z} from 'zod';
-import {newsroom} from '../../../../lib/admin-v2/lws';
+import {whatsappDb as newsroom} from '../../../../lib/whatsapp/db';
 import {ApiError,handleRoute,ok} from '../../../../lib/api/response';
 import {config,phoneSchema,sendSessionText} from '../../../../lib/whatsapp/infobip';
 import {listArticles} from '../../../../lib/db/repository';
