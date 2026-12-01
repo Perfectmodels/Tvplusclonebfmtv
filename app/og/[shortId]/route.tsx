@@ -20,6 +20,7 @@ async function getCoverImage(url: string): Promise<string | undefined> {
     if (target.protocol !== 'https:' || !allowed) return;
     const response = await fetch(target.toString(), {
       signal: AbortSignal.timeout(4500),
+      redirect: 'error',
       next: { revalidate: 3600 },
     });
     if (!response.ok) return;
@@ -27,7 +28,8 @@ async function getCoverImage(url: string): Promise<string | undefined> {
     if (!/^image\/(jpeg|png|webp|avif)/i.test(type)) return;
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > 4_500_000) return;
-    return `data:${type.split(';')[0]};base64,${Buffer.from(bytes).toString('base64')}`;
+    const jpeg=await sharp(bytes,{limitInputPixels:25_000_000}).resize(1200,630,{fit:'cover'}).jpeg({quality:82}).toBuffer();
+    return 'data:image/jpeg;base64,'+jpeg.toString('base64');
   } catch {
     return;
   }
@@ -35,7 +37,7 @@ async function getCoverImage(url: string): Promise<string | undefined> {
 
 export async function GET(_request: Request, { params }: Props) {
   const { shortId } = await params;
-  const { item } = await getArticleByShortId(shortId);
+  const { item } = await getArticleByShortId(shortId).catch(()=>({item:null}));
   const photo = item?.image ? await getCoverImage(item.image) : undefined;
   const logo = 'data:image/png;base64,' + (await sharp(Buffer.from(officialLogoBase64,'base64')).resize(96,96,{fit:'contain',background:'#ffffff'}).png().toBuffer()).toString('base64');
   const headline = (item?.title ?? 'L’actualité du Gabon et de l’Afrique').trim();
@@ -43,7 +45,7 @@ export async function GET(_request: Request, { params }: Props) {
     .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   const category = (item?.category || 'Actualité').toLocaleUpperCase('fr-FR');
 
-  return new ImageResponse(
+  const image=new ImageResponse(
     <div style={{
       width: '100%', height: '100%', display: 'flex', position: 'relative',
       backgroundColor: '#071d3a', color: '#fff', fontFamily: 'Arial, sans-serif',
@@ -91,4 +93,11 @@ export async function GET(_request: Request, { params }: Props) {
     </div>,
     { ...size, headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
   );
+  try{
+    return new Response(await image.arrayBuffer(),{headers:image.headers});
+  }catch{
+    const fallback=await sharp({create:{...size,channels:3,background:'#071d3a'}})
+      .composite([{input:await sharp(Buffer.from(officialLogoBase64,'base64')).resize(420,240,{fit:'contain',background:'#ffffff'}).png().toBuffer(),gravity:'centre'}]).png().toBuffer();
+    return new Response(new Uint8Array(fallback),{headers:{'Content-Type':'image/png','Cache-Control':'public, s-maxage=60'}});
+  }
 }

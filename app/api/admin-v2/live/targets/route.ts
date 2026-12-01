@@ -2,7 +2,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireV2Api } from '../../../../../lib/auth/v2-admin';
-import { getAdminSupabase } from '../../../../../lib/supabase/server';
+import { createServiceClient } from '../../../../../lib/supabase/service';
 import { isSafePublicWatchUrl,isValidIngestEndpoint } from '../../../../../lib/video/live-platforms';
 import { ApiError,created,handleRoute,ok } from '../../../../../lib/api/response';
 
@@ -41,7 +41,7 @@ const publicRow=(r:Record<string,unknown>)=>({
 /** La permission est vérifiée via la session ; le rôle service n'est utilisé qu'après. */
 export const GET=handleRoute(async()=>{
  await requireV2Api('schedule.manage');
- const {data,error}=await getAdminSupabase().from('live_stream_targets').select(columns).order('position').order('created_at');
+ const {data,error}=await createServiceClient().from('live_stream_targets').select(columns).order('position').order('created_at');
  if(error)throw new ApiError('Configurations de diffusion indisponibles.',503,'UNAVAILABLE');
  return ok({items:(data??[]).map(publicRow)});
 });
@@ -55,7 +55,7 @@ async function save(request:NextRequest,isUpdate:boolean) {
  if(isUpdate&&!p.data.id)throw new ApiError('Identifiant requis.',400,'BAD_REQUEST');
  if(!isUpdate&&p.data.id)throw new ApiError('Ne fournissez pas d’identifiant en création.',400,'BAD_REQUEST');
  const v=p.data;
- const {data,error}=await getAdminSupabase().rpc('tvplus_save_live_target',{
+ const {data,error}=await createServiceClient().rpc('tvplus_save_live_target',{
   p_id:v.id??null,p_name:v.name,p_provider:v.provider,p_direction:v.direction,
   p_protocol:v.protocol,p_watch_url:v.watch_url,p_enabled:v.enabled,
   p_position:v.position,p_notes:v.notes,p_endpoint:v.endpoint||null,
@@ -70,7 +70,7 @@ export const DELETE=handleRoute(async(request:NextRequest)=>{
  await requireV2Api('schedule.manage');
  const p=z.object({id:z.string().uuid()}).safeParse(await request.json());
  if(!p.success)throw new ApiError('Identifiant invalide.',400,'BAD_REQUEST');
- const {data,error}=await getAdminSupabase().rpc('tvplus_delete_live_target',{p_id:p.data.id});
+ const {data,error}=await createServiceClient().rpc('tvplus_delete_live_target',{p_id:p.data.id});
  if(error||!data)throw new ApiError('Suppression impossible.',403,'UNAUTHORIZED');
  return ok({deleted:true});
 });

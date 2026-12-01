@@ -4,7 +4,7 @@ import MediaBrowser from '../../components/MediaBrowser';
 import Newsletter from '../../components/Newsletter';
 import { getPrograms } from '../../lib/db/repository';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 export default async function ReplayPage() {
   const { data: programs, error } = await getPrograms();
