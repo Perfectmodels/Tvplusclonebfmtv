@@ -67,11 +67,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   reportages:{title:'Reportages TV+',href:'/videos',items:reports,emptyMessage:'Aucun reportage publié pour le moment.'},
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true,emptyMessage:'Aucun podcast publié pour le moment.'}
  };
- // Keep the saved visibility settings and place replays immediately after reels by default.
- const order=[...layout.order];
- if(order.join(',')==='reels,ligne-rouge,replays,reportages,podcasts') {
-  order.splice(0,3,'reels','replays','ligne-rouge');
- }
+ const order=layout.order;
  const videos=order.filter(id=>!layout.hidden.includes(id)).map(id=>stripMap[id]);
  const latestVideoArticles=videoFeed?.items.length?videoFeed.items:videoArticles;
  const articleVideos={title:'L’actualité en vidéo',href:'/articles-video',emptyMessage:'Aucun article vidéo publié pour le moment.',items:latestVideoArticles.map(s=>({id:s.slug,title:s.title,image:s.image,href:articlePath(s),meta:s.category,source:s.sourceUrl??''}))};

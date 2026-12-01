@@ -1,4 +1,3 @@
-import {newsroom} from '../../../../../lib/admin-v2/lws';
 import { NextRequest } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
@@ -14,7 +13,7 @@ const bodySchema=z.object({mode:z.enum(['restream','youtube'])});
 /** Bind public TV+ playback to an actual, verified external player from the
  * authenticated Restream account. No ingest keys or private video URLs. */
 export const POST=handleRoute(async(request:NextRequest)=>{
- const {actor}=await requireV2Api('schedule.manage');
+ const {actor,db}=await requireV2Api('schedule.manage');
  const origin=request.headers.get('origin');
  if (!origin || origin!==request.nextUrl.origin) {
   throw new ApiError('Origine de la requête refusée.',403,'UNAUTHORIZED');
@@ -39,7 +38,8 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   );
  }
  const title='TV+ Afrique en direct';
- await newsroom(actor,'live.save',{data:{title,description:'Direct TV+ Afrique diffusé via Restream',standby_message:'Le direct reprendra prochainement.',player_platform:platform,playback_url:playbackUrl,hls_url:'',enabled:true,starts_at:null,ends_at:null}});
+ const {data,error}=await db.from('site_live_settings').update({title,description:'Direct TV+ Afrique diffusé via Restream',standby_message:'Le direct reprendra prochainement.',player_platform:platform,playback_url:playbackUrl,hls_url:'',enabled:true,starts_at:null,ends_at:null,updated_at:new Date().toISOString()}).eq('id',1).select('id').maybeSingle();
+ if(error||!data)throw new ApiError('Impossible d’activer le direct.',503,'UNAVAILABLE');
  revalidateTag('tvplus-public-live-settings');
  revalidatePath('/');
  revalidatePath('/direct');
