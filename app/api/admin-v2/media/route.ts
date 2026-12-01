@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { del, put } from '@vercel/blob';
 import { BLOB_MEDIA_BUCKET, getExternalMediaUrl } from '../../../../lib/media-url';
-import { createServiceClient } from '../../../../lib/supabase/service';
+import { LWS_MEDIA_BUCKET, lwsMediaUrl, writeLwsMedia } from '../../../../lib/media/lws-storage';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute, ok, created } from '../../../../lib/api/response';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
@@ -96,43 +96,37 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  const bucket = blobToken ? BLOB_MEDIA_BUCKET : 'media';
-  let path = 'article-covers/' + randomUUID() + '.webp';
-  const storage = blobToken ? null : createServiceClient().storage.from(bucket);
+  const id = randomUUID();
+  const mysqlUrl = lwsMediaUrl(id);
+  const bucket = mysqlUrl ? LWS_MEDIA_BUCKET : BLOB_MEDIA_BUCKET;
+  let path: string = id;
+  if (!mysqlUrl && !blobToken) throw new ApiError('Stockage des médias indisponible.',503,'UNAVAILABLE');
 
   try {
-    if (blobToken) {
-      const blob = await put(path, processed, {
+    if (mysqlUrl) {
+      await writeLwsMedia(mysqlUrl, 'PUT', processed);
+    } else if (blobToken) {
+      const blob = await put('article-covers/' + id + '.webp', processed, {
         access: 'public',
         token: blobToken,
         contentType: 'image/webp',
         cacheControlMaxAge: 31_536_000,
       });
       path = blob.url;
-    } else if (storage) {
-      const {error} = await storage.upload(path, processed, {
-        contentType: 'image/webp',
-        cacheControl: '31536000',
-        upsert: false,
-      });
-      if (error) throw error;
     }
   } catch {
-    throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
+    throw new ApiError('Envoi vers le stockage des médias impossible.',503,'UNAVAILABLE');
   }
 
   const cleanup = async () => {
     try {
-      if (blobToken) await del(path, {token: blobToken});
-      else if (storage) {
-        const {error} = await storage.remove([path]);
-        if (error) throw error;
-      }
+      if (mysqlUrl) await writeLwsMedia(mysqlUrl, 'DELETE');
+      else if (blobToken) await del(path, {token: blobToken});
     } catch {
       console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
     }
   };
-  const mediaUrl = storage ? storage.getPublicUrl(path).data.publicUrl : path;
+  const mediaUrl = mysqlUrl?.href ?? path;
   if (usesLwsCatalog()) {
     try {
       const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
@@ -147,7 +141,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     }
   }
   const {data,error}=await db.from('media').insert({
-    bucket,path,mime_type:'image/webp',size_bytes:processed.length,
+    bucket,path,imgbb_url:mysqlUrl?.href??null,mime_type:'image/webp',size_bytes:processed.length,
     width:1200,height:630,alt,caption,credit,uploaded_by:actor.id,
   }).select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at').single();
   if(error){

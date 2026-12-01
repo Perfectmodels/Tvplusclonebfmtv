@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import {requireV2AnyApi} from '../../../../../lib/auth/v2-admin';
 import {handleRoute,ApiError} from '../../../../../lib/api/response';
 import {getExternalMediaUrl,isPublicBlobHost} from '../../../../../lib/media-url';
+import {LWS_MEDIA_BUCKET,lwsMediaUrl} from '../../../../../lib/media/lws-storage';
 import {rateLimit} from '../../../../../lib/api/rate-limit';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -16,7 +17,8 @@ export const GET=handleRoute(async(req:NextRequest)=>{
  if(error||!data)throw new ApiError('Média introuvable.',404,'NOT_FOUND');
  let url:URL;try{url=new URL(getExternalMediaUrl(data)||db.storage.from(data.bucket).getPublicUrl(data.path).data.publicUrl)}catch{throw new ApiError('Adresse du média invalide.',400)}
  const storageHost=new URL(process.env.SUPABASE_URL??'https://invalid.invalid').hostname;
- if(url.protocol!=='https:'||url.username||url.password||url.port||!(isPublicBlobHost(url.hostname)||url.hostname==='i.ibb.co'||(url.hostname===storageHost&&url.pathname.startsWith('/storage/v1/object/public/'))))throw new ApiError('Ce média externe ne peut pas être recadré directement. Importez la photo originale.',400);
+ const mysqlUrl=data.bucket===LWS_MEDIA_BUCKET?lwsMediaUrl(data.path):null;
+ if(url.protocol!=='https:'||url.username||url.password||url.port||!(mysqlUrl?.href===url.href||isPublicBlobHost(url.hostname)||url.hostname==='i.ibb.co'||(url.hostname===storageHost&&url.pathname.startsWith('/storage/v1/object/public/'))))throw new ApiError('Ce média externe ne peut pas être recadré directement. Importez la photo originale.',400);
  try{
   const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok||!response.body||Number(response.headers.get('content-length')??0)>MAX_BYTES)throw Error('Image inaccessible');
