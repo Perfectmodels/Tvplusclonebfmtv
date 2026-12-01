@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { del, put } from '@vercel/blob';
 import { BLOB_MEDIA_BUCKET, getExternalMediaUrl } from '../../../../lib/media-url';
+import { createServiceClient } from '../../../../lib/supabase/service';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute, ok, created } from '../../../../lib/api/response';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
@@ -95,27 +96,43 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!blobToken) {
-    throw new ApiError('Stockage des médias indisponible.', 503, 'UNAVAILABLE');
-  }
+  const bucket = blobToken ? BLOB_MEDIA_BUCKET : 'media';
+  let path = 'article-covers/' + randomUUID() + '.webp';
+  const storage = blobToken ? null : createServiceClient().storage.from(bucket);
 
-  const filename = randomUUID() + '.webp';
-  const bucket = BLOB_MEDIA_BUCKET;
-  let path = 'article-covers/' + actor.id + '/' + filename;
-  if (blobToken) {
-    try {
-      const blob = await put('article-covers/' + filename, processed, {
+  try {
+    if (blobToken) {
+      const blob = await put(path, processed, {
         access: 'public',
         token: blobToken,
         contentType: 'image/webp',
         cacheControlMaxAge: 31_536_000,
       });
       path = blob.url;
-    } catch {
-      throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
+    } else if (storage) {
+      const {error} = await storage.upload(path, processed, {
+        contentType: 'image/webp',
+        cacheControl: '31536000',
+        upsert: false,
+      });
+      if (error) throw error;
     }
+  } catch {
+    throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
   }
-  const mediaUrl = path;
+
+  const cleanup = async () => {
+    try {
+      if (blobToken) await del(path, {token: blobToken});
+      else if (storage) {
+        const {error} = await storage.remove([path]);
+        if (error) throw error;
+      }
+    } catch {
+      console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
+    }
+  };
+  const mediaUrl = storage ? storage.getPublicUrl(path).data.publicUrl : path;
   if (usesLwsCatalog()) {
     try {
       const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
@@ -125,12 +142,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
       }});
       return created(asMysqlPublic(item));
     } catch (error) {
-      try {
-        if (blobToken) await del(path, { token: blobToken });
-
-      } catch {
-        console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
-      }
+      await cleanup();
       throw error;
     }
   }
@@ -139,12 +151,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     width:1200,height:630,alt,caption,credit,uploaded_by:actor.id,
   }).select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at').single();
   if(error){
-    try {
-      if (blobToken) await del(path, { token: blobToken });
-
-    } catch {
-      console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
-    }
+    await cleanup();
     throw new ApiError('Image envoyée mais impossible à enregistrer dans la médiathèque.',403,'UNAUTHORIZED');
   }
   return created(asPublic(db,data));
