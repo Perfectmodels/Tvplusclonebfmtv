@@ -1,3 +1,4 @@
+import {isSameAuthOrigin} from '../../../../lib/auth/origin';
 import {NextRequest} from 'next/server';
 import {z} from 'zod';
 import {createClient} from '@supabase/supabase-js';
@@ -30,7 +31,7 @@ async function confirmWithServiceRole(email: string, password: string, fullName:
 }
 
 export const POST=handleRoute(async(req:NextRequest)=>{
- if(req.headers.get('origin')!==req.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
+ if(!isSameAuthOrigin(req))throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  rateLimit(req,{prefix:'signup',limit:5,windowMs:600000});
  const p=parseJson(schema,await req.json());
  const next=safeReturnPath(p.next),db=await createAuthClient();

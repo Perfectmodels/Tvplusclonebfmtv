@@ -1,3 +1,4 @@
+import {isSameAuthOrigin} from '../../../../lib/auth/origin';
 import {NextRequest} from 'next/server';
 import {z} from 'zod';
 import {rateLimit} from '../../../../lib/api/rate-limit';
@@ -8,7 +9,7 @@ import {clearSession} from '../../../../lib/auth/session';
 export const dynamic='force-dynamic';
 const schema=z.object({email:emailSchema,password:z.string().min(6).max(200)});
 export const POST=handleRoute(async(request:NextRequest)=>{
- if(request.headers.get('origin')!==request.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
+ if(!isSameAuthOrigin(request))throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  rateLimit(request,{limit:10,windowMs:60000,prefix:'login'});
  const {email,password}=parseJson(schema,await request.json());
  const db=await createAuthClient();

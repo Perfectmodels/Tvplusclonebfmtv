@@ -1,3 +1,4 @@
+import {isSameAuthOrigin} from '../../../../lib/auth/origin';
 import {NextRequest} from 'next/server';
 import {z} from 'zod';
 import {createAuthClient} from '../../../../lib/auth/server';
@@ -7,7 +8,7 @@ import {handleRoute,ok,ApiError} from '../../../../lib/api/response';
 import {emailSchema,parseJson} from '../../../../lib/api/validate';
 export const dynamic='force-dynamic';
 export const POST=handleRoute(async(req:NextRequest)=>{
- if(req.headers.get('origin')!==req.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
+ if(!isSameAuthOrigin(req))throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  rateLimit(req,{prefix:'recovery',limit:5,windowMs:600000});
  const {email}=parseJson(z.object({email:emailSchema}),await req.json());
  const db=await createAuthClient();const url=new URL('/auth/callback?flow=recovery',canonicalSiteUrl());
