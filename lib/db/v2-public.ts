@@ -184,7 +184,9 @@ const cachedListV2Articles = unstable_cache(async ({
 }: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number; includeTotal?: boolean} = {}) => {
   let categoryId:string|undefined;
   if (category) {
-    const cat=(await categoryIndex()).find(c=>c.slug===categorySlug(category));
+    const slug=categorySlug(category);
+    const categories=await categoryIndex();
+    const cat=categories.find(c=>c.slug===slug)??categories.find(c=>categorySlug(c.name)===slug);
     if (!cat) return { items: [] as Story[], total: 0, page, pageSize, source: 'supabase' as const };
     categoryId=cat.id;
   }
@@ -198,7 +200,7 @@ const cachedListV2Articles = unstable_cache(async ({
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
-}, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
+}, ['v2-public-article-list-v5'], { revalidate: 120, tags: ['public-articles'] });
 // During outages, do not immediately repeat failed database reads. Let the cache
 // preserve its previous successful value; never cache an empty error response.
 export const listV2Articles=cache((options:Parameters<typeof cachedListV2Articles>[0]={})=>cachedListV2Articles(options));

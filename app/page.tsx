@@ -46,14 +46,16 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  ]);
  const initialArticles=result?.items??[];
  const categories=cats.data.length?cats.data:Array.from(new Set(initialArticles.map(a=>a.category)));
- // Une rubrique peu fréquente ne doit pas disparaître lorsqu'on réduit le lot initial.
- // On complète au maximum quatre rubriques, sans recalculer leurs totaux.
- const sparse=result?categories.filter(name=>initialArticles.filter(a=>categorySlug(a.category)===categorySlug(name)).length<2).slice(0,4):[];
- const supplemental=await Promise.all(sparse.map(category=>listArticles({category,pageSize:3,includeTotal:false}).catch(()=>null)));
- const seen=new Set(initialArticles.map(a=>a.shortId||a.slug));
- const articles=[...initialArticles];
- for(const batch of supplemental)for(const story of batch?.items??[]){const key=story.shortId||story.slug;if(!seen.has(key)){seen.add(key);articles.push(story);}}
- const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
+ const {alert,hero,selection,feed,videoArticles}=distributeHomepageStories(initialArticles,categories);
+ const categoryLimit=10;
+ const blocks=(await Promise.all(categories.map(async name=>{
+  const slug=categorySlug(name);
+  const recent=initialArticles.filter(story=>categorySlug(story.category)===slug).slice(0,categoryLimit);
+  // A full block from the global feed already contains the newest articles in its category.
+  if(recent.length===categoryLimit)return {name,items:recent};
+  const batch=await listArticles({category:name,pageSize:categoryLimit,includeTotal:false}).catch(()=>null);
+  return {name,items:batch?.items.length?batch.items:recent};
+ }))).filter(block=>block.items.length);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));
  const line=programs.data.find(p=>p.slug==='ligne-rouge'||p.name.toLowerCase().trim()==='ligne rouge');

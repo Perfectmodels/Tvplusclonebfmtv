@@ -1,12 +1,10 @@
 import type { Story } from '../data';
 import { categorySlug } from '../categories';
 
-type CategoryBlock = { name: string; items: Story[] };
-
 /**
- * Une actualité n'est attribuée qu'à un seul bloc éditorial de l'accueil.
+ * Les emplacements éditoriaux principaux évitent les doublons.
  * Ordre : alerte > article publié le plus récemment > fil d'actualité
- * > vidéo > sélection > rubriques. L'alerte conserve son bandeau.
+ * > vidéo > sélection. L'alerte conserve son bandeau.
  * Les mises en avant éditoriales sont conservées pour la sélection.
  */
 export function distributeHomepageStories(articles: Story[], categories: string[]) {
@@ -54,16 +52,5 @@ export function distributeHomepageStories(articles: Story[], categories: string[
     chooseForSelection(articles.find(story => available(story) && categorySlug(story.category) === slug));
   }
 
-
-  // Les rubriques conservent leur composant « 1 grande + mini-articles ».
-  const blocks: CategoryBlock[] = [];
-  for (const name of categories) {
-    const slug = categorySlug(name);
-    const items = articles.filter(story => available(story) && categorySlug(story.category) === slug).slice(0, 10);
-    if (!items.length) continue;
-    items.forEach(claim);
-    blocks.push({ name, items });
-  }
-
-  return { alert, hero, rail, selection, feed, blocks, videoArticles };
+  return { alert, hero, rail, selection, feed, videoArticles };
 }
