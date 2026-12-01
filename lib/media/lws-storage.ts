@@ -14,7 +14,7 @@ export function lwsMediaUrl(id: string): URL | null {
 }
 
 export async function writeLwsMedia(url: URL, method: 'PUT' | 'DELETE', data?: Buffer) {
-  const token = process.env.LWS_EDITORIAL_SERVICE_KEY;
+  const token = process.env.LWS_MEDIA_SERVICE_KEY;
   if (!token) throw new Error('Clé de stockage LWS manquante.');
   const response = await fetch(url, {
     method,

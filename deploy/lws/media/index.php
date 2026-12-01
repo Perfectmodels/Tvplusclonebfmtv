@@ -10,9 +10,15 @@ if (PHP_SAPI !== 'cli' && (!is_string($id) || !preg_match('/\A[0-9a-f]{8}(?:-[0-
 }
 
 try {
-    require_once dirname(__DIR__, 2) . '/tvplus-media-db.php';
-    $config = tvplusApiConfig(dirname(__DIR__, 2) . '/tvplus-v3-private.php');
-    $pdo = tvplusApiPdo($config);
+    $config = require dirname(__DIR__, 2) . '/tvplus-media-private.php';
+    if (!is_array($config) || empty($config['service_key'])) {
+        throw new RuntimeException('Private media configuration unavailable');
+    }
+    $pdo = new PDO('mysql:host=localhost;dbname=' . $config['database'] . ';charset=utf8mb4',
+        $config['user'], $config['password'], [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
 
     if (PHP_SAPI === 'cli') {
         if (($argv[1] ?? '') !== 'install') exit(2);
