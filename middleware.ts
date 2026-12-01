@@ -34,7 +34,8 @@ export async function middleware(request:NextRequest){
       }},
     });
     const result=await Promise.race([
-      db.auth.getUser(),
+      // Refresh cookies here only. Every protected handler independently validates the user.
+      db.auth.getSession(),
       new Promise<never>((_,reject)=>{timer=setTimeout(()=>{active=false;controller.abort();reject(new Error('auth_timeout'));},AUTH_BUDGET_MS);}),
     ]);
     if(result.error&&(!result.error.status||result.error.status>=500||result.error.status===429)){
