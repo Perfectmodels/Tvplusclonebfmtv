@@ -45,3 +45,47 @@ Un bandeau de fil d’actu alimenté par plusieurs flux RSS est affiché sur tou
 ## Suite de développement
 
 Remplacer `lib/data.ts` et `lib/extra.ts` par une API ou un CMS, connecter le lecteur vidéo HLS, ajouter authentification et administration, SEO avancé et cache.
+
+## Application iOS avec Capacitor
+
+TV+ Afrique ouvre le site Next.js dans une WebView iOS. Le serveur Next.js continue
+de servir les pages, les API et l’authentification. Le projet Xcode se trouve dans `ios/App`
+et utilise Swift Package Manager.
+
+Sur Mac, avec Xcode et un simulateur iOS installés, lancez le serveur dans un premier terminal.
+
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
+
+Dans un second terminal, synchronisez et ouvrez le projet.
+
+```sh
+npm run ios:sync:local
+npm run ios:open
+```
+
+Dans Xcode, sélectionnez le schéma **App**, choisissez un simulateur d’iPhone,
+puis cliquez sur **Run**. Laissez le serveur local actif pendant le test.
+
+Pour tester sur un iPhone physique avec le serveur du Mac, connectez les deux
+appareils au même réseau. Lancez Next.js sur l’adresse IP privée du Mac,
+par exemple avec `npm run dev -- --hostname 192.168.1.116`, puis synchronisez
+le projet avec `CAPACITOR_SITE_URL=http://192.168.1.116:3000 npm run ios:sync`.
+Remplacez cette adresse par celle de votre Mac. Sélectionnez ensuite votre
+équipe de signature et l’iPhone physique dans Xcode, puis cliquez sur **Run**.
+
+Vous pouvez aussi synchroniser avec un hébergement HTTPS accessible depuis l’iPhone.
+
+```sh
+CAPACITOR_SITE_URL=https://votre-domaine.example npm run ios:sync
+npm run ios:open
+```
+
+Sans variable, `npm run ios:sync` utilise `https://tvplusv2.vercel.app`.
+Relancez la synchronisation après tout changement d’adresse. L’identifiant iOS
+est `com.tvplusafrique.app`.
+
+Cette configuration utilise `server.url`, que Capacitor destine au développement.
+Une version distribuée doit tenir compte des exigences de fonctionnalité de l’App Store.

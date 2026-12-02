@@ -12,7 +12,10 @@
     "ads:check": "node scripts/check-homepage-ads.mjs",
     "feed:check": "node scripts/check-rss-architecture.mjs",
     "audit:navigation": "node scripts/audit-navigation.mjs",
-    "test:seo": "node --experimental-strip-types --test tests/seo.test.mjs"
+    "test:seo": "node --experimental-strip-types --test tests/seo.test.mjs",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios",
+    "ios:sync:local": "CAPACITOR_SITE_URL=http://127.0.0.1:3000 cap sync ios"
   },
   "dependencies": {
     "@supabase/server": "^1.9.2",
@@ -37,12 +40,15 @@
     "react-easy-crop": "^6.2.5",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/ios": "^8.6.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "@capacitor/cli": "^8.6.2"
   }
 }
