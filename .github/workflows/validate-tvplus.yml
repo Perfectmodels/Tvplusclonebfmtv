@@ -20,6 +20,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node --experimental-strip-types --test tests/control-report.test.mjs
       - run: npm run typecheck
       - run: npm run audit:navigation
       - run: npm run feed:check
