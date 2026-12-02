@@ -18,8 +18,21 @@ export const GET=handleRoute(async()=>{
   if(usesLwsCatalog())return ok(await newsroom<{items:unknown[]}>(actor,'categories.list'));
   const {data,error}=await db.from('categories').select('id,slug,name,description,position,parent_id,hue').order('position').order('name');
   if(error)throw new ApiError('Rubriques indisponibles.',503,'UNAVAILABLE');
-  const counts=await Promise.all((data??[]).map(c=>db.from('articles').select('id',{count:'exact',head:true}).eq('category_id',c.id)));
-  return ok({items:(data??[]).map((c,i)=>({...c,article_count:counts[i]?.count??0}))});
+  // Une seule requête PostgREST : select la colonne 'category_id' avec count:'exact'
+  // retourne le décompte par catégorie (fonctionne comme un GROUP BY).
+  const {data: countData, error: countError} = await db.from('articles').select('category_id', {count: 'exact'});
+  if (countError) throw new ApiError('Impossible de charger les compteurs de rubriques.',503,'UNAVAILABLE');
+  // Construire un map category_id -> count
+  const countMap: Record<string, number> = {};
+  if (countData && Array.isArray(countData)) {
+    ;(countData as any[]).forEach((item: any) => {
+      if (item.category_id) countMap[item.category_id] = item.count ?? 0;
+    });
+  }
+  return ok({items:(data??[]).map((c)=>({
+    ...c,
+    article_count: countMap[c.id] ?? 0
+  }))});
 });
 export const POST=handleRoute(async(request:NextRequest)=>{
   const {actor,db}=await requireV2Api('categories.manage');

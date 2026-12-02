@@ -34,15 +34,15 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<{q?:
 export default async function Home({searchParams}:{searchParams:Promise<{q?:string}>}){
  const {q}=await searchParams;
  // Do not turn a temporary database timeout into an empty homepage.
- const articlePromise=listArticles(q?{search:q,pageSize:30}:{pageSize:120}).catch(async(error)=>{
+ const articlePromise=listArticles(q?{search:q,pageSize:120}:{pageSize:120}).catch(async(error)=>{
   console.warn('[home] article list temporarily unavailable',error instanceof Error?error.message:'unknown');
   if(q)throw error;
   return listArticles({page:1,pageSize:10}).catch(()=>null);
  });
  if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
- const [result,cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
+ const [result,cats,ads,media,programs,episodes,layout,redLine]=await Promise.all([
   articlePromise,
-  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8}).catch(()=>null)
+  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0}))
  ]);
  const articles=result?.items??[];
  const categories=cats.data.length?cats.data:Array.from(new Set(articles.map(a=>a.category)));
@@ -66,7 +66,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   order.splice(0,3,'reels','replays','ligne-rouge');
  }
  const videos=order.filter(id=>!layout.hidden.includes(id)).map(id=>stripMap[id]);
- const latestVideoArticles=videoFeed?.items.length?videoFeed.items:videoArticles;
+ const latestVideoArticles=videoArticles?.length?videoArticles:[];
  const articleVideos={title:'L’actualité en vidéo',href:'/articles-video',emptyMessage:'Aucun article vidéo publié pour le moment.',items:latestVideoArticles.map(s=>({id:s.slug,title:s.title,image:s.image,href:articlePath(s),meta:s.category,source:s.sourceUrl??''}))};
  const reportIndex=videos.findIndex(s=>s.href==='/videos');
  videos.splice(reportIndex<0?videos.length:reportIndex+1,0,articleVideos);

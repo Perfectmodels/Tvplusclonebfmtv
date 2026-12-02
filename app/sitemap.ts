@@ -10,9 +10,10 @@ import { unstable_cache } from 'next/cache';
 // Generate on demand so a temporary database outage cannot block the deployment.
 export const dynamic = 'force-dynamic';
 const PAGE_SIZE = 200;
+const MAX_PAGES = 100; // 100 × 200 = 20 000 > catalogue réel (~12 500), suffit amplement.
 const cachedArticles = unstable_cache(async () => {
   const articles: Awaited<ReturnType<typeof listArticles>>['items'] = [];
-  for (let page = 1; page <= 245; page++) {
+  for (let page = 1; page <= MAX_PAGES; page++) {
     const result = await listArticles({page,pageSize:PAGE_SIZE});
     if (result.source === 'static') throw new Error('Source éditoriale indisponible');
     articles.push(...result.items);
