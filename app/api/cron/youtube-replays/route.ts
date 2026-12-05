@@ -18,13 +18,13 @@ function isAuthorized(request: NextRequest): boolean {
 }
 
 export const GET = handleRoute(async (request: NextRequest) => {
-  if (!process.env.CRON_SECRET) throw new ApiError('Configuration du cron manquante.', 503, 'CONFIG_MISSING');
+  if (!process.env.CRON_SECRET) throw new ApiError('Configuration du cron manquante.', 503, 'UNAVAILABLE');
   if (!isAuthorized(request)) throw new ApiError('Accès non autorisé.', 401, 'UNAUTHORIZED');
   try {
     const result = await syncYouTubeReplays();
     if (result.imported > 0) revalidateTag('public-episodes');
     if (result.defaultShowCreated) revalidateTag('public-programs');
-    return ok({ success: true, ...result });
+    return ok(result);
   } catch (error) {
     console.error('[youtube-replays] Synchronisation échouée:', error instanceof Error ? error.message : 'unknown error');
     throw new ApiError('Synchronisation YouTube indisponible. Vérifiez la configuration, les quotas et la migration des replays.', 503, 'UNAVAILABLE');
