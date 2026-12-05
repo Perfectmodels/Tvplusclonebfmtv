@@ -12,7 +12,8 @@
     "ads:check": "node scripts/check-homepage-ads.mjs",
     "feed:check": "node scripts/check-rss-architecture.mjs",
     "audit:navigation": "node scripts/audit-navigation.mjs",
-    "test:seo": "node --experimental-strip-types --test tests/seo.test.mjs"
+    "test:seo": "node --experimental-strip-types --test tests/seo.test.mjs",
+    "test:youtube": "node --experimental-strip-types --test tests/youtube-replay-sync.test.mjs"
   },
   "dependencies": {
     "@supabase/server": "^1.9.2",
