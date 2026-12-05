@@ -12,7 +12,7 @@ export const POST = handleRoute(async () => {
     const result = await syncYouTubeReplays();
     if (result.imported > 0) revalidateTag('public-episodes');
     if (result.defaultShowCreated) revalidateTag('public-programs');
-    return ok({ success: true, ...result });
+    return ok(result);
   } catch (error) {
     console.error('[youtube-replays] Synchronisation manuelle échouée:', error instanceof Error ? error.message : 'unknown error');
     throw new ApiError('Import YouTube impossible. Vérifiez la configuration, les quotas et la migration des replays.', 503, 'UNAVAILABLE');
