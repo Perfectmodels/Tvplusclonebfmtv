@@ -271,6 +271,16 @@ export const getV2Topics = unstable_cache(async (): Promise<{data: TopicItem[]; 
   })), source: 'supabase' };
 }, ['v2-header-topics'], { revalidate: 120, tags: ['public-articles'] });
 
+const officialShowCovers = new Set([
+  'mid-info-de-la-semaine',
+  'cent-vingt-minutes-d-infos',
+  'parlons-en',
+  'restez-avec-l-actu-du-soir',
+  'info-du-week',
+  'empreinte',
+  'conference-de-rentree-2026-2027',
+]);
+
 export const getV2Programs = unstable_cache(async () => {
   const { data, error } = await client().from('shows')
     .select('id,slug,title,description,tagline,schedule_label,host_name,category_id,cover_media_id,intro_video_url')
@@ -281,11 +291,11 @@ export const getV2Programs = unstable_cache(async () => {
     data: (data ?? []).map((p) => ({
       id: p.id, slug: p.slug, name: p.title, host: p.host_name||'',
       slot: p.schedule_label, category: index.categories.get(p.category_id)?.name ?? 'Émission',
-      image: imageUrl(index.media.get(p.cover_media_id)), description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
+      image: imageUrl(index.media.get(p.cover_media_id)) || (officialShowCovers.has(p.slug) ? '/emissions/covers/' + p.slug + '.webp' : ''), description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
     })),
     source: 'supabase' as const,
   };
-}, ['v2-public-programs'], { revalidate: 300, tags: ['public-programs'] });
+}, ['v2-public-programs-with-covers'], { revalidate: 300, tags: ['public-programs'] });
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';

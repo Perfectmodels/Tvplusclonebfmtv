@@ -14,7 +14,7 @@ import StoryCard from '../components/StoryCard';
 import CategoryNewsCarousel from '../components/CategoryNewsCarousel';
 import HomeMediaStrip from '../components/HomeMediaStrip';
 import RedLineStrip from '../components/RedLineStrip';
-import {listArticles,getCategories,getPrograms,getEpisodes} from '../lib/db/repository';
+import {listArticles,getCategories,getPrograms} from '../lib/db/repository';
 import {readHomeConfig,type HomeBlock} from '../lib/editorial/home-config';
 import {homeMediaCatalog} from '../lib/media/catalog';
 import {listRedLine,type RedLineItem} from '../lib/media/red-line';
@@ -40,9 +40,9 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   return listArticles({page:1,pageSize:10}).catch(()=>null);
  });
  if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
- const [result,cats,ads,media,programs,episodes,layout,redLine,videoFeed]=await Promise.all([
+ const [result,cats,ads,media,programs,layout,redLine,videoFeed]=await Promise.all([
   articlePromise,
-  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8,includeTotal:false}).catch(()=>null)
+  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0})),listArticles({videoOnly:true,pageSize:8,includeTotal:false}).catch(()=>null)
  ]);
  const initialArticles=result?.items??[];
  const categories=cats.data.length?cats.data:Array.from(new Set(initialArticles.map(a=>a.category)));
@@ -58,14 +58,15 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  }))).filter(block=>block.items.length);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));
- const line=programs.data.find(p=>p.slug==='ligne-rouge'||p.name.toLowerCase().trim()==='ligne rouge');
- const replay=()=>episodes.data.filter(e=>(!!e.videoUrl||!!e.legacyPage)&&(!line||e.programId!==line.id)).slice(0,8).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+e.id,meta:e.duration,source:''}));
- const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,replays=replay(),reports=catalog('reportage'),podcasts=catalog('podcast');
- type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[]};
+ const replays=programs.data.filter(program=>program.slug && program.image).map(program=>({
+  id:program.id,title:program.name,image:program.image,href:'/emissions/'+encodeURIComponent(program.slug!),meta:'',source:''
+ }));
+ const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,reports=catalog('reportage'),podcasts=catalog('podcast');
+ type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;showCovers?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[]};
  const stripMap: Record<HomeBlock,Strip>={
   reels:{title:'TV+ Reels',href:'/reels',items:reels,vertical:true,emptyMessage:'Aucun Reel publié pour le moment.'},
   'ligne-rouge':{title:'Ligne Rouge',href:'/ligne-rouge',items:[],redLine:true,redLineItems:lineItems,emptyMessage:'Aucun numéro publié pour le moment.'},
-  replays:{title:'À revoir en replay',href:'/replays',items:replays,emptyMessage:'Aucun replay disponible pour le moment.'},
+  replays:{title:'À revoir en replay',href:'/replay-emissions',items:replays,showCovers:true,emptyMessage:'Les émissions seront bientôt disponibles.'},
   reportages:{title:'Reportages TV+',href:'/videos',items:reports,emptyMessage:'Aucun reportage publié pour le moment.'},
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true,emptyMessage:'Aucun podcast publié pour le moment.'}
  };
@@ -138,7 +139,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">
    {hero?<StoryCard story={hero} variant="hero" eager/>:<p className="empty-state">Les actualités sont temporairement indisponibles. Veuillez actualiser la page.</p>}
-   {featuredReplays&&<HomeMediaStrip id="video-replays" title={stripMap.replays.title} href="/replays" items={replays} emptyMessage={stripMap.replays.emptyMessage}/>}
+   {featuredReplays&&<HomeMediaStrip id="video-replays" title={stripMap.replays.title} href={stripMap.replays.href} items={replays} showCovers emptyMessage={stripMap.replays.emptyMessage}/>}
    <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/>{result?<FilActuFeed items={feed} total={Math.max(0,result.total-excluded.length)} excludeSlugs={excluded}/>:<p role="status">Le fil d’actualité est temporairement indisponible.</p>}</section>
   </div>
   <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense></aside>

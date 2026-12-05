@@ -39,3 +39,25 @@
 .tvplus-chronicle-summary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#5f6f86;font-size:.82rem;line-height:1.4}
 .tvplus-chronicle-row>svg{transition:transform .18s ease,color .18s ease}
 .tvplus-chronicle-row:hover>svg{color:var(--red,#dc0000);transform:translateX(3px)}
+
+/* Show the entire supplied poster, including artwork with a different aspect ratio. */
+.tvplus-media-strip.is-show-covers .tvplus-media-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(148px, 35vw, 216px);
+  grid-template-columns: none;
+  justify-content: start;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.tvplus-media-strip.is-show-covers .tvplus-media-tile { min-width: 0; scroll-snap-align: start; }
+.tvplus-media-strip.is-show-covers .tvplus-media-thumb {
+  aspect-ratio: 1;
+  height: auto;
+  background: #0a1430;
+}
+.tvplus-media-strip.is-show-covers .tvplus-media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
