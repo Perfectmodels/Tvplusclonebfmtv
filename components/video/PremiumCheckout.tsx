@@ -41,7 +41,7 @@ export default function PremiumCheckout({ offer }: { offer?: string }) {
   }, [offer, refresh]);
 
   const plan = data?.plans.find(option => option.slug === slug);
-  const next = '/direct' + (slug ? '?offre=' + encodeURIComponent(slug) : '');
+  const next = '/direct/premium' + (slug ? '?offre=' + encodeURIComponent(slug) : '');
 
   async function purchase() {
     if (lock.current || !plan || !data?.enabled) return;

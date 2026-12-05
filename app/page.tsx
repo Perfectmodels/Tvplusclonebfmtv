@@ -70,7 +70,8 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true,emptyMessage:'Aucun podcast publié pour le moment.'}
  };
  const order=layout.order;
- const videos=order.filter(id=>!layout.hidden.includes(id)).map(id=>stripMap[id]);
+ const featuredReplays=order.find(id=>!layout.hidden.includes(id))==='replays';
+ const videos=order.filter(id=>!layout.hidden.includes(id)&&!(featuredReplays&&id==='replays')).map(id=>stripMap[id]);
  const latestVideoArticles=videoFeed?.items.length?videoFeed.items:videoArticles;
  const articleVideos={title:'L’actualité en vidéo',href:'/articles-video',emptyMessage:'Aucun article vidéo publié pour le moment.',items:latestVideoArticles.map(s=>({id:s.slug,title:s.title,image:s.image,href:articlePath(s),meta:s.category,source:s.sourceUrl??''}))};
  const reportIndex=videos.findIndex(s=>s.href==='/videos');
@@ -137,6 +138,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">
    {hero?<StoryCard story={hero} variant="hero" eager/>:<p className="empty-state">Les actualités sont temporairement indisponibles. Veuillez actualiser la page.</p>}
+   {featuredReplays&&<HomeMediaStrip id="video-replays" title={stripMap.replays.title} href="/replays" items={replays} emptyMessage={stripMap.replays.emptyMessage}/>}
    <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/>{result?<FilActuFeed items={feed} total={Math.max(0,result.total-excluded.length)} excludeSlugs={excluded}/>:<p role="status">Le fil d’actualité est temporairement indisponible.</p>}</section>
   </div>
   <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense></aside>

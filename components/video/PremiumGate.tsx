@@ -9,7 +9,7 @@ export default function PremiumGate({ authenticated, entitled, offer, price }: {
   offer?: string;
   price?: string;
 }) {
-  const next = '/direct' + (offer ? '?offre=' + encodeURIComponent(offer) : '');
+  const next = '/direct/premium' + (offer ? '?offre=' + encodeURIComponent(offer) : '');
   const authQuery = '?next=' + encodeURIComponent(next);
 
   return (
