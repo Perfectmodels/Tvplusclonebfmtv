@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
+      - run: npm run test:youtube
       - run: npm run audit:navigation
       - run: npm run feed:check
       - run: npm run ads:check
