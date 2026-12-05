@@ -4,8 +4,13 @@ import {newsroom, usesLwsCatalog} from '../../../lib/admin-v2/lws';
 export const dynamic='force-dynamic';
 export async function POST(request:NextRequest){
   const origin=request.headers.get('origin');
-  if(!origin||origin!==request.nextUrl.origin)return NextResponse.json({error:'Origine refusée'},{status:403});
-  if((request.headers.get('sec-fetch-site')||'').toLowerCase()==='cross-site')return NextResponse.json({error:'Requête refusée'},{status:403});
+  const fetchSite=(request.headers.get('sec-fetch-site')||'').toLowerCase();
+  if(fetchSite&&fetchSite!=='same-origin'&&fetchSite!=='none')return NextResponse.json({error:'Requête refusée'},{status:403});
+  // Passenger and reverse proxies may expose an internal origin to Next.js.
+  // Keep the browser same-origin guard and accept only explicitly trusted public origins.
+  const trusted=new Set([request.nextUrl.origin,'https://www.tvplusafrique.com','https://tvplusafrique.com','https://v2.tvplusafrique.com']);
+  try{if(process.env.NEXT_PUBLIC_SITE_URL)trusted.add(new URL(process.env.NEXT_PUBLIC_SITE_URL).origin);}catch{}
+  if(!origin||!trusted.has(origin))return NextResponse.json({error:'Origine refusée'},{status:403});
   if(/bot|crawler|spider|preview|facebookexternalhit|whatsapp|googlebot|bingbot/i.test(request.headers.get('user-agent')||''))return new NextResponse(null,{status:204});
   let shortCode='';
   try{const body=await request.json();shortCode=String(body?.shortCode||'');}catch{return NextResponse.json({error:'Requête invalide'},{status:400});}
