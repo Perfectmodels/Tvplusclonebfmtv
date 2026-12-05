@@ -4,7 +4,7 @@ import SproutVideoPicker from '../../../components/admin/SproutVideoPicker';
 import PaginatedList from '../../../components/admin/PaginatedList';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, ExternalLink, Film, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarClock, ExternalLink, Film, Plus, Search, Trash2, Youtube } from 'lucide-react';
 import { parseVideoUrl, videoEmbedUrl } from '../../../lib/video/providers';
 
 type Replay={id:string;show_id:string;title:string;description:string;aired_at:string;duration_seconds:number|null;platform:string|null;external_id:string|null;source_url:string;thumbnail_url:string;publish_at:string|null;status:'draft'|'published'};
@@ -20,7 +20,7 @@ export default function ReplaysV2(){
  const [mode,setMode]=useState<'draft'|'published'|'scheduled'>('draft');
  const [when,setWhen]=useState('');
  const [filter,setFilter]=useState('all'),[query,setQuery]=useState(''),[showFilter,setShowFilter]=useState('');
- const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[syncBusy,setSyncBusy]=useState(false),[loading,setLoading]=useState(true);
  const load=useCallback(async()=>{
   const [a,b]=await Promise.all([fetch('/api/admin-v2/episodes',{cache:'no-store'}),fetch('/api/admin-v2/shows',{cache:'no-store'})]);
   const [e,s]=await Promise.all([a.json(),b.json()]);
@@ -41,6 +41,18 @@ export default function ReplaysV2(){
    reset();await load();setMessage(mode==='scheduled'?'Replay programmé.':'Replay enregistré.');
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
+ async function syncYouTube(){
+  setSyncBusy(true);setError('');setMessage('');
+  try{
+   const r=await fetch('/api/admin-v2/replays/youtube-sync',{method:'POST',headers:{'Content-Type':'application/json'}});
+   const v=await r.json();if(!r.ok)throw Error(v.error?.message||'Synchronisation YouTube impossible.');
+   await load();
+   setMessage(v.data?.imported
+    ? v.data.imported+' nouveau(x) replay(s) importé(s) depuis YouTube.'
+    : 'Synchronisation terminée : aucun nouveau direct terminé à importer.');
+  }catch(e){setError(e instanceof Error?e.message:'Erreur réseau pendant la synchronisation YouTube.')}
+  finally{setSyncBusy(false)}
+ }
  async function remove(id:string){
   if(!window.confirm('Supprimer ce replay de la bibliothèque et du site public ?'))return;
   setBusy(true);setError('');try{
@@ -56,7 +68,12 @@ export default function ReplaysV2(){
  return <div className="v2-regie">
   <header className="v2-head"><div><p className="v2-newsroom-eyebrow">DIFFUSION · VIDÉOTHÈQUE</p>
    <h1 className="v2-title">Replays & programmation</h1><p className="v2-lede">Choisissez une vidéo dans SproutVideo ou renseignez un lien pour préparer sa diffusion.</p></div>
-   <Link href="/replays" target="_blank" className="admin-btn admin-btn-ghost"><ExternalLink size={16}/> Replays publics</Link></header>
+   <div className="v2-actions">
+    <button type="button" className="admin-btn admin-btn-primary" onClick={()=>void syncYouTube()} disabled={syncBusy||busy}>
+     <Youtube size={16}/>{syncBusy?'Synchronisation…':'Synchroniser YouTube'}
+    </button>
+    <Link href="/replays" target="_blank" className="admin-btn admin-btn-ghost"><ExternalLink size={16}/> Replays publics</Link>
+   </div></header>
   <div className="v2-regie-summary"><div className="v2-card"><Film size={21}/><p>Épisodes enregistrés</p><strong>{items.length}</strong></div>
    <div className="v2-card"><Film size={21}/><p>En ligne</p><strong>{items.filter(e=>e.status==='published').length}</strong></div>
    <div className="v2-card"><CalendarClock size={21}/><p>Programmés</p><strong>{planned}</strong></div></div>
