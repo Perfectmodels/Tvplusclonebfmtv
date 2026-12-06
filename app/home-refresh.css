@@ -26,3 +26,12 @@
 .tvplus-home-premium-link:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .tvplus-home-premium-link svg{flex:none}
 @media(max-width:760px){.tvplus-home-premium{padding:16px;gap:12px}.tvplus-home-premium-visual{min-height:80px}}
+
+/* ── Bandeau replays : pastilles émissions (mode program) ── */
+.tvplus-media-strip.is-program{border-top-color:#b7192e}
+.tvplus-media-strip.is-program .tvplus-media-track{grid-auto-columns:minmax(120px,18%)}
+.tvplus-media-tile.is-program-tile .tvplus-media-thumb{background:#07182f;border-radius:6px;overflow:hidden}
+.tvplus-media-tile.is-program-tile .tvplus-media-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .2s ease}
+.tvplus-media-tile.is-program-tile:hover .tvplus-media-thumb img{transform:scale(1.04)}
+.tvplus-media-tile.is-program-tile strong{font-size:.82rem;text-align:center;line-height:1.2}
+@media(max-width:760px){.tvplus-media-strip.is-program .tvplus-media-track{grid-auto-columns:minmax(100px,39%)}}

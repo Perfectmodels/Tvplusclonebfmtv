@@ -12,7 +12,7 @@ import {getHomepageAds} from '../lib/ads/v2';
 import SectionHeading from '../components/SectionHeading';
 import StoryCard from '../components/StoryCard';
 import CategoryNewsCarousel from '../components/CategoryNewsCarousel';
-import HomeMediaStrip from '../components/HomeMediaStrip';
+import HomeMediaStrip,{type StripItem} from '../components/HomeMediaStrip';
 import {listArticles,getCategories,getPrograms,getEpisodes} from '../lib/db/repository';
 import {readHomeConfig,type HomeBlock} from '../lib/editorial/home-config';
 import {homeMediaCatalog} from '../lib/media/catalog';
@@ -37,12 +37,22 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category}));
  const line=programs.data.find(p=>p.slug==='ligne-rouge'||p.name.toLowerCase().trim()==='ligne rouge');
- const replay=(isLine:boolean)=>episodes.data.filter(e=>(!!e.videoUrl||!!e.legacyPage)&&(isLine?!!line&&e.programId===line.id:!line||e.programId!==line.id)).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+e.id,meta:e.duration}));
- const reels=catalog('reel'),lineItems=replay(true),replays=replay(false),reports=catalog('reportage'),podcasts=catalog('podcast');
- const stripMap: Record<HomeBlock,{title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;red?:boolean;audio?:boolean}>={
+ // Bandeau replays : une pastille par émission (programme), pas par épisode.
+ // On dédoublonne par programId et on utilise la couverture + le nom du programme.
+ const replayPrograms=(isLine:boolean)=>{
+  const seen=new Set<string>();
+  return episodes.data
+   .filter(e=>(!!e.videoUrl||!!e.legacyPage)&&(isLine?!!line&&e.programId===line.id:!line||e.programId!==line.id)&&!!e.programId&&!seen.has(e.programId)&&!!seen.add(e.programId))
+   .map(e=>{
+    const prog=programs.data.find(p=>p.id===e.programId);
+    return {id:prog?.id??e.id,title:prog?.name??e.title,image:prog?.image||e.thumbnail,href:prog?.slug?'/emissions/'+prog.slug:'/replays/'+e.id,meta:prog?.slot||''};
+   });
+ };
+ const reels=catalog('reel'),lineItems=replayPrograms(true),replays=replayPrograms(false),reports=catalog('reportage'),podcasts=catalog('podcast');
+ const stripMap: Record<HomeBlock,{title:string;href:string;items:StripItem[];vertical?:boolean;red?:boolean;audio?:boolean;program?:boolean}>={
   reels:{title:'TV+ Reels',href:'/reels',items:reels,vertical:true},
   'ligne-rouge':{title:'Ligne Rouge',href:'/ligne-rouge',items:lineItems,red:true},
-  replays:{title:'À revoir en replay',href:'/replays',items:replays},
+  replays:{title:'À revoir en replay',href:'/replay-emissions',items:replays,vertical:true,program:true},
   reportages:{title:'Reportages TV+',href:'/videos',items:reports},
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true}
  };
