@@ -1,11 +1,11 @@
 import { NextRequest } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { del, put } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { BLOB_MEDIA_BUCKET, getExternalMediaUrl } from '../../../../lib/media-url';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute, ok, created } from '../../../../lib/api/response';
-import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
+import { newsroom } from '../../../../lib/admin-v2/lws';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 
@@ -28,33 +28,20 @@ function asPublic(db:Awaited<ReturnType<typeof requireV2Api>>['db'], item:{
 }
 
 export const GET=handleRoute(async(request:NextRequest)=>{
-  const {actor,db}=await requireV2Api('articles.read_all');
+  const {actor}=await requireV2Api('articles.read_all');
   const params=request.nextUrl.searchParams;
   const page=Math.min(500,Math.max(1,Number(params.get('page'))||1));
   const size=Math.min(60,Math.max(1,Number(params.get('pageSize'))||32));
   const mediaId = params.get('id');
-  if (usesLwsCatalog()) {
-    const result = await newsroom<{items:MysqlMedia[];total:number;page:number;pageSize:number}>(actor,'media.list',{
-      data:{page,pageSize:size,id:mediaId||null},
-    });
-    return ok({items:result.items.map(asMysqlPublic),total:result.total,page:result.page,pageSize:result.pageSize});
-  }
-  if (mediaId) {
-    if (!/^[0-9a-f-]{36}$/i.test(mediaId)) throw new ApiError('Identifiant de média invalide.',400);
-    const {data,error}=await db.from('media')
-      .select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at')
-      .eq('id',mediaId).maybeSingle();
-    if(error)throw new ApiError('Lecture du média impossible.',503,'UNAVAILABLE');
-    return ok({items:data?[asPublic(db,data)]:[],total:data?1:0,page:1,pageSize:1});
-  }
-  const {data,count,error}=await db.from('media').select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at',{count:'exact'})
-    .order('created_at',{ascending:false}).range((page-1)*size,page*size-1);
-  if(error)throw new ApiError('Médiathèque indisponible.',503,'UNAVAILABLE');
-  return ok({items:(data??[]).map(item=>asPublic(db,item)),total:count??0,page,pageSize:size});
+  // Lecture toujours depuis MySQL via l'API LWS.
+  const result = await newsroom<{items:MysqlMedia[];total:number;page:number;pageSize:number}>(actor,'media.list',{
+    data:{page,pageSize:size,id:mediaId||null},
+  });
+  return ok({items:result.items.map(asMysqlPublic),total:result.total,page:result.page,pageSize:result.pageSize});
 });
 
 export const POST=handleRoute(async(request:NextRequest)=>{
-  const {actor,db}=await requireV2Api('media.upload');
+  const {actor}=await requireV2Api('media.upload');
   const form=await request.formData();
   const file=form.get('file');
   let alt=String(form.get('alt')??'').trim().slice(0,240);
@@ -62,8 +49,9 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   const sourceId=String(form.get('source_media_id')??'');
   if(sourceId){
     if(!/^[0-9a-f-]{36}$/i.test(sourceId))throw new ApiError('Média source invalide.',400);
-    const {data:source,error}=await db.from('media').select('alt,credit,caption').eq('id',sourceId).maybeSingle();
-    if(error||!source)throw new ApiError('Média source introuvable.',400);
+    const result = await newsroom<{items:MysqlMedia[];total:number}>(actor,'media.list',{data:{id:sourceId,page:1,pageSize:1}});
+    const source = result.items[0];
+    if(!source)throw new ApiError('Média source introuvable.',400);
     alt=source.alt||alt;credit=source.credit||'';caption=source.caption||'';
   }
   if(!(file instanceof File))throw new ApiError('Fichier manquant.',400);
@@ -81,11 +69,10 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   let processed: Buffer | null = null;
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
-    const source = sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' });
-    const metadata = await source.metadata();
+    const src = sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' });
+    const metadata = await src.metadata();
     if (!metadata.format || !['jpeg','png','webp','avif','gif','tiff','heif','bmp'].includes(metadata.format))
       throw new Error('Invalid image');
-    // Une conversion WebP 1200×630 allège la photo sans stocker les originaux.
     for (const quality of [82, 70, 58, 45]) {
       const output = await sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' })
         .rotate().resize(1200,630,{fit:'cover',position:'attention'})
@@ -94,58 +81,44 @@ export const POST=handleRoute(async(request:NextRequest)=>{
     }
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
+
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!blobToken) {
-    throw new ApiError('Stockage des médias indisponible.', 503, 'UNAVAILABLE');
-  }
+  if (!blobToken) throw new ApiError('Stockage des médias non configuré (BLOB_READ_WRITE_TOKEN manquant).', 503, 'UNAVAILABLE');
 
   const filename = randomUUID() + '.webp';
-  const bucket = BLOB_MEDIA_BUCKET;
-  let path = 'article-covers/' + actor.id + '/' + filename;
-  if (blobToken) {
-    try {
-      const blob = await put('article-covers/' + filename, processed, {
-        access: 'public',
-        token: blobToken,
-        contentType: 'image/webp',
-        cacheControlMaxAge: 31_536_000,
-      });
-      path = blob.url;
-    } catch {
-      throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
-    }
+  let blobUrl: string;
+  try {
+    const blob = await put('article-covers/' + filename, processed, {
+      access: 'public',
+      token: blobToken,
+      contentType: 'image/webp',
+      cacheControlMaxAge: 31_536_000,
+    });
+    blobUrl = blob.url;
+  } catch {
+    throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
   }
-  const mediaUrl = path;
-  if (usesLwsCatalog()) {
-    try {
-      const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
-        original_path:path, media_url:mediaUrl, alt_text:alt,
-        caption, credit, mime_type:'image/webp',
-        size_bytes:processed.length, width_px:1200, height_px:630,
-      }});
-      return created(asMysqlPublic(item));
-    } catch (error) {
-      try {
-        if (blobToken) await del(path, { token: blobToken });
 
-      } catch {
-        console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
-      }
-      throw error;
-    }
-  }
-  const {data,error}=await db.from('media').insert({
-    bucket,path,mime_type:'image/webp',size_bytes:processed.length,
-    width:1200,height:630,alt,caption,credit,uploaded_by:actor.id,
-  }).select('id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at').single();
-  if(error){
+  // Enregistrement de la fiche dans MySQL via l'API LWS.
+  try {
+    const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
+      original_path: 'article-covers/' + actor.id + '/' + filename,
+      media_url: blobUrl,
+      alt_text: alt,
+      caption,
+      credit,
+      mime_type: 'image/webp',
+      size_bytes: processed.length,
+      width_px: 1200,
+      height_px: 630,
+    }});
+    return created(asMysqlPublic(item));
+  } catch (err) {
+    // Nettoyage du blob si l'enregistrement MySQL échoue.
     try {
-      if (blobToken) await del(path, { token: blobToken });
-
-    } catch {
-      console.error('Impossible de nettoyer un média après un échec d’enregistrement.');
-    }
-    throw new ApiError('Image envoyée mais impossible à enregistrer dans la médiathèque.',403,'UNAUTHORIZED');
+      const { del } = await import('@vercel/blob');
+      await del(blobUrl, { token: blobToken });
+    } catch { /* nettoyage best-effort */ }
+    throw err;
   }
-  return created(asPublic(db,data));
 });
