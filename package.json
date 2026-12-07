@@ -18,6 +18,9 @@
     "ios:sync:local": "CAPACITOR_SITE_URL=http://127.0.0.1:3000 cap sync ios"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/ios": "^8.6.2",
+    "@cloudflare/next-on-pages": "^1.13.16",
     "@supabase/server": "^1.9.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
@@ -40,15 +43,13 @@
     "react-easy-crop": "^6.2.5",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
-    "zod": "^4.6.7",
-    "@capacitor/core": "^8.6.2",
-    "@capacitor/ios": "^8.6.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.7.0",
-    "@capacitor/cli": "^8.6.2"
+    "typescript": "^5.7.0"
   }
 }

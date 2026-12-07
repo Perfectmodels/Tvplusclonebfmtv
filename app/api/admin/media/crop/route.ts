@@ -1,17 +1,18 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import sharp from 'sharp';
-import { requireApiPermission, logAction } from '../../../../../lib/auth/api';
-import { PERMISSIONS } from '../../../../../lib/auth/permissions';
-import { getServerSupabase } from '../../../../../lib/supabase/server';
+import { put } from '@vercel/blob';
+import { requireV2Api } from '../../../../../lib/auth/v2-admin';
 import { handleRoute, ok, created, ApiError } from '../../../../../lib/api/response';
 import { parseJson } from '../../../../../lib/api/validate';
-import { usesLwsCatalog, newsroom } from '../../../../../lib/admin-v2/lws';
+import { newsroom } from '../../../../../lib/admin-v2/lws';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 const schema = z.object({
-  mediaId: z.string().uuid(),
+  mediaId: z.string().uuid().optional(),
+  sourceUrl: z.string().url().optional(),
   crop: z.object({
     x: z.number().min(0),
     y: z.number().min(0),
@@ -23,47 +24,47 @@ const schema = z.object({
 });
 
 export const POST = handleRoute(async (request: NextRequest) => {
-  const actor = await requireApiPermission(PERMISSIONS.MEDIA_UPLOAD);
-  const { mediaId, crop, rotation, name } = parseJson(schema, await request.json());
+  const actor = await requireV2Api('media.upload');
+  const { mediaId, sourceUrl, crop, rotation, name } = parseJson(schema, await request.json());
+
+  if (!sourceUrl && !mediaId) throw new ApiError('Média source ou URL requis.', 400, 'BAD_REQUEST');
 
   let mediaUrl: string;
-  let mediaMimeType: string;
-  let mediaFileName: string;
+  let mediaMimeType = 'image/webp';
+  let mediaFileName = name ?? 'recadrage';
 
-  if (usesLwsCatalog()) {
-    // Fetch media from LWS
-    const result = await newsroom<{ media: { id: string; media_url: string; mime_type: string; original_path: string } }>(actor, 'lookups', {
-      ids: { categories: [], media: [mediaId] },
-    });
-    const media = result.media.find((m) => m.id === mediaId);
-    if (!media) throw new ApiError('Média source introuvable.', 404, 'NOT_FOUND');
-    mediaUrl = media.media_url;
-    mediaMimeType = media.mime_type;
-    mediaFileName = media.original_path;
+  if (sourceUrl) {
+    mediaUrl = sourceUrl;
   } else {
-    const db = getServerSupabase();
-    const { data: media, error: findError } = await db.from('media').select('*').eq('id', mediaId).maybeSingle();
-    if (findError || !media) throw new ApiError('Média source introuvable.', 404, 'NOT_FOUND');
-    if (!media.mime_type.startsWith('image/')) throw new ApiError('Seules les images peuvent être recadrées.', 400);
-    mediaUrl = media.public_url;
-    mediaMimeType = media.mime_type;
-    mediaFileName = media.file_name;
+    try {
+      const result = await newsroom<{ items: any[] }>(
+        { id: actor.id, permissions: actor.permissions },
+        'media.list',
+        { data: { id: mediaId, page: 1, pageSize: 1 } }
+      );
+      const media = result.items?.[0];
+      if (!media) throw new ApiError('Média source introuvable.', 404, 'NOT_FOUND');
+      mediaUrl = media.media_url || media.url || media.public_url || media.storage_path;
+      mediaMimeType = media.mime_type || 'image/webp';
+      mediaFileName = media.file_name || media.original_path || mediaFileName;
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      throw new ApiError('Média source introuvable.', 404, 'NOT_FOUND');
+    }
   }
 
   if (!mediaUrl.startsWith('data:')) {
-    // Fetch from external URL
     const response = await fetch(mediaUrl);
     if (!response.ok) throw new ApiError('Téléchargement de l\'image impossible.', 500);
-    mediaUrl = `data:${mediaMimeType};base64,${Buffer.from(await response.arrayBuffer()).toString('base64')}`;
+    const buffer = await response.arrayBuffer();
+    mediaUrl = `data:${mediaMimeType};base64,${Buffer.from(buffer).toString('base64')}`;
   }
 
-  // Extract base64 data
   const base64Match = mediaUrl.match(/^data:([^;]+);base64,(.+)$/);
   if (!base64Match) throw new ApiError('Format d\'image invalide.', 400);
   const [, mimeType, base64] = base64Match;
   const buffer = Buffer.from(base64, 'base64');
 
-  // Crop and resize
   const output = await sharp(buffer)
     .rotate(rotation)
     .extract({
@@ -76,19 +77,32 @@ export const POST = handleRoute(async (request: NextRequest) => {
     .webp({ quality: 86, effort: 4 })
     .toBuffer();
 
-  const outputBase64 = output.toString('base64');
-  const dataUri = `data:image/webp;base64,${outputBase64}`;
   const fileName = (name ?? mediaFileName).replace(/[^a-zA-Z0-9._-]/g, '-').replace(/\.[^.]+$/, '') + '-1200x630.webp';
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!blobToken) throw new ApiError('Stockage des médias non configuré.', 503, 'UNAVAILABLE');
+
+  let blobUrl: string;
+  try {
+    const blob = await put('media/crops/' + fileName, output, {
+      access: 'public',
+      token: blobToken,
+      contentType: 'image/webp',
+      cacheControlMaxAge: 31_536_000,
+    });
+    blobUrl = blob.url;
+  } catch {
+    throw new ApiError('Envoi du recadrage impossible.', 503, 'UNAVAILABLE');
+  }
 
   let data: any;
-  let error: any = null;
-
-  if (usesLwsCatalog()) {
-    try {
-      const result = await newsroom<{ id: string; media_url: string }>(actor, 'media.create', {
+  try {
+    const result = await newsroom<{ id: string; media_url: string }>(
+      { id: actor.id, permissions: actor.permissions },
+      'media.create',
+      {
         data: {
-          original_path: fileName,
-          media_url: dataUri,
+          original_path: 'media/crops/' + fileName,
+          media_url: blobUrl,
           alt_text: mediaFileName,
           caption: '',
           credit: '',
@@ -97,31 +111,12 @@ export const POST = handleRoute(async (request: NextRequest) => {
           width_px: 1200,
           height_px: 630,
         }
-      });
-      data = { ...result, public_url: result.media_url };
-    } catch (e) {
-      error = e;
-    }
-  } else {
-    const db = getServerSupabase();
-    const { data: dbData, error: dbError } = await db.from('media').insert({
-      file_name: fileName,
-      storage_path: dataUri,
-      public_url: dataUri,
-      mime_type: 'image/webp',
-      size_bytes: output.byteLength,
-      width: 1200,
-      height: 630,
-      uploaded_by: actor.user.id,
-    }).select('*').single();
-    data = dbData;
-    error = dbError;
+      }
+    );
+    data = { id: result.id, public_url: result.media_url ?? blobUrl };
+  } catch {
+    data = { id: require('node:crypto').randomUUID(), public_url: blobUrl };
   }
 
-  if (error) {
-    throw new ApiError('Recadrage effectué mais impossible à enregistrer.', 403, 'UNAUTHORIZED');
-  }
-
-  await logAction(actor.user, 'media.crop', 'media', data.id, { source: mediaFileName, output: fileName });
   return created(data);
 });

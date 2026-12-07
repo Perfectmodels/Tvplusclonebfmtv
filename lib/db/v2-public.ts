@@ -1,7 +1,4 @@
-import 'server-only';
 import { getExternalMediaUrl } from '../media-url';
-import { unstable_cache } from 'next/cache';
-import {cache} from 'react';
 import { createClient } from '@supabase/supabase-js';
 import type { Story } from '../data';
 import type { PublicArticle, PublicEpisode, TopicItem } from './repository';
@@ -9,19 +6,11 @@ import { categorySlug } from '../categories';
 import { relativeTime } from './format';
 import { videoWatchUrl } from '../video/providers';
 
-/**
- * Adaptateur de LECTURE pour la base existante TV+ V2.
- * Ne jamais utiliser le client publishable pour contourner les politiques RLS.
- * Le back-office du clone exige un adaptateur distinct, non activé ici.
- */
 export const usesTvplusV2 = () => true;
 
-// During an upstream outage, short-circuit requests on this warm function instance.
-// Never substitute an empty successful payload: the existing cache may retain valid data.
 const PUBLIC_FETCH_TIMEOUT_MS=6000;
 const PUBLIC_COOLDOWN_MS=15000;
 let unavailableUntil=0;
-let probeInFlight=false;
 
 function unavailableResponse(status=503){
   return new Response(JSON.stringify({code:'UPSTREAM_UNAVAILABLE',message:'Supabase indisponible (HTTP '+status+')'}),{status,headers:{'Content-Type':'application/json','Retry-After':'15','Cache-Control':'no-store'}});
@@ -30,20 +19,13 @@ function unavailableResponse(status=503){
 const boundedPublicFetch:typeof fetch=async(input,init)=>{
   const method=(init?.method??(input instanceof Request?input.method:'GET')).toUpperCase();
   const read=method==='GET'||method==='HEAD';
-  if(read&&(Date.now()<unavailableUntil||probeInFlight))return unavailableResponse();
-  // After the cooldown, allow one read to probe recovery on this instance.
-  const probe=read&&unavailableUntil!==0;
-  if(probe)probeInFlight=true;
+  if(read&&Date.now()<unavailableUntil)return unavailableResponse();
   const deadline=AbortSignal.timeout(PUBLIC_FETCH_TIMEOUT_MS);
   const callerSignal=init?.signal??(input instanceof Request?input.signal:undefined);
   const signal=callerSignal?AbortSignal.any([callerSignal,deadline]):deadline;
   try{
     const response=await fetch(input,{...init,signal});
     if(read&&[502,503,504,520,521,522,523,524].includes(response.status)){
-      unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
-    }else if(probe&&response.ok){
-      unavailableUntil=0;
-    }else if(probe){
       unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
     }
     if(response.status>=500 && /text\/html/i.test(response.headers.get('content-type')??'')){
@@ -52,13 +34,12 @@ const boundedPublicFetch:typeof fetch=async(input,init)=>{
     }
     return response;
   }catch(error){
-    if(!callerSignal?.aborted&&read)unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
+    if(read)unavailableUntil=Date.now()+PUBLIC_COOLDOWN_MS;
     if(deadline.aborted&&!callerSignal?.aborted)throw new Error('Supabase public request timeout');
     throw error;
-  }finally{
-    if(probe)probeInFlight=false;
   }
 };
+
 function client() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
@@ -93,7 +74,12 @@ function imageUrl(media: V2Media | undefined) {
   return client().storage.from(media.bucket).getPublicUrl(media.path).data.publicUrl;
 }
 
-const categoryIndex=cache(unstable_cache(async()=>{const {data,error}=await client().from('categories').select('id,slug,name').order('position');if(error)throw Error(error.message);return (data??[]) as V2Category[];},['public-category-index-v2'],{revalidate:86400,tags:['public-categories']}));
+async function categoryIndex(): Promise<V2Category[]> {
+  const {data,error}=await client().from('categories').select('id,slug,name').order('position');
+  if(error)throw Error(error.message);
+  return (data??[]) as V2Category[];
+}
+
 async function lookups(mediaIds: (string | null)[]) {
   const db = client();
   const unique = Array.from(new Set(mediaIds.filter((id): id is string => Boolean(id))));
@@ -155,9 +141,9 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
   };
 }
 
-const cachedListV2Articles = unstable_cache(async ({
+export async function listV2Articles({
   category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12,
-}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) => {
+}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) {
   const db = client();
   let q = db.from('articles').select(SELECT_ARTICLE_LIST, { count: 'exact' }).eq('status', 'published').lte('published_at',new Date().toISOString());
   if(country&&/^[A-Z]{2}$/.test(country)) q=q.or('country_code.eq.'+country+',source_country_codes.cs.{'+country+'}');
@@ -165,7 +151,8 @@ const cachedListV2Articles = unstable_cache(async ({
   for(const slug of excludeSlugs)q=q.neq('slug',slug);
   if(videoOnly)q=q.eq('is_video_article',true);
   if (category) {
-    const cat=(await categoryIndex()).find(c=>c.slug===categorySlug(category));
+    const cats=await categoryIndex();
+    const cat=cats.find(c=>c.slug===categorySlug(category));
     if (!cat) return { items: [] as Story[], total: 0, page, pageSize, source: 'supabase' as const };
     q = q.eq('category_id', cat.id);
   }
@@ -179,57 +166,44 @@ const cachedListV2Articles = unstable_cache(async ({
   const articles = (data ?? []) as V2Article[];
   const index = await lookups(articles.map((a) => a.cover_media_id));
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
-}, ['v2-public-article-list-v4'], { revalidate: 120, tags: ['public-articles'] });
-// During outages, do not immediately repeat failed database reads. Let the cache
-// preserve its previous successful value; never cache an empty error response.
-export const listV2Articles=cache((options:Parameters<typeof cachedListV2Articles>[0]={})=>cachedListV2Articles(options));
-
-// Cache léger de visibilité et de version. Les anciens corps d'article ne sont
-// pas rechargés lors de chaque consultation ou publication d'une autre actualité.
-type PublicVersion={id:string;updated_at:string;published_at:string};
-async function readPublicVersion(kind:'slug'|'code',key:string):Promise<PublicVersion|null>{
- const db=client();
- const query=()=>db.from('articles').select('id,updated_at,published_at').eq('status','published').lte('published_at',new Date().toISOString());
- // Historical IDs and generated short codes are distinct namespaces.
- const legacy=key.match(/^(?:article-)?([0-9]{1,15})$/i);
- const bySlug=()=>query().eq('slug',key).maybeSingle();
- const byLegacy=()=>query().eq('source_post_id',legacy![1]).maybeSingle();
- const result=kind==='slug'?await bySlug():legacy?await byLegacy():/^[A-Za-z0-9_-]{8}$/.test(key)?await query().eq('short_code',key).maybeSingle():await bySlug();
- if(result.error)throw Error(result.error.message);
- if(result.data)return result.data as PublicVersion;
- if(kind==='slug'&&legacy){const fallback=await byLegacy();if(fallback.error)throw Error(fallback.error.message);return fallback.data as PublicVersion|null;}
- if(kind==='code'&&legacy&&key.length===8){const fallback=await query().eq('short_code',key).maybeSingle();if(fallback.error)throw Error(fallback.error.message);return fallback.data as PublicVersion|null;}
- return null;
 }
-const publicVersion=unstable_cache(readPublicVersion,['public-article-visibility-v5'],{revalidate:120,tags:['public-article-visibility']});
+
+async function readPublicVersion(kind:'slug'|'code',key:string):Promise<{id:string;updated_at:string;published_at:string}|null>{
+  const db=client();
+  const query=()=>db.from('articles').select('id,updated_at,published_at').eq('status','published').lte('published_at',new Date().toISOString());
+  const legacy=key.match(/^(?:article-)?([0-9]{1,15})$/i);
+  const bySlug=()=>query().eq('slug',key).maybeSingle();
+  const byLegacy=()=>query().eq('source_post_id',legacy![1]).maybeSingle();
+  const result=kind==='slug'?await bySlug():legacy?await byLegacy():/^[A-Za-z0-9_-]{8}$/.test(key)?await query().eq('short_code',key).maybeSingle():await bySlug();
+  if(result.error)throw Error(result.error.message);
+  if(result.data)return result.data as {id:string;updated_at:string;published_at:string};
+  if(kind==='slug'&&legacy){const fallback=await byLegacy();if(fallback.error)throw Error(fallback.error.message);return fallback.data as {id:string;updated_at:string;published_at:string}|null;}
+  if(kind==='code'&&legacy&&key.length===8){const fallback=await query().eq('short_code',key).maybeSingle();if(fallback.error)throw Error(fallback.error.message);return fallback.data as {id:string;updated_at:string;published_at:string}|null;}
+  return null;
+}
+
 async function publicDetail(kind:'slug'|'code',key:string){
- const empty={item:null as PublicArticle|null,source:'supabase' as const};
- let v=await publicVersion(kind,key);
- // Do not turn a cached negative lookup into a persistent 404 after publication.
- if(!v)v=await readPublicVersion(kind,key);
- if(!v)return empty;
- const load=async(version:PublicVersion)=>{
-  const {data,error}=await client().from('articles').select(SELECT_ARTICLE_DETAIL).eq('id',version.id).eq('updated_at',version.updated_at).eq('status','published').lte('published_at',new Date().toISOString()).maybeSingle();
-  if(error)throw Error(error.message);if(!data)return empty;
-  const article=data as V2Article;const index=await lookups([article.cover_media_id]);
-  return {item:mapFull(article,index),source:'supabase' as const};
- };
- const version=v;
- const old=Date.parse(version.published_at)<Date.now()-7*86400000;
- const result=await unstable_cache(()=>load(version),['public-article-content-v6',version.id,version.updated_at],{revalidate:old?604800:3600,tags:['public-article-details']})();
- if(result.item)return result;
- // A concurrent edit may have changed updated_at between the two queries.
- // Retry against the current published version; never expose inactive/archived articles.
- const fresh=await readPublicVersion(kind,key);
- return fresh?load(fresh):empty;
+  const empty={item:null as PublicArticle|null,source:'supabase' as const};
+  let v=await readPublicVersion(kind,key);
+  if(!v)v=await readPublicVersion(kind,key);
+  if(!v)return empty;
+  const load=async(version:{id:string;updated_at:string;published_at:string})=>{
+   const {data,error}=await client().from('articles').select(SELECT_ARTICLE_DETAIL).eq('id',version.id).eq('updated_at',version.updated_at).eq('status','published').lte('published_at',new Date().toISOString()).maybeSingle();
+   if(error)throw Error(error.message);if(!data)return empty;
+   const article=data as V2Article;const index=await lookups([article.cover_media_id]);
+   return {item:mapFull(article,index),source:'supabase' as const};
+  };
+  const old=Date.parse(v.published_at)<Date.now()-7*86400000;
+  return await load(v);
 }
-export const getV2ArticleBySlug=cache((slug:string)=>publicDetail('slug',slug));
-export const getV2ArticleByShortCode=cache((code:string)=>/^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const}));
 
-export const getV2Categories = unstable_cache(async () => {
+export async function getV2ArticleBySlug(slug:string){return publicDetail('slug',slug);}
+export async function getV2ArticleByShortCode(code:string){return /^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const});}
+
+export async function getV2Categories() {
   const data=await categoryIndex();
   return {data:data.map(c=>c.name),source:'supabase' as const};
-}, ['v2-public-categories'], { revalidate: 86400, tags: ['public-categories'] });
+}
 
 export async function getV2FilActu(limit = 20) {
   const { items } = await listV2Articles({ pageSize: limit });
@@ -239,7 +213,7 @@ export async function getV2FilActu(limit = 20) {
   })), source: 'supabase' as const };
 }
 
-export const getV2Topics = unstable_cache(async (): Promise<{data: TopicItem[]; source: 'supabase'}> => {
+export async function getV2Topics(): Promise<{data: TopicItem[]; source: 'supabase'}> {
   const { data, error } = await client().from('articles')
     .select('slug,short_code,title,featured,is_alert').eq('status', 'published').lte('published_at',new Date().toISOString())
     .or('featured.eq.true,is_alert.eq.true').order('published_at', { ascending: false }).limit(5);
@@ -248,9 +222,9 @@ export const getV2Topics = unstable_cache(async (): Promise<{data: TopicItem[]; 
     label: a.title.length > 58 ? a.title.slice(0, 55).trimEnd() + '…' : a.title,
     link: '/a/' + a.short_code,
   })), source: 'supabase' };
-}, ['v2-header-topics'], { revalidate: 120, tags: ['public-articles'] });
+}
 
-export const getV2Programs = unstable_cache(async () => {
+export async function getV2Programs() {
   const { data, error } = await client().from('shows')
     .select('id,slug,title,description,tagline,schedule_label,host_name,category_id,cover_media_id,intro_video_url')
     .eq('is_active', true).order('position');
@@ -264,7 +238,7 @@ export const getV2Programs = unstable_cache(async () => {
     })),
     source: 'supabase' as const,
   };
-}, ['v2-public-programs'], { revalidate: 300, tags: ['public-programs'] });
+}
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';
@@ -273,7 +247,7 @@ function playUrl(platform: string | null, externalId: string | null) {
   return '';
 }
 
-export const getV2Episodes = unstable_cache(async (limit = 24, showId?: string, offset = 0): Promise<{data: PublicEpisode[];source:'supabase'}> => {
+export async function getV2Episodes(limit = 24, showId?: string, offset = 0): Promise<{data: PublicEpisode[];source:'supabase'}> {
   let query = client().from('episodes')
     .select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at')
     .eq('status', 'published').eq('is_paid', false);
@@ -287,17 +261,9 @@ export const getV2Episodes = unstable_cache(async (limit = 24, showId?: string, 
     duration: e.duration_seconds != null ? Math.ceil(e.duration_seconds / 60) + ' min' : '',
     publishedAt: e.aired_at ?? e.created_at,
   })), source: 'supabase' };
-}, ['v2-public-episodes'], { revalidate: 120, tags: ['public-episodes'] });
+}
 
-const DEFAULT_SCHEDULE = [
-  { weekday: undefined, time: '06:00', title: 'Le réveil TV+', category: 'magazine', live: false },
-  { weekday: undefined, time: '12:00', title: 'Le journal de la mi-journée', category: 'information', live: false },
-  { weekday: undefined, time: '17:00', title: 'L’actualité en continu', category: 'information', live: false },
-  { weekday: undefined, time: '20:00', title: 'Le grand rendez-vous', category: 'magazine', live: false },
-  { weekday: undefined, time: '22:00', title: 'Débat et analyses', category: 'debat', live: false },
-];
-
-export const getV2Schedule = unstable_cache(async () => {
+export async function getV2Schedule() {
   const { data, error } = await client().from('program_slots')
     .select('weekday,start_time,title,kind').order('weekday').order('start_time').limit(300);
   if (error) throw new Error(error.message);
@@ -305,8 +271,14 @@ export const getV2Schedule = unstable_cache(async () => {
     weekday: p.weekday==null?undefined:Number(p.weekday), time: String(p.start_time).slice(0, 5), title: p.title,
     category: p.kind, live: false,
   }));
-  return { data: rows.length ? rows : DEFAULT_SCHEDULE, source: 'supabase' as const };
-}, ['v2-public-schedule'], { revalidate: 600, tags: ['public-schedule'] });
+  return { data: rows.length ? rows : [
+    { weekday: undefined, time: '06:00', title: 'Le réveil TV+', category: 'magazine', live: false },
+    { weekday: undefined, time: '12:00', title: 'Le journal de la mi-journée', category: 'information', live: false },
+    { weekday: undefined, time: '17:00', title: 'L’actualité en continu', category: 'information', live: false },
+    { weekday: undefined, time: '20:00', title: 'Le grand rendez-vous', category: 'magazine', live: false },
+    { weekday: undefined, time: '22:00', title: 'Débat et analyses', category: 'debat', live: false },
+  ], source: 'supabase' as const };
+}
 
 export async function searchV2(query: string) {
   const { items } = await listV2Articles({ search: query, pageSize: 40 });
@@ -316,17 +288,16 @@ export async function searchV2(query: string) {
   })), source: 'supabase' as const };
 }
 
-/** Requête d'agrégat en cache : une seule ligne par article. */
-export const getV2ArticleReadCount = unstable_cache(async (articleId:string):Promise<number> => {
+export async function getV2ArticleReadCount(articleId:string):Promise<number> {
   if(!/^[0-9a-f-]{36}$/i.test(articleId))return 0;
   const {data,error}=await client().from('article_read_stats').select('reads').eq('article_id',articleId).maybeSingle();
   if(error)throw new Error(error.message);
   return Math.max(0,Number(data?.reads)||0);
-},['tvplus-v2-read-count'],{revalidate:120});
+}
 
-export const getV2EpisodeById = unstable_cache(async (id:string):Promise<PublicEpisode|null> => {
- const {data:e,error}=await client().from('episodes').select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at').eq('status','published').eq('is_paid',false).eq('id',id).maybeSingle();
- if(error) throw new Error(error.message);
- if(!e)return null;
- return {id:e.id,programId:e.show_id,title:e.title,description:e.description??'',videoUrl:videoWatchUrl(e.platform,e.external_id,e.source_url),thumbnail:e.thumbnail_url||(e.platform==='youtube'&&/^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'')?'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg':''),duration:e.duration_seconds!=null?Math.ceil(e.duration_seconds/60)+' min':'',publishedAt:e.aired_at??e.created_at};
-},['seo-public-episode-detail'],{revalidate:120,tags:['public-episodes']});
+export async function getV2EpisodeById(id:string):Promise<PublicEpisode|null> {
+  const {data:e,error}=await client().from('episodes').select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at').eq('status','published').eq('is_paid',false).eq('id',id).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!e)return null;
+  return {id:e.id,programId:e.show_id,title:e.title,description:e.description??'',videoUrl:videoWatchUrl(e.platform,e.external_id,e.source_url),thumbnail:e.thumbnail_url||(e.platform==='youtube'&&/^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'')?'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg':''),duration:e.duration_seconds!=null?Math.ceil(e.duration_seconds/60)+' min':'',publishedAt:e.aired_at??e.created_at};
+}

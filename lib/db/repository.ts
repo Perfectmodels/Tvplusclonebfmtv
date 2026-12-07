@@ -1,4 +1,3 @@
-import 'server-only';
 import * as v2 from './v2-public';
 
 import {listCatalog,type MediaKind} from '../media/catalog';

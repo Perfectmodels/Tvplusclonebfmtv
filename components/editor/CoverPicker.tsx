@@ -52,7 +52,7 @@ export default function CoverPicker({ value, onChange }: { value: CoverValue; on
       const response = await fetch('/api/admin/media/crop', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaId: cropSource.id, crop: area, name: cropSource.name }),
+        body: JSON.stringify({ mediaId: cropSource.id, sourceUrl: cropSource.url, crop: area, name: cropSource.name }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body?.error?.message ?? 'Recadrage impossible.');
