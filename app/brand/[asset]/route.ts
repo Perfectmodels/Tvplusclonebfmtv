@@ -5,13 +5,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-static';
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return ['icon-v2.png','social-v2.png','icon-v3.png','social-v3.png'].map(asset => ({asset}));
+  return ['icon-v2.png','social-v2.png','icon-v3.png','social-v3.png','icon-v4.png','social-v4.png'].map(asset => ({asset}));
 }
 
 export async function GET(_request: Request, {params}: {params: Promise<{asset: string}>}) {
   const {asset} = await params;
-  const isSocial = /^social-v[23]\.png$/.test(asset);
-  if (!isSocial && !/^icon-v[23]\.png$/.test(asset)) return new Response(null, {status:404});
+  const isSocial = /^social-v[234]\.png$/.test(asset);
+  if (!isSocial && !/^icon-v[234]\.png$/.test(asset)) return new Response(null, {status:404});
   const source = Buffer.from(officialLogoBase64, 'base64');
   const logo = await sharp(source).resize(isSocial ? 570 : 512, isSocial ? 570 : 512, {
     fit:'contain', background:'#ffffff'
@@ -20,6 +20,6 @@ export async function GET(_request: Request, {params}: {params: Promise<{asset: 
     .composite([{input:logo,gravity:'centre'}]).png().toBuffer() : logo;
   return new Response(new Uint8Array(png), {headers:{
     'Content-Type':'image/png',
-    'Cache-Control':asset.includes('-v3') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
+    'Cache-Control':/-(v3|v4)\.png$/.test(asset) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
   }});
 }

@@ -17,9 +17,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(canonicalSiteUrl()),
   alternates:{types:{'application/rss+xml':'/rss.xml'}},
   applicationName: 'TV+ Afrique',
-  icons:{icon:[{url:'/brand/icon-v3.png',type:'image/png',sizes:'512x512'}],apple:[{url:'/brand/icon-v3.png',sizes:'512x512'}]},
-  openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website',url:canonicalSiteUrl(),images:[{url:'/brand/social-v3.png',width:1200,height:630,alt:'TV+ Afrique — L’actualité du Gabon et de l’Afrique'}] },
-  twitter:{card:'summary_large_image',images:['/brand/social-v3.png']},
+  icons:{icon:[{url:'/brand/icon-v4.png',type:'image/png',sizes:'512x512'}],apple:[{url:'/brand/icon-v4.png',sizes:'512x512'}]},
+  openGraph: { siteName: 'TV+ Afrique', locale: 'fr_GA', type: 'website',url:canonicalSiteUrl(),images:[{url:'/brand/social-v4.png',width:1200,height:630,alt:'TV+ Afrique — L’actualité du Gabon et de l’Afrique'}] },
+  twitter:{card:'summary_large_image',images:['/brand/social-v4.png']},
   title: 'TV+ Afrique — L’actualité du Gabon en continu',
   description:
     'Actualités, décryptages, vidéos au Gabon : politique, société, économie, sport et international sur TV+ Afrique.',
