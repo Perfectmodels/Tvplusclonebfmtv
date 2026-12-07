@@ -7,6 +7,10 @@ const nextConfig:NextConfig={
     // Le typage est vérifié localement ; le serveur mutualisé n'a pas @types/node.
     ignoreBuildErrors:true,
   },
+  eslint:{
+    // Le projet n'embarque pas ESLint en production ; le lint est lancé en CI.
+    ignoreDuringBuilds:true,
+  },
   async redirects(){return [
     {source:'/articles/:id(\\d+)',destination:'/a/:id',permanent:true},
     {source:'/articles/article-:id(\\d+)',destination:'/a/:id',permanent:true},
