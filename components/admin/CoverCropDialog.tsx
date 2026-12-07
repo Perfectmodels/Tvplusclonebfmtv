@@ -14,7 +14,7 @@ export default function CoverCropDialog({source,busy,onClose,onApply}:{source:Cr
  async function apply(){if(!area||!src||processing||busy)return;setProcessing(true);setError('');
  try{const image=new Image();image.src=src;await image.decode();const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=630;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Recadrage indisponible.');
  ctx.fillStyle='#fff';ctx.fillRect(0,0,1200,630);ctx.drawImage(image,area.x,area.y,area.width,area.height,0,0,1200,630);
- let blob:Blob|null=null;for(const q of [.88,.75,.6,.45]){blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',q));if(blob&&blob.size<=1024*1024)break;}
+ let blob:Blob|null=null;for(const q of [.88,.78,.68,.58,.45]){blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',q));if(blob&&blob.size<=300*1024)break;}
  if(!blob||blob.size>1024*1024)throw Error('Impossible de compresser cette image.');
  const file=new File([blob],source.name.replace(/\.[^.]+$/,'')+'-couverture.webp',{type:'image/webp'});
  if(!await onApply(file))setError('Enregistrement du cadrage impossible. Réessayez.');

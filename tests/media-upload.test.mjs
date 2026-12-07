@@ -126,14 +126,15 @@ test('processImage : un buffer aléatoire (non-image) lève une erreur', async (
   await assert.rejects(() => processImage(garbage), /illisible|format/i);
 });
 
-test('Route upload : Vercel Blob + enregistrement MySQL via LWS', () => {
-  const routeSrc = readFileSync(
-    join(ROOT, 'app/api/admin-v2/media/route.ts'), 'utf8'
-  );
-  assert.ok(routeSrc.includes('BLOB_READ_WRITE_TOKEN'), 'La route doit lire BLOB_READ_WRITE_TOKEN');
-  assert.ok(routeSrc.includes("put("), 'La route doit envoyer sur Vercel Blob via put()');
-  assert.ok(routeSrc.includes('media.create'), 'La route doit enregistrer la fiche dans MySQL via LWS');
-  assert.ok(routeSrc.includes('media.list'), 'La route doit lire les médias depuis MySQL via LWS');
+test('Route upload : stockage direct signé et catalogue PostgreSQL', () => {
+  const routeSrc = readFileSync(join(ROOT,'app/api/admin-v2/media/route.ts'),'utf8');
+  const clientSrc = readFileSync(join(ROOT,'lib/media/cover-upload.ts'),'utf8');
+  assert.ok(routeSrc.includes('createSignedUploadUrl'));
+  assert.ok(clientSrc.includes('uploadToSignedUrl'));
+  assert.ok(routeSrc.includes("db.from('media').insert"));
+  assert.ok(routeSrc.includes("requireV2Api('media.upload')"));
+  assert.ok(!routeSrc.includes('newsroom('));
+  assert.ok(!routeSrc.includes('BLOB_READ_WRITE_TOKEN'));
 });
 
 test('getExternalMediaUrl : URL Vercel Blob publique reconnue', async () => {

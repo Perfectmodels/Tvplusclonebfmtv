@@ -12,6 +12,7 @@ import TiptapEditor, { type EditorValue } from '../editor/TiptapEditor';
 import { COUNTRIES, GABON_PROVINCES } from '../../lib/editor/countries';
 import { parseVideoUrl } from '../../lib/video/providers';
 import ArticleSeoTools from './ArticleSeoTools';
+import {uploadCover} from '../../lib/media/cover-upload';
 import CoverCropDialog,{type CropSource} from './CoverCropDialog';
 import { seoDocumentMetrics, seoScore } from '../../lib/seo/score';
 import ReplayEmbed from '../video/ReplayEmbed';
@@ -350,14 +351,7 @@ export default function V2ArticleEditor({
     }
     setError(''); setSuccess(''); setUploading(true);
     try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('alt', cropSource?.alt || form.title || file.name);
-      if(cropSource?.mediaId)body.append('source_media_id',cropSource.mediaId);
-      const response = await fetch('/api/admin-v2/media', { method: 'POST', body, cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? 'Téléversement impossible');
-      const item = result.data as Media;
+      const item = await uploadCover<Media>(file,cropSource?.alt || form.title || file.name,cropSource?.mediaId,true);
       setMedia(current => [item, ...current]);
       setField('cover_media_id', item.id);
       setSuccess('Cadrage appliqué · couverture WebP 1200 × 630 enregistrée.');
