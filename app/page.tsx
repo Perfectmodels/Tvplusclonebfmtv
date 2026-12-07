@@ -124,7 +124,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  const whatsappNumber=(process.env.WHATSAPP_CONTACT_NUMBER?.trim()||process.env.NEXT_PUBLIC_WHATSAPP_CONTACT_NUMBER?.trim()||'24177507950').trim().replace(/[+\s().-]/g,'');
  const whatsappHref=/^[1-9]\d{7,14}$/.test(whatsappNumber)?'https://wa.me/'+whatsappNumber+'?text='+encodeURIComponent('Bonjour TV+ Afrique, je souhaite contacter la rédaction.'):null;
  const base=await getSiteUrl();
- const organization={'@context':'https://schema.org','@type':'NewsMediaOrganization','name':'TV+ Afrique','url':base,'logo':'https://tvplusclonebfmtv.vercel.app/brand/icon-v3.png'};
+ const organization={'@context':'https://schema.org','@type':'NewsMediaOrganization','name':'TV+ Afrique','url':base,'logo':`${base}/brand/icon-v3.png`};
  const website={'@context':'https://schema.org','@type':'WebSite','name':'TV+ Afrique','alternateName':'TV Plus Afrique','url':base};
  return <><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify([organization,website]).replace(/</g,'\\u003c')}}/>{alert&&<AlertBar title={alert.title} href={articlePath(alert)} time={alert.time}/>}
  <main className="shell">

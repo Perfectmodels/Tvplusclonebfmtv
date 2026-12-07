@@ -15,7 +15,7 @@ async function answer(question:string){
  const q=question.trim().slice(0,120);
  const recent=/^(?:bonjour|salut|actus?|actualités|dernières actualités|news)$/i.test(q);
  const data=await listArticles(recent?{pageSize:3}:{search:q,pageSize:3});
- const origin=new URL(process.env.NEXT_PUBLIC_SITE_URL||'https://tvplusclonebfmtv.vercel.app');
+ const origin=new URL(process.env.NEXT_PUBLIC_SITE_URL||'https://www.tvplusafrique.com');
  if(origin.protocol!=='https:')throw Error('URL du site invalide');
  if(!data.items.length)return 'Aucun article correspondant. Essayez un nom, un lieu ou un mot-clé plus précis.';
  return 'Voici les articles publiés par TV+ Afrique :\n\n'+data.items.map(a=>a.title+'\n'+new URL(articlePath(a),origin).href).join('\n\n');
