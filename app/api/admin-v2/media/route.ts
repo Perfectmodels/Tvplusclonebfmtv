@@ -14,6 +14,13 @@ const columns='id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,
 const MAX_BYTES=1024*1024;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const bucket='media';
+// Do not expose an accidentally misconfigured privileged credential.
+function browserKey():string{
+ const key=process.env.SUPABASE_PUBLISHABLE_KEY??'';
+ if(key.startsWith('sb_publishable_'))return key;
+ try{const claims=JSON.parse(Buffer.from(key.split('.')[1]??'','base64url').toString('utf8'));if(claims.role==='anon')return key;}catch{}
+ throw new ApiError('Clé publique de stockage non configurée.',503,'UNAVAILABLE');
+}
 function asPublic(db:Db,row:MediaRow){
  return {...row,url:getExternalMediaUrl(row)||db.storage.from(row.bucket).getPublicUrl(row.path).data.publicUrl};
 }
@@ -65,11 +72,12 @@ export const POST=handleRoute(async(request:NextRequest)=>{
    if(input?.action==='prepare'){
      if(input.mime!=='image/webp'||!Number.isInteger(input.size)||input.size<1||input.size>MAX_BYTES)
        throw new ApiError('Image WebP de 1 Mo maximum requise.',400);
+     const publishableKey=browserKey();
      const path='article-covers/'+actor.id+'/'+randomUUID()+'.webp';
      const {data,error}=await db.storage.from(bucket).createSignedUploadUrl(path,{upsert:false});
      if(error||!data)unavailable('Stockage indisponible. Vérifiez les droits média.');
      // Signed credentials are intentionally sent only to the authenticated uploader.
-     return NextResponse.json({success:true,data:{path,signedToken:data.token,url:process.env.SUPABASE_URL,publishableKey:process.env.SUPABASE_PUBLISHABLE_KEY}},{headers:{'Cache-Control':'private, no-store'}});
+     return NextResponse.json({success:true,data:{path,signedToken:data.token,url:process.env.SUPABASE_URL,publishableKey}},{headers:{'Cache-Control':'private, no-store'}});
    }
    if(input?.action==='complete'){
      const path=typeof input.path==='string'?input.path:'';

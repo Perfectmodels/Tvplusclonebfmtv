@@ -143,6 +143,8 @@ function unavailable(request: NextRequest, message = 'Service momentanément ind
 }
 
 function addSecurityHeaders(response: NextResponse, isApi = false) {
+  let storageOrigin = '';
+  try { const url = new URL(process.env.SUPABASE_URL ?? ''); if(url.protocol==='https:'&&!url.username&&!url.password)storageOrigin=' '+url.origin; } catch { /* no external storage configured */ }
   // Content Security Policy
   const csp = [
     "default-src 'self'",
@@ -150,7 +152,7 @@ function addSecurityHeaders(response: NextResponse, isApi = false) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https: blob:",
-    "connect-src 'self' https://www.google-analytics.com https://analytics.google.com",
+    "connect-src 'self' https://www.google-analytics.com https://analytics.google.com"+storageOrigin,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -219,7 +221,7 @@ export async function middleware(request: NextRequest) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   
-  if (url && key && request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('-auth-token'))) {
+  if (!(request.method==='GET' && request.nextUrl.pathname==='/api/public/fil-actu') && url && key && request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('-auth-token'))) {
     const controller = new AbortController();
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -260,7 +262,8 @@ export async function middleware(request: NextRequest) {
     }
   }
   
-  return addSecurityHeaders(response, isApi);
+  // The anonymous feed has its own public cache headers; never override private APIs.
+  return addSecurityHeaders(response, isApi && !(request.method==='GET' && request.nextUrl.pathname==='/api/public/fil-actu'));
 }
 
 export const config = {
