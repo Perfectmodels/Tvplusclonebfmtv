@@ -18,7 +18,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
   const search = (p.get('q') ?? '').trim().slice(0,100);
   const category = p.get('category') ?? '';
   const author = p.get('author') ?? '';
-  const order = p.get('sort') ?? 'updated';
+  const order = p.get('sort') ?? 'published';
   if (usesLwsCatalog()) {
     const result = await newsroom<{items:ArticleAdminRow[];total:number;page:number;pageSize:number}>(actor,'list',{data:{page,search,category,author,sort:order,status:allowedStatuses.includes(status)?status:''}});
     return ok({...result,items:await enrichArticleRowsFromMysql(actor,result.items)});

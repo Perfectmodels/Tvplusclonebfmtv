@@ -6,7 +6,7 @@ export const revalidate = 60;
 const sections = [
   { title: 'L’information', links: [
     ['Accueil', '/'], ['Dernières actualités', '/actualites'], ['Fil info News 24/7', '/news-24-7'], ['Recherche', '/recherche'],
-    ['Direct Premium', '/direct'], ['Reportages', '/videos'], ['Articles vidéo', '/articles-video'], ['Reels', '/reels'],
+    ['Reportages', '/videos'], ['Articles vidéo', '/articles-video'], ['Reels', '/reels'],
   ] },
   { title: 'Les émissions', links: [
     ['Émissions & replays', '/replay-emissions'], ['Tous les replays', '/replays'], ['Ligne Rouge', '/ligne-rouge'], ['Podcasts', '/podcasts'],

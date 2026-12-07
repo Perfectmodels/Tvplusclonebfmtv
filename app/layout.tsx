@@ -5,6 +5,7 @@ import Footer from '../components/Footer';
 import SiteFrame from '../components/SiteFrame';
 import { getCategories } from '../lib/db/repository';
 import { navigationCategories } from '../lib/public-navigation';
+import '../lib/env-validation'; // Validate environment at startup
 import './globals.css';
 import './editorial.css';
 import './replay-embeds.css';
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
   twitter:{card:'summary_large_image',images:['https://tvplusclonebfmtv.vercel.app/brand/social-v3.png']},
   title: 'TV+ Afrique — L’actualité du Gabon en continu',
   description:
-    'Actualités, décryptages, vidéos et direct au Gabon : politique, société, économie, sport et international sur TV+ Afrique.',
+    'Actualités, décryptages, vidéos au Gabon : politique, société, économie, sport et international sur TV+ Afrique.',
 };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {

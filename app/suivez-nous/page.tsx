@@ -3,7 +3,6 @@ import Breadcrumb from '../../components/Breadcrumb';
 
 const entries = [
   { name:'WhatsApp officiel', url:'https://l.tvplusafrique.com/xw7b', detail:'Abonnez-vous à la chaîne WhatsApp de TV+ Afrique.', external:true, icon:'WA' },
-  { name:'Le direct', url:'/direct', detail:'Regarder les émissions en direct sur le site TV+ Afrique.', external:false, icon:'TV' },
   { name:'Replays', url:'/replays', detail:'Voir les émissions déjà diffusées.', external:false, icon:'RP' },
   { name:'Dernières actualités', url:'/actualites', detail:'Retrouver les publications de la rédaction.', external:false, icon:'AC' },
 ] as const;

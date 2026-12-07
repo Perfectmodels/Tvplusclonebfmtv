@@ -1,0 +1,9 @@
+# Security.txt - Responsible Vulnerability Disclosure
+Contact: mailto:security@tvplusafrique.com
+Contact: https://tvplusafrique.com/contacts
+Encryption: https://tvplusafrique.com/.well-known/pgp-key.asc
+Acknowledgments: https://tvplusafrique.com/security/hall-of-fame
+Policy: https://tvplusafrique.com/security/policy
+Preferred-Languages: fr, en
+Canonical: https://tvplusafrique.com/.well-known/security.txt
+Expires: 2027-12-31T23:59:59.000Z

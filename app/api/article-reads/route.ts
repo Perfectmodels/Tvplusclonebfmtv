@@ -9,7 +9,7 @@ export async function POST(request:NextRequest){
   if(/bot|crawler|spider|preview|facebookexternalhit|whatsapp|googlebot|bingbot/i.test(request.headers.get('user-agent')||''))return new NextResponse(null,{status:204});
   let shortCode='';
   try{const body=await request.json();shortCode=String(body?.shortCode||'');}catch{return NextResponse.json({error:'Requête invalide'},{status:400});}
-  if(!/^[A-Za-z0-9_-]{8}$/.test(shortCode))return NextResponse.json({error:'Article invalide'},{status:400});
+  if(!/^[A-Za-z0-9_-]{1,120}$/.test(shortCode))return NextResponse.json({error:'Article invalide'},{status:400});
   if(usesLwsCatalog()){
     try{
       const {reads}=await newsroom<{reads:number}>({id:'public',permissions:[]},'reads.record',{data:{shortCode}});

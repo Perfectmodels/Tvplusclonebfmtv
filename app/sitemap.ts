@@ -35,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const articles = await cachedArticles().catch(() => []);
 
   const staticRoutes = [
-    '', '/actualites', '/rubriques', '/direct', '/videos', '/replay-emissions', '/replays',
+    '', '/actualites', '/rubriques', '/videos', '/replay-emissions', '/replays',
     '/podcasts', '/programme-tv', '/newsletters', '/reels', '/ligne-rouge', '/articles-video',
   ].map((route) => ({
     url: `${base}${route}`,

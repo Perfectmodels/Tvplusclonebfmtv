@@ -100,7 +100,7 @@ export default function AdminLivePage() {
         ))}
       </div>
 
-      <p className="photo-credit"><a href="/direct" target="_blank" rel="noopener noreferrer">Voir le direct public <ExternalLink size={13} /></a></p>
+      <p className="photo-credit">Voir le direct public</p>
     </div>
   );
 }

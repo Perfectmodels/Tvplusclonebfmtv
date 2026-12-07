@@ -1,0 +1,62 @@
+# Security: Block access to sensitive files and folders
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Block .git directory and contents
+    RewriteRule ^\.git(/|$) - [F,L]
+    
+    # Block .env files
+    RewriteRule ^\.env(\.|$) - [F,L]
+    
+    # Block other sensitive files
+    RewriteRule ^\.htaccess$ - [F,L]
+    RewriteRule ^\.htpasswd$ - [F,L]
+    RewriteRule ^\.npmrc$ - [F,L]
+    RewriteRule ^\.gitignore$ - [F,L]
+    RewriteRule ^\.gitattributes$ - [F,L]
+    RewriteRule ^\.gitmodules$ - [F,L]
+    RewriteRule ^\.github(/|$) - [F,L]
+    RewriteRule ^\.vscode(/|$) - [F,L]
+    RewriteRule ^\.idea(/|$) - [F,L]
+    RewriteRule ^docker-compose\.ya?ml$ - [F,L]
+    RewriteRule ^Dockerfile - [F,L]
+    RewriteRule ^package(-lock)?\.json$ - [F,L]
+    RewriteRule ^yarn\.lock$ - [F,L]
+    RewriteRule ^pnpm-lock\.yaml$ - [F,L]
+    RewriteRule ^server\.ts$ - [F,L]
+    RewriteRule ^next\.config - [F,L]
+    RewriteRule ^tsconfig\.json$ - [F,L]
+    RewriteRule ^\.eslint - [F,L]
+    RewriteRule ^\.prettier - [F,L]
+    
+    # Block access to node_modules, .next (except static assets)
+    RewriteRule ^node_modules(/|$) - [F,L]
+    RewriteRule ^\.next(/|$) - [F,L]
+</IfModule>
+
+# Additional protection for Apache
+<FilesMatch "^\.(git|env|htaccess|htpasswd|npmrc|gitignore|gitattributes|gitmodules)">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^(package(-lock)?|yarn\.lock|pnpm-lock\.yaml|Dockerfile|docker-compose\.ya?ml|server\.ts|next\.config|tsconfig\.json|\.eslint|\.prettier)">
+    Require all denied
+</FilesMatch>
+
+# Security headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    Header always unset Server
+    Header always unset X-Powered-By
+</IfModule>
+
+# Prevent directory listing
+Options -Indexes
+
+# Disable server signature
+ServerSignature Off

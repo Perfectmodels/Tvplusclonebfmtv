@@ -13,7 +13,7 @@ export default function ApplicationsPage() {
         <div className="newsletter-card">
           <div className="newsletter-card-head"><h2>Application mobile</h2><span className="newsletter-frequency">iOS & Android</span></div>
           <p>
-            Une interface pensée pour le mobile : fil d’actualité, alertes, directs et lecture
+            Une interface pensée pour le mobile : fil d’actualité, alertes et lecture
             confortable des articles.
           </p>
         </div>

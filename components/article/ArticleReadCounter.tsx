@@ -6,8 +6,9 @@ export default function ArticleReadCounter({shortCode,initial}:{shortCode?:strin
   const [reads,setReads]=useState(initial);
   // Incrémentation à chaque affichage de la page article.
   // Keepalive : l'écriture ne bloque pas le rendu de la page.
+  // Utilise la même regex que le routage : 1 à 120 caractères
   useEffect(()=>{
-    if(!shortCode||!/^[A-Za-z0-9_-]{8}$/.test(shortCode))return;
+    if(!shortCode||!/^[A-Za-z0-9_-]{1,120}$/.test(shortCode))return;
     void fetch('/api/article-reads',{
       method:'POST',
       headers:{'Content-Type':'application/json'},

@@ -1,0 +1,28 @@
+# Git attributes for security
+# These files should never be committed to git
+.env export-ignore
+.env.* export-ignore
+*.pem export-ignore
+*.key export-ignore
+*.crt export-ignore
+*.p12 export-ignore
+*.pfx export-ignore
+*.keystore export-ignore
+*.jks export-ignore
+*.cert export-ignore
+
+# Exclude sensitive files from archive exports
+.git export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+.github export-ignore
+.vscode export-ignore
+.idea export-ignore
+*.log export-ignore
+node_modules export-ignore
+.next export-ignore
+dist export-ignore
+build export-ignore
+coverage export-ignore
+*.tar.gz export-ignore
+*.zip export-ignore

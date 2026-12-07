@@ -24,6 +24,38 @@ export default async function ReplaysPage({
     <main className="shell listing-page av-public">
       <Breadcrumb items={[{ label: 'Accueil', href: '/' }, { label: 'Replays' }]} />
       <AvPageHeader current="/replays" title="Replays" description="Retrouvez les émissions de TV+ Afrique à la demande." />
+      
+      {/* Banner des émissions - filtre visuel par cover */}
+      {programs.length > 0 && (
+        <nav className="replay-shows-banner" aria-label="Filtrer par émission">
+          <Link
+            href="/replays"
+            className={`replay-show-cover${!show ? ' is-active' : ''}`}
+            aria-current={!show ? 'true' : 'false'}
+            title="Toutes les émissions"
+          >
+            <span className="replay-show-cover-image">
+              <img src="/logo.png" alt="" loading="lazy" decoding="async" />
+            </span>
+            <span className="replay-show-cover-label">Toutes</span>
+          </Link>
+          {programs.filter((p) => p.slug).map((program) => (
+            <Link
+              key={program.id}
+              href={`/replays?emission=${program.slug}`}
+              className={`replay-show-cover${show?.slug === program.slug ? ' is-active' : ''}`}
+              aria-current={show?.slug === program.slug ? 'true' : 'false'}
+              title={program.name}
+            >
+              <span className="replay-show-cover-image">
+                {program.image && <img src={program.image} alt="" loading="lazy" decoding="async" />}
+              </span>
+              <span className="replay-show-cover-label">{program.name}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+
       <div className="replay-controls">
         {programs.length > 0 && (
           <form action="/replays" className="replay-filter">

@@ -7,7 +7,7 @@ export default function AProposPage() {
       <h1 className="page-title">À propos de TV Plus</h1>
       <p className="page-intro">
         TV Plus est une plateforme d’information en continu dédiée au Gabon et à l’Afrique.
-        Elle propose actualités, reportages, émissions, vidéos et directs.
+        Elle propose actualités, reportages, émissions, vidéos .
       </p>
       <div className="prose-block">
         <h2>Une rédaction centralisée</h2>
