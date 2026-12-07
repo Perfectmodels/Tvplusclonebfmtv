@@ -1,0 +1,33 @@
+name: Cloudflare preview - build verification
+on:
+  push:
+    branches: [migration/cloudflare-workers]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-preview-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Validate R2 helper syntax
+        run: |
+          node --check scripts/migrate-r2-covers.mjs
+          node --check deploy/cloudflare/media/worker.mjs
+      - name: Build Next.js for Cloudflare
+        run: npm run cf:build
+      - name: Verify worker bundle without publishing
+        run: npm run cf:dry-run
+      - name: Summary
+        if: always()
+        run: echo 'Build verification only. No production deployment, DNS change or data transfer.' >> "$GITHUB_STEP_SUMMARY"
