@@ -32,7 +32,16 @@ jobs:
       - run: npm ci
       - name: Build Pages artifact
         env:
-          NEXT_PUBLIC_SITE_URL: https://tvplusafrique.com
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_JWKS_URL: ${{ vars.SUPABASE_JWKS_URL || secrets.SUPABASE_JWKS_URL }}
+          SUPABASE_SCHEMA_MODE: ${{ vars.SUPABASE_SCHEMA_MODE || secrets.SUPABASE_SCHEMA_MODE }}
+          LWS_EDITORIAL_API_URL: ${{ vars.LWS_EDITORIAL_API_URL || secrets.LWS_EDITORIAL_API_URL }}
+          BLOB_STORE_ID: ${{ vars.BLOB_STORE_ID || secrets.BLOB_STORE_ID }}
+          RESTREAM_CLIENT_ID: ${{ vars.RESTREAM_CLIENT_ID || secrets.RESTREAM_CLIENT_ID }}
+          RESTREAM_REDIRECT_URI: ${{ vars.RESTREAM_REDIRECT_URI || secrets.RESTREAM_REDIRECT_URI }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || secrets.NEXT_PUBLIC_SITE_URL || 'https://www.tvplusafrique.com' }}
+          NEXT_TELEMETRY_DISABLED: '1'
         run: npx --no-install @cloudflare/next-on-pages
       - name: Verify server bundle
         run: |
@@ -42,7 +51,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' || vars.CF_PAGES_AUTO_DEPLOY == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: '6525a892e5fdf9b945b67c65e96a4219'
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID || '6525a892e5fdf9b945b67c65e96a4219' }}
           TARGET: ${{ inputs.target || 'production' }}
           AUTO_DEPLOY: ${{ vars.CF_PAGES_AUTO_DEPLOY }}
         run: |

@@ -1,50 +1,12 @@
-name: Deploy to Cloudflare Pages
-
+name: Legacy Pages deployment (retired)
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
-  deploy:
+  redirect:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Next.js
-        run: npm run build
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          SUPABASE_JWKS_URL: ${{ secrets.SUPABASE_JWKS_URL }}
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          SUPABASE_SCHEMA_MODE: ${{ secrets.SUPABASE_SCHEMA_MODE }}
-          LWS_EDITORIAL_API_URL: ${{ secrets.LWS_EDITORIAL_API_URL }}
-          LWS_EDITORIAL_SERVICE_KEY: ${{ secrets.LWS_EDITORIAL_SERVICE_KEY }}
-          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
-          BLOB_STORE_ID: ${{ secrets.BLOB_STORE_ID }}
-          SPROUTVIDEO_API_KEY: ${{ secrets.SPROUTVIDEO_API_KEY }}
-          RESTREAM_CLIENT_ID: ${{ secrets.RESTREAM_CLIENT_ID }}
-          RESTREAM_CLIENT_SECRET: ${{ secrets.RESTREAM_CLIENT_SECRET }}
-          RESTREAM_REDIRECT_URI: ${{ secrets.RESTREAM_REDIRECT_URI }}
-          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
-          NODE_ENV: ${{ secrets.NODE_ENV }}
-          NEXT_TELEMETRY_DISABLED: ${{ secrets.NEXT_TELEMETRY_DISABLED }}
-
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy .next --project-name tvplus-afrique --commit-dirty=true
+      - run: |
+          echo 'Use Cloudflare Pages - TV+ Afrique (cloudflare-pages.yml), starting with preview.'
+          echo 'The legacy direct .next upload is disabled.'
