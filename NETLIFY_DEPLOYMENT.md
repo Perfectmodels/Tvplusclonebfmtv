@@ -1,0 +1,14 @@
+# TV+ Afrique sur Netlify
+
+- Branche de production: main après validation de la PR. Build: `npm run build`, publish: `.next`, Node 22. Adaptateur OpenNext automatique.
+- Configurer SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY dans Netlify pour le build et les fonctions. Reporter toutes les autres variables effectivement requises par l'application depuis la configuration sécurisée existante. Ne pas copier les secrets dans le dépôt.
+- Les nouvelles couvertures admin-v2 passent directement du navigateur vers Supabase Storage (bucket media existant). Compression WebP 1200 × 630, cible 300 Ko, limite 1 Mio, source jusqu'à 15 Mio. La fonction reçoit uniquement des métadonnées et une finalisation authentifiée. Les clients historiques disposent d'un fallback multipart limité.
+- La fiche média est enregistrée dans la même base PostgreSQL que les articles. La publication ne doit déclencher aucun build. Conserver les médias historiques en place, y compris Vercel Blob et LWS.
+- Vérifier les politiques RLS et les plafonds de stockage/bande passante dans Supabase. Les politiques existantes media.upload et media_insert sont nécessaires. Ne pas assouplir RLS. Les couvertures publiques sont servies directement par Storage.
+- Vérifier que les URL historiques du domaine principal /tvplus-media/ restent accessibles après migration DNS, sinon prévoir un hébergement/routage dédié avant bascule. Ne supprimer aucun média.
+- Réduire les Deploy Previews inutiles depuis les réglages Netlify, limiter les déploiements aux changements de code, surveiller les crédits et le trafic dans le tableau de bord. Les limites dépendent des abonnements.
+- Test de recette: connexion journaliste, import image 2/10 Mio, couverture, recadrage, sauvegarde brouillon, publication rédaction en chef, visibilité publique, rechargement médiathèque, image historique, refus utilisateur non autorisé. Contrôler le nombre de requêtes et le cache; vérifier que les fichiers binaires ne passent pas par Netlify lors d'un nouveau téléversement.
+- Le changement ne migre ni les vidéos ni les anciennes routes admin. Vérifier celles-ci séparément avant de les utiliser en production. Les vidéos YouTube doivent rester sur YouTube. Les fichiers orphelins d'un transfert sans finalisation doivent être recensés avant tout nettoyage; ne jamais supprimer automatiquement des médias référencés.
+
+- Le middleware autorise explicitement l'origine Supabase pour les transferts directs et laisse le cache public du fil d'actualité s'appliquer. Les autres API gardent leur cache privé. La clé retournée au navigateur doit être une clé publishable ou anon, jamais service_role.
+- Le compteur de lecture actualise son affichage avec la réponse du serveur et évite une deuxième écriture sur le même montage React. Les limites anti-abus distribuées restent à valider séparément.

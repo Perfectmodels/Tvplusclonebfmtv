@@ -23,3 +23,4 @@ jobs:
       - run: npm run ads:check
       - run: npm run feed:check
       - run: npm run typecheck
+      - run: node --experimental-strip-types --test tests/media-upload.test.mjs
