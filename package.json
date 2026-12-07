@@ -15,7 +15,12 @@
     "test:seo": "node --experimental-strip-types --test tests/seo.test.mjs",
     "ios:sync": "cap sync ios",
     "ios:open": "cap open ios",
-    "ios:sync:local": "CAPACITOR_SITE_URL=http://127.0.0.1:3000 cap sync ios"
+    "ios:sync:local": "CAPACITOR_SITE_URL=http://127.0.0.1:3000 cap sync ios",
+    "cf:setup": "npm install --no-save --package-lock=false @opennextjs/cloudflare@1.20.20 wrangler@4.170.0",
+    "cf:build": "npm run cf:setup && opennextjs-cloudflare build",
+    "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
+    "cf:dry-run": "wrangler deploy --dry-run",
+    "cf:deploy": "opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@supabase/server": "^1.9.2",

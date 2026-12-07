@@ -19,3 +19,9 @@ tvplus-v3-private.php
 
 # Outils de déploiement LWS locaux (contiennent des secrets)
 /deploy/lws/
+
+# Cloudflare Workers — artefacts et secrets locaux
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
