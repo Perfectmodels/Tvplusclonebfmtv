@@ -16,3 +16,6 @@ tvplus-v3-private.php
 .andromity/
 .env.*
 !.env.example
+
+# Outils de déploiement LWS locaux (contiennent des secrets)
+/deploy/lws/
