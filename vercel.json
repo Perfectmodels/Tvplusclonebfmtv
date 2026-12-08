@@ -9,7 +9,8 @@
       "fix/performance-scale": false,
       "fix/article-studio-final-step": false,
       "fix/article-pastille-editor": false,
-      "fix/replay-short-links": false
+      "fix/replay-short-links": false,
+      "fix/replay-watch-experience": false
     }
   },
   "regions": [
