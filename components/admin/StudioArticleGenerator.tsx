@@ -5,7 +5,7 @@ import {captionText,captionProposalSchema,proposalSchema,type StudioState,type P
 import './studio-article-generator.css';
 type Props={state:StudioState;onChange:(s:StudioState)=>void;title:string;text:string;keywords:string;category:string;coverId:string|null;link:string;disabled:boolean;onApply:(p:Proposal)=>void};
 export default function StudioArticleGenerator({state,onChange,title,text,keywords,category,coverId,link,disabled,onApply}:Props){
- const [facts,setFacts]=useState(''),[proposal,setProposal]=useState<Proposal|null>(null),[busy,setBusy]=useState(false),[rendering,setRendering]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[poster,setPoster]=useState<{key:string;url:string}|null>(null);
+ const [facts,setFacts]=useState(''),[proposal,setProposal]=useState<Proposal|null>(null),[proposalSource,setProposalSource]=useState(''),[busy,setBusy]=useState(false),[rendering,setRendering]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[poster,setPoster]=useState<{key:string;url:string}|null>(null);
  const shortTitle=state.socialTitle||title;
  const rendered=captionText({...state,format:'pastille',caption:'lire'},title,link,keywords);
  const tooLong=[...shortTitle].length>75||shortTitle.trim().split(/\s+/).length>12;
@@ -25,7 +25,7 @@ export default function StudioArticleGenerator({state,onChange,title,text,keywor
    if(latest.current.sourceKey!==sourceKey){setError('Le texte a changé depuis la demande. Relancez la génération.');return;}
    if(mode==='caption'){
     const p=captionProposalSchema.parse(j?.data);update({socialTitle:p.socialTitle,tags:p.hashtags.join(' ')});setMessage('Légende générée à partir de l’article. Relisez avant diffusion.');
-   }else{setProposal(proposalSchema.parse(j?.data));setMessage('Proposition d’article à relire. Le texte original reste inchangé.');}
+   }else{setProposal(proposalSchema.parse(j?.data));setProposalSource(sourceKey);setMessage('Proposition d’article à relire. Le texte original reste inchangé.');}
   }catch(e){setError(e instanceof Error?e.message:'Génération impossible.');}finally{setBusy(false);}
  }
  async function renderPoster(){
@@ -51,7 +51,7 @@ export default function StudioArticleGenerator({state,onChange,title,text,keywor
  <button type="button" className="v2-compose-button secondary" disabled={disabled||busy||rendering||!coverId||!shortTitle.trim()||tooLong} onClick={()=>void renderPoster()}><ImageIcon size={16}/>{rendering?'Création…':'Générer la pastille'}</button>
  {currentPoster&&<><img className="studio-poster-preview" src={currentPoster} alt="Pastille personnalisée TV+ Afrique"/><a className="v2-compose-button secondary" href={currentPoster} download="tvplus-article.png"><Download size={16}/> Enregistrer la pastille PNG</a></>}</div>
  <details><summary>Option : générer ou retravailler l’article avec l’IA</summary><label className="v2-field"><span>Notes factuelles facultatives</span><textarea rows={4} value={facts} maxLength={24000} disabled={disabled||busy} onChange={e=>{setFacts(e.target.value);setProposal(null);}} placeholder="Si vide, le texte de l’article est utilisé."/></label><button type="button" className="v2-compose-button secondary" disabled={disabled||busy} onClick={()=>void generate('article')}>Générer une proposition d’article</button>
- {proposal&&<div className="studio-proposal"><h3>Proposition à valider</h3><strong>{proposal.title}</strong><p>{proposal.excerpt}</p>{proposal.paragraphs.map((p,i)=><div key={i}>{p.heading&&<h4>{p.heading}</h4>}<p>{p.text}</p></div>)}<p>Mots-clés : {proposal.keywords.join(', ')}</p>{proposal.issues.length>0&&<p>À vérifier : {proposal.issues.join(' · ')}</p>}<button type="button" className="v2-compose-button secondary" disabled={disabled} onClick={()=>{if(latest.current.sourceKey!==sourceKey){setError('Le texte a changé. Régénérez la proposition.');return;}if((title||text)&&!window.confirm('Remplacer le titre, le chapeau, le corps et le SEO ?'))return;onApply(proposal);update({socialTitle:proposal.socialTitle,tags:proposal.hashtags.join(' ')});setProposal(null);setMessage('Article généré. Relisez avant publication.');}}>Appliquer la proposition</button></div>}</details>
+ {proposal&&<div className="studio-proposal"><h3>Proposition à valider</h3><strong>{proposal.title}</strong><p>{proposal.excerpt}</p>{proposal.paragraphs.map((p,i)=><div key={i}>{p.heading&&<h4>{p.heading}</h4>}<p>{p.text}</p></div>)}<p>Mots-clés : {proposal.keywords.join(', ')}</p>{proposal.issues.length>0&&<p>À vérifier : {proposal.issues.join(' · ')}</p>}<button type="button" className="v2-compose-button secondary" disabled={disabled} onClick={()=>{if(proposalSource!==sourceKey){setError('Le texte a changé. Régénérez la proposition.');return;}if((title||text)&&!window.confirm('Remplacer le titre, le chapeau, le corps et le SEO ?'))return;onApply(proposal);update({socialTitle:proposal.socialTitle,tags:proposal.hashtags.join(' ')});setProposal(null);setMessage('Article généré. Relisez avant publication.');}}>Appliquer la proposition</button></div>}</details>
  {message&&<p role="status">{message}</p>}{error&&<p className="v2-error" role="alert">{error}</p>}
  </section>;
 }
