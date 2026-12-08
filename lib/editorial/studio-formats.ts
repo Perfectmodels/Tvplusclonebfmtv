@@ -27,11 +27,36 @@ export const proposalSchema=z.object({
  hashtags:z.array(z.string().regex(/^#?[A-Za-z0-9][A-Za-z0-9_]{1,39}$/)).max(8),issues:z.array(z.string().max(400)).max(12),pollOptions:z.array(z.string().trim().min(1).max(110)).max(4)
 });
 export type Proposal=z.infer<typeof proposalSchema>;
-export function captionText(state:StudioState,title:string,link:string,keywords:string){
- const f=captions[0];
- const bold=(s:string)=>[...s].map(ch=>{const n=ch.codePointAt(0)!;return n>=65&&n<=90?String.fromCodePoint(0x1D400+n-65):n>=97&&n<=122?String.fromCodePoint(0x1D41A+n-97):n>=48&&n<=57?String.fromCodePoint(0x1D7CE+n-48):ch;}).join('');
- const tags=[...new Map(['#TVPlusAfrique',f[3],...(state.tags||keywords).split(/[\s,;]+/).map(x=>x.startsWith('#')?x:'#'+x)].filter(x=>/^#[A-Za-z0-9][A-Za-z0-9_]{1,39}$/.test(x)&&/[A-Za-z]/.test(x)).map(x=>[x.toLowerCase(),x])).values()];
- return [f[2],'🔴 '+bold(state.socialTitle||title||'[Titre à compléter]'),...(state.intro?.trim()?[state.intro.trim()]:[]),'📰 𝗟’𝗮𝗿𝘁𝗶𝗰𝗹𝗲 𝗰𝗼𝗺𝗽𝗹𝗲𝘁 👉 '+(link||'[Lien de l’article à ajouter]'),'📲 𝗦𝘂𝗶𝘃𝗲𝘇-𝗻𝗼𝘂𝘀 𝘀𝘂𝗿 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽 https://l.tvplusafrique.com/xw7b',tags.join(' ')].join('\n');
+/** Plain text for Facebook; never copy HTML or tracking parameters. */
+export function normalizeCaptionTags(input:string|string[]):string[]{
+ const tokens=Array.isArray(input)?input:input.split(/[\s,;]+/u);
+ const tags=new Map<string,string>();
+ for(const raw of ['#TVPlusAfrique',...tokens]){
+  const token=raw.trim().normalize('NFC').replace(/^#+/,'');
+  if(!/^[\p{L}\p{N}][\p{L}\p{N}_]{1,39}$/u.test(token)||!/[\p{L}]/u.test(token))continue;
+  const key=token.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr');
+  if(!tags.has(key))tags.set(key,'#'+token);
+ }
+ return [...tags.values()].slice(0,20);
 }
-
-export const captionProposalSchema=z.object({socialTitle:z.string().trim().min(3).max(75).refine(s=>s.split(/\s+/).length<=12&&!s.includes(':')),hashtags:z.array(z.string().regex(/^#?[A-Za-z0-9][A-Za-z0-9_]{1,39}$/)).max(8)});
+export function socialBold(s:string){
+ return [...s].map(ch=>{const n=ch.codePointAt(0)!;return n>=65&&n<=90?String.fromCodePoint(0x1D400+n-65):n>=97&&n<=122?String.fromCodePoint(0x1D41A+n-97):n>=48&&n<=57?String.fromCodePoint(0x1D7CE+n-48):ch;}).join('');
+}
+export function captionText(state:StudioState,title:string,link:string,keywords:string){
+ const tags=normalizeCaptionTags(state.tags||keywords);
+ return [
+ '📺 𝗧𝗩+ | À 𝗹𝗶𝗿𝗲',
+ '🔴 '+socialBold(state.socialTitle||title||'[Titre à compléter]'),
+ '📰 𝗟’𝗮𝗿𝘁𝗶𝗰𝗹𝗲 𝗰𝗼𝗺𝗽𝗹𝗲𝘁 👉 '+(link||'[Lien de l’article à ajouter]'),
+ '📲 𝗦𝘂𝗶𝘃𝗲𝘇-𝗻𝗼𝘂𝘀 𝘀𝘂𝗿 𝗻𝗼𝘀 𝗿é𝘀𝗲𝗮𝘂𝘅 𝘀𝗼𝗰𝗶𝗮𝘂𝘅',
+ '- WhatsApp : https://l.tvplusafrique.com/xw7b',
+ '- TikTok : https://www.tiktok.com/@tv.afrique7',
+ '- Instagram : https://www.instagram.com/tvplusafrique/',
+ '- YouTube : https://www.youtube.com/@TVAfrique-g6f',
+ tags.join(' ')
+ ].join('\n');
+}
+export const captionProposalSchema=z.object({
+ socialTitle:z.string().trim().min(3).max(75).refine(s=>s.split(/\s+/u).length<=12&&!/[:\r\n]/.test(s)),
+ hashtags:z.array(z.string().trim().regex(/^#?[\p{L}\p{N}][\p{L}\p{N}_]{1,39}$/u)).min(10).max(15)
+}).refine(p=>normalizeCaptionTags(p.hashtags).length>=10&&normalizeCaptionTags(p.hashtags).join(' ').length<=500,'Au moins dix hashtags distincts, 500 caractères maximum.');

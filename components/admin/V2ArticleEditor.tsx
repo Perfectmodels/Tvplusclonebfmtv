@@ -549,7 +549,7 @@ export default function V2ArticleEditor({
                     <Copy size={14} /> Copier</button>}
               </div>
             </section>
-            {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} keywords={keywords} category={categoryName} coverId={form.cover_media_id} link={status==='published'&&shortCode?'https://www.tvplusafrique.com/a/'+shortCode:''} disabled={saving||uploading}/>}
+            {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} text={content.text} excerpt={form.excerpt} keywords={keywords} category={categoryName} coverId={form.cover_media_id} link={status==='published'&&shortCode?'https://www.tvplusafrique.com/a/'+shortCode:''} disabled={saving||uploading}/>}
           </div>
 
           <aside className="v2-compose-rail" aria-label="Paramètres et suivi de publication">

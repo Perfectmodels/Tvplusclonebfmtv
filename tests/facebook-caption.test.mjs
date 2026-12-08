@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {captionText,captionProposalSchema,normalizeCaptionTags,defaultStudio} from '../lib/editorial/studio-formats.ts';
+const tags=['Gabon','Libreville','CIMA','Assurances','Régulation','CRCA','Protection','Assurés','Actualité','Economie'];
+test('French hashtags and case/accent variants deduplicated',()=>{assert.deepEqual(normalizeCaptionTags(['#Régulation','#REGULATION','#Gabon']),['#TVPlusAfrique','#Régulation','#Gabon']);});
+test('exact Facebook format, official links and no tracking parameters',()=>{const caption=captionText({...defaultStudio,socialTitle:'Libreville au cœur de la régulation',tags:tags.join(' ')},'Titre','https://www.tvplusafrique.com/a/ypdGJ2Ty','');assert.equal(caption.split('\n').length,9);for(const link of ['https://www.tvplusafrique.com/a/ypdGJ2Ty','https://l.tvplusafrique.com/xw7b','https://www.tiktok.com/@tv.afrique7','https://www.instagram.com/tvplusafrique/','https://www.youtube.com/@TVAfrique-g6f'])assert.ok(caption.includes(link));assert.ok(caption.includes('#Régulation'));assert.ok(!caption.includes('__cft__'));});
+test('Groq must return ten distinct hashtags',()=>{assert.ok(captionProposalSchema.safeParse({socialTitle:'Libreville au cœur de la régulation',hashtags:tags}).success);assert.ok(!captionProposalSchema.safeParse({socialTitle:'Titre court',hashtags:Array(10).fill('Gabon')}).success);});

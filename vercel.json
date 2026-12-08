@@ -10,7 +10,8 @@
       "fix/article-studio-final-step": false,
       "fix/article-pastille-editor": false,
       "fix/replay-short-links": false,
-      "fix/replay-watch-experience": false
+      "fix/replay-watch-experience": false,
+      "fix/facebook-caption-groq": false
     }
   },
   "regions": [
