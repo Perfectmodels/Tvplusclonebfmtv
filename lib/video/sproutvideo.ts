@@ -96,6 +96,7 @@ async function request(path: string, init: RequestInit = {}) {
   }
   if (!response.ok) throw unavailable();
 
+  if(response.status===204)return null;
   const body = await response.json().catch(() => null);
   if (!body) throw unavailable();
   return body as unknown;
@@ -200,15 +201,15 @@ export async function deleteSproutVideo(id: string): Promise<void> {
   await request('/videos/' + encodeURIComponent(id), { method: 'DELETE' });
 }
 
-export async function createSproutUploadToken(): Promise<SproutVideoUploadToken> {
+export async function createSproutUploadToken(kind?: 'replay'|'reel'|'reportage'): Promise<SproutVideoUploadToken> {
   const body = await request('/upload_tokens', {
     method: 'POST',
     body: JSON.stringify({
-      seconds_valid: 3_600,
-      allowed_inputs: ['title'],
+      seconds_valid: 10_800,
+      allowed_inputs: ['source_video','title'],
       // Les vidéos publiées sur le site doivent rester intégrables sans signature.
       preset_values: {
-        privacy: 2,
+        privacy: kind==='replay'?0:2,
         requires_signed_embeds: false,
       },
     }),

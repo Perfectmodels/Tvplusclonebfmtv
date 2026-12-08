@@ -35,6 +35,11 @@ export default function ReplaysV2(){
  async function save(event:React.FormEvent){
   event.preventDefault();setBusy(true);setError('');setMessage('');
   try{
+   const selected=parseVideoUrl(form.source_url);
+   const previous=items.find(x=>x.id===editing);
+   const legacy=previous?.status==='published'&&previous.source_url===form.source_url&&selected?.platform==='youtube';
+   if(form.source_url&&selected?.platform!=='sproutvideo'&&!legacy)throw Error('Choisissez une vidéo SproutVideo.');
+   if(mode!=='draft'&&!selected)throw Error('Téléversez ou choisissez une vidéo prête avant publication.');
    const p={...form,publish_at:mode==='scheduled'?utc(when):null,status:mode==='published'?'published':'draft'};
    if(mode==='scheduled'&&(!when||!utc(when)||Date.parse(utc(when)!)<Date.now()+60_000))throw Error('Choisissez une date future, heure de Libreville.');
    const r=await fetch('/api/admin-v2/episodes',{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(editing?{...p,id:editing}:p)});
@@ -56,7 +61,7 @@ export default function ReplaysV2(){
  const planned=items.filter(x=>x.status==='draft'&&x.publish_at).length;
  return <div className="v2-regie">
   <header className="v2-head"><div><p className="v2-newsroom-eyebrow">DIFFUSION · VIDÉOTHÈQUE</p>
-   <h1 className="v2-title">Replays & programmation</h1><p className="v2-lede">Choisissez une vidéo dans SproutVideo ou renseignez un lien pour préparer sa diffusion.</p></div>
+   <h1 className="v2-title">Replays & programmation</h1><p className="v2-lede">Nouveaux replays : téléversez directement votre fichier vers SproutVideo ou choisissez une vidéo déjà prête. Les anciens replays YouTube restent consultables.</p></div>
    <Link href="/replays" target="_blank" className="admin-btn admin-btn-ghost"><ExternalLink size={16}/> Replays publics</Link></header>
   <div className="v2-regie-summary"><div className="v2-card"><Film size={21}/><p>Épisodes enregistrés</p><strong>{items.length}</strong></div>
    <div className="v2-card"><Film size={21}/><p>En ligne</p><strong>{items.filter(e=>e.status==='published').length}</strong></div>
@@ -79,17 +84,15 @@ export default function ReplaysV2(){
     <form onSubmit={save}>
      <label className="v2-field"><span>Émission *</span><select required value={form.show_id} onChange={e=>change('show_id',e.target.value)}><option value="">Sélectionner une émission</option>{shows.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
      <label className="v2-field"><span>Titre *</span><input required minLength={3} maxLength={200} value={form.title} onChange={e=>change('title',e.target.value)}/></label>
+     <label className="v2-field"><span>Description de l’épisode</span><textarea maxLength={1600} rows={3} value={form.description} onChange={e=>change('description',e.target.value)}/></label>
      <SproutVideoPicker key={editing ?? 'new'} kind="replay" disabled={busy} onSelect={video => setForm(current => ({
       ...current,
       source_url: video.sourceUrl,
       title: current.title.trim() ? current.title : video.title,
       duration_seconds: video.durationSeconds,
-      thumbnail_url: current.thumbnail_url || video.thumbnailUrl,
+      thumbnail_url: video.thumbnailUrl || current.thumbnail_url,
      }))}/>
-     <details>
-      <summary>Saisir un lien vidéo manuellement</summary>
-      <label className="v2-field"><span>URL de la vidéo</span><input type="url" maxLength={1300} value={form.source_url} onChange={e=>change('source_url',e.target.value)}/></label>
-     </details>
+     <p className="v2-note">{source?.platform==='sproutvideo'?'Vidéo SproutVideo sélectionnée.':source?.platform==='youtube'?'Ancien replay YouTube : choisissez une vidéo SproutVideo pour le remplacer.':'Sélectionnez un fichier, puis attendez la fin de l’encodage. Aucun fichier vidéo ne passe par Vercel.'}</p>
      {embed&&<div className="v2-regie-preview"><iframe src={embed} title="Aperçu du replay" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen; picture-in-picture" style={{width:'100%',aspectRatio:'16/9',border:0}}/></div>}
      <label className="v2-field"><span>Vignette de couverture (URL HTTPS)</span><input type="url" maxLength={1300} value={form.thumbnail_url} onChange={e=>change('thumbnail_url',e.target.value)}/></label>
      <div className="v2-regie-times">

@@ -66,7 +66,7 @@ function addSecurityHeaders(response: NextResponse, isApi = false) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https: blob:",
-    "connect-src 'self' https://www.google-analytics.com https://analytics.google.com",
+    "connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://api.sproutvideo.com",
     "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://videos.sproutvideo.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://geo.dailymotion.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -108,7 +108,7 @@ export async function middleware(request: NextRequest) {
   if(path==='/'&&request.nextUrl.searchParams.has('q')){const dest=new URL('/recherche',request.url);dest.search=request.nextUrl.search;return addSecurityHeaders(NextResponse.redirect(dest,307));}
   // Static assets never consume a visitor's request budget.
   const asset=!isApi&&!/^\/admin(?:-v2)?(?:\/|$)/.test(path)&&/\.(?:webp|avif|svg|ico|woff2?|ttf|jpeg|jpg|png|css|js|mp4|mp3)$/i.test(path);
-  const limits=path==='/api/article-reads'?['views',90] as const:path==='/api/search'?['search',25] as const:path==='/api/admin-v2/articles/generate'||path==='/api/admin-v2/articles/assist'?['ai',12] as const:path==='/api/admin-v2/media'&&!read?['uploads',20] as const:isApi&&!read?['api-write',60] as const:isApi?['api-read',120] as const:['web',180] as const;
+  const limits=path==='/api/article-reads'?['views',90] as const:path==='/api/search'?['search',25] as const:path==='/api/admin-v2/articles/generate'||path==='/api/admin-v2/articles/assist'?['ai',12] as const:path==='/api/admin-v2/sproutvideo/upload-token'&&!read?['video-upload-token',6] as const:path==='/api/admin-v2/media'&&!read?['uploads',20] as const:isApi&&!read?['api-write',60] as const:isApi?['api-read',120] as const:['web',180] as const;
   // Instance-local safety net. Edge WAF provides regional throttling ahead of functions.
   if (!isTrusted&&!asset) {
     const { allowed, retryAfter } = checkRateLimit(ip,limits[0],limits[1]);

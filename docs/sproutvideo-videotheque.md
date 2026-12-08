@@ -27,7 +27,7 @@ curl -sS -H "SproutVideo-Api-Key: $SPROUTVIDEO_API_KEY" \
 Le fichier vidéo ne traverse pas les serveurs Next.js. Le flux est le suivant :
 
 1. Le tableau de bord demande un jeton à usage unique à `POST /api/admin-v2/sproutvideo/upload-token`.
-2. Le serveur crée ce jeton avec l’API SproutVideo. Le jeton est limité dans le temps (1 heure) et n’autorise que le titre.
+2. Le serveur crée ce jeton avec l’API SproutVideo. Le jeton est limité dans le temps (3 heures) et n’autorise que le fichier vidéo et le titre.
 3. Le navigateur envoie le fichier directement à `https://api.sproutvideo.com/v1/videos` avec ce jeton.
 4. Le tableau de bord interroge `GET /api/admin-v2/sproutvideo/:id` jusqu’à ce que la vidéo soit `deployed` (prête), puis l’ajoute à la liste.
 5. Dans un Replay ou un contenu du Studio, la sélection remplit automatiquement le titre, l’URL d’embed, la durée et la vignette.
@@ -65,7 +65,7 @@ Toutes les routes exigent une session du tableau de bord et une permission adapt
 - La clé API reste exclusivement côté serveur.
 - Les jetons de téléversement sont à usage unique et expirent.
 - Les mutations (`POST`, `PATCH`, `DELETE`) vérifient l’origine de la requête (`Origin` / `Sec-Fetch-Site`).
-- Les vidéos créées par ce flux sont préconfigurées en **privé côté SproutVideo mais intégrables publiquement** (`privacy: 2`, `requires_signed_embeds: false`), afin de fonctionner dans les iframes du site sans signature.
+- Les vidéos créées par ce flux sont préconfigurées en **privé sur le site SproutVideo mais intégrable** pour les replays (`privacy: 0`, `requires_signed_embeds: false`), afin de fonctionner dans les iframes du site sans signature.
 - Si le compte SproutVideo impose les embeds signés, la vidéo apparaît comme non intégrable dans la bibliothèque : désactivez cette contrainte dans les réglages SproutVideo ou utilisez une clé/configuration adaptée.
 - Aucune URL arbitraire n’est récupérée par le serveur : seuls les fichiers choisis par un utilisateur authentifié sont envoyés à SproutVideo.
 

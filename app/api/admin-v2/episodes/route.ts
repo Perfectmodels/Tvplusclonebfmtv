@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute,ok,created } from '../../../../lib/api/response';
 import { parseVideoUrl } from '../../../../lib/video/providers';
+import {getSproutVideo} from '../../../../lib/video/sproutvideo';
+import {sproutSelectable} from '../../../../lib/video/sproutvideo-types';
 import { revalidatePath,revalidateTag } from 'next/cache';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
 export const dynamic='force-dynamic';
@@ -17,11 +19,19 @@ const payload=z.object({
   publish_at:z.string().datetime({offset:true}).nullable().optional(),
   status:z.enum(['draft','published']).default('draft'),
 });
-function clean(input:unknown){
+async function clean(input:unknown,previous?:{source_url:string|null;status:string}){
   const p=payload.safeParse(input);
   if(!p.success)throw new ApiError('Champs du replay invalides.',400,'BAD_REQUEST',p.error.flatten());
-  const v=p.data,parsed=parseVideoUrl(v.source_url);
-  if(v.source_url&&!parsed)throw new ApiError('Lien invalide. YouTube, Facebook, TikTok, Vimeo, Dailymotion ou SproutVideo sont acceptés.',400);
+  const v=p.data;let parsed=parseVideoUrl(v.source_url);
+  const unchangedLegacy=!!previous&&previous.status==='published'&&previous.source_url===v.source_url&&parsed?.platform==='youtube';
+  if(v.source_url&&parsed?.platform!=='sproutvideo'&&!unchangedLegacy)throw new ApiError('Les nouveaux replays doivent provenir de SproutVideo. Choisissez ou téléversez une vidéo dans la vidéothèque.',400);
+  if(parsed?.platform==='sproutvideo'){
+   const video=await getSproutVideo(parsed.externalId.split('/')[0]);
+   if(!sproutSelectable(video)||!parseVideoUrl(video.sourceUrl))throw new ApiError('Vidéo non prête ou non intégrable. Attendez la fin du traitement SproutVideo.',400);
+   v.source_url=video.sourceUrl;v.duration_seconds=video.durationSeconds;v.thumbnail_url=v.thumbnail_url||video.thumbnailUrl;
+   parsed=parseVideoUrl(v.source_url);
+  }
+  if(v.source_url&&!parsed)throw new ApiError('Lien SproutVideo invalide. Sélectionnez une vidéo prête dans la vidéothèque.',400);
   if((v.status==='published'||v.publish_at)&&!parsed)throw new ApiError('Un lien vidéo valide est requis pour publier ou programmer.',400);
   if(v.publish_at&&Date.parse(v.publish_at)<Date.now()+60_000&&v.status==='draft')
     throw new ApiError('Programmez au moins une minute dans le futur.',400);
@@ -38,7 +48,7 @@ export const GET=handleRoute(async()=>{
 });
 export const POST=handleRoute(async(request:NextRequest)=>{
  const {actor,db}=await requireV2Api('shows.manage');
- const values=clean(await request.json());
+ const values=await clean(await request.json());
  if(usesLwsCatalog()){const data=await newsroom(actor,'episodes.create',{data:values});revalidateTag('public-episodes');return created(data);}
  const {data,error}=await db.from('episodes').insert(values).select('id,short_code,title').single();
  if(error)throw new ApiError('Création du replay refusée.',403,'UNAUTHORIZED');
@@ -49,8 +59,10 @@ export const PATCH=handleRoute(async(request:NextRequest)=>{
  const input=await request.json();
  const id=z.string().uuid().safeParse(input?.id);
  if(!id.success)throw new ApiError('Identifiant du replay invalide.',400);
- const values=clean(input);
- if(usesLwsCatalog()){const data=await newsroom(actor,'episodes.edit',{id:id.data,data:values});revalidateTag('public-episodes');return ok(data);}
+ if(usesLwsCatalog())throw new ApiError('La modification des replays nécessite le catalogue Supabase.',503,'UNAVAILABLE');
+ const {data:previous,error:readError}=await db.from('episodes').select('source_url,status').eq('id',id.data).maybeSingle();
+ if(readError||!previous)throw new ApiError('Replay introuvable ou accès refusé.',404,'NOT_FOUND');
+ const {is_paid,price_xaf,...values}=await clean(input,previous);
  const {data,error}=await db.from('episodes').update(values).eq('id',id.data).select('id,short_code,title').maybeSingle();
  if(error||!data)throw new ApiError('Modification du replay refusée.',403,'UNAUTHORIZED');
  revalidateTag('public-episodes');revalidatePath('/r/'+data.short_code);revalidatePath('/replays/'+id.data);revalidatePath('/replays');revalidatePath('/videos');return ok(data);

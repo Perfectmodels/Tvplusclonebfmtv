@@ -19,9 +19,9 @@ function sameOrigin(request: NextRequest) {
 
 export const POST = handleRoute(async (request: NextRequest) => {
   if (!sameOrigin(request)) throw new ApiError('Requête refusée.', 403, 'UNAUTHORIZED');
-  rateLimit(request, { prefix: 'sprout-upload-token', limit: 12, windowMs: 60_000 });
+  rateLimit(request, { prefix: 'sprout-upload-token', limit: 6, windowMs: 60_000 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) throw new ApiError('Demande de téléversement invalide.', 400, 'BAD_REQUEST');
   await requireV2AnyApi(sproutPermissions(parsed.data.kind));
-  return ok(await createSproutUploadToken());
+  return ok(await createSproutUploadToken(parsed.data.kind));
 });

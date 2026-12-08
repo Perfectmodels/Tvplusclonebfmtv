@@ -11,7 +11,8 @@
       "fix/article-pastille-editor": false,
       "fix/replay-short-links": false,
       "fix/replay-watch-experience": false,
-      "fix/facebook-caption-groq": false
+      "fix/facebook-caption-groq": false,
+      "fix/sprout-replay-uploads": false
     }
   },
   "regions": [

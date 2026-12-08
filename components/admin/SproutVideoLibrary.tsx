@@ -62,11 +62,13 @@ export default function SproutVideoLibrary({
   onSelect,
   disabled = false,
   compact = false,
+  uploadRequest = 0,
 }: {
   kind?: SproutVideoKind;
   onSelect?: (video: SproutVideo) => void;
   disabled?: boolean;
   compact?: boolean;
+  uploadRequest?: number;
 }) {
   const [data, setData] = useState<SproutVideoPage | null>(null);
   const [page, setPage] = useState(1);
@@ -75,7 +77,7 @@ export default function SproutVideoLibrary({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(uploadRequest>0);
   const [file, setFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -89,6 +91,9 @@ export default function SproutVideoLibrary({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const aliveRef = useRef(true);
   const onSelectRef = useRef(onSelect);
+  const uploadLock=useRef(false);
+  const uploadCanceled=useRef(false);
+  useEffect(()=>{if(uploadRequest>0)setUploadOpen(true);},[uploadRequest]);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -149,7 +154,7 @@ export default function SproutVideoLibrary({
       setError('Ce fichier est vide.');
       return;
     }
-    if (selected.size > 5 * 1024 * 1024 * 1024) {
+    if (selected.size > 5_000_000_000) {
       setError('La vidéo doit peser 5 Go maximum.');
       return;
     }
@@ -165,6 +170,8 @@ export default function SproutVideoLibrary({
       const xhr = new XMLHttpRequest();
       xhrRef.current = xhr;
       xhr.open('POST', 'https://api.sproutvideo.com/v1/videos');
+      xhr.timeout=10_800_000;
+      xhr.ontimeout=()=>reject(new Error('Délai de téléversement dépassé. Vérifiez la vidéothèque avant de réessayer.'));
       xhr.upload.onprogress = event => {
         if (event.lengthComputable && event.total > 0 && aliveRef.current) {
           setUploadProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
@@ -229,11 +236,11 @@ export default function SproutVideoLibrary({
         setProcessing({ id, title, progress: video.progress });
         if (Date.now() - started > 30 * 60 * 1000) {
           setProcessing(null);
-          setError('Le traitement dure plus que prévu. La vidéo apparaîtra dans la vidéothèque dès qu’elle sera prête.');
+          setError('Le traitement dure plus que prévu. Actualisez la vidéothèque ultérieurement ; ne téléversez pas une deuxième fois le même fichier.');
           refresh();
           return;
         }
-        timerRef.current = setTimeout(poll, 4000);
+        timerRef.current = setTimeout(poll, Date.now()-started<120_000?8000:20000);
       } catch (err) {
         if (!aliveRef.current) return;
         if (Date.now() - started > 5 * 60 * 1000) {
@@ -242,14 +249,15 @@ export default function SproutVideoLibrary({
           refresh();
           return;
         }
-        timerRef.current = setTimeout(poll, 6000);
+        timerRef.current = setTimeout(poll, 20000);
       }
     };
     await poll();
   }
 
   async function startUpload() {
-    if (disabled || uploading || !file) return;
+    if (disabled || uploading || processing || !file || uploadLock.current) return;
+    uploadLock.current=true;uploadCanceled.current=false;
     setUploading(true);
     setUploadProgress(0);
     setError('');
@@ -270,6 +278,7 @@ export default function SproutVideoLibrary({
       if (!tokenResponse.ok || !tokenBody?.success || typeof tokenBody.data?.token !== 'string') {
         throw new Error(tokenBody?.error?.message || 'Impossible de préparer le téléversement.');
       }
+      if(uploadCanceled.current||!aliveRef.current)return;
       const title = uploadTitle.trim().slice(0, 200) || fileTitle(file.name);
       const uploaded = await putVideo(tokenBody.data.token, file, title);
       setUploadProgress(100);
@@ -283,14 +292,15 @@ export default function SproutVideoLibrary({
     } finally {
       if (aliveRef.current) setUploading(false);
       xhrRef.current = null;
+      uploadLock.current=false;
     }
   }
 
   function cancelUpload() {
+    uploadCanceled.current=true;
     xhrRef.current?.abort();
-    xhrRef.current = null;
     setUploadProgress(0);
-    setUploading(false);
+    setMessage('Annulation demandée. Vérifiez la vidéothèque si le fichier avait déjà été reçu.');
   }
 
   function startRename(video: SproutVideo) {
@@ -423,7 +433,7 @@ export default function SproutVideoLibrary({
         <button
           type="button"
           className="admin-btn admin-btn-primary"
-          disabled={disabled || uploading}
+          disabled={disabled || uploading || !!processing}
           aria-expanded={uploadOpen}
           onClick={() => setUploadOpen(open => !open)}
         >
@@ -480,7 +490,7 @@ export default function SproutVideoLibrary({
           </div>
           {file && <p className={styles.file}>{file.name} · {formatBytes(file.size)}</p>}
           <div className={styles.uploadActions}>
-            <button type="button" className="admin-btn admin-btn-primary" disabled={!file || uploading || disabled} onClick={() => void startUpload()}>
+            <button type="button" className="admin-btn admin-btn-primary" disabled={!file || uploading || !!processing || disabled} onClick={() => void startUpload()}>
               <Upload size={16} />
               {uploading ? 'Téléversement ' + uploadProgress + ' %' : 'Téléverser vers SproutVideo'}
             </button>
@@ -491,7 +501,7 @@ export default function SproutVideoLibrary({
             )}
           </div>
           {uploading && <progress max={100} value={uploadProgress} aria-label="Progression du téléversement" />}
-          <p className={styles.note}>Envoi direct depuis votre navigateur vers SproutVideo. Formats acceptés selon votre offre, 5 Go maximum.</p>
+          <p className={styles.note}>Envoi direct depuis votre navigateur vers SproutVideo. 5 Go maximum par fichier. Ne fermez pas la page pendant le téléversement. Le traitement vidéo se poursuit chez SproutVideo après réception.</p>
         </div>
       )}
 
