@@ -124,7 +124,8 @@ export default function V2AdminShell({children,role,email,permissions,profile}:{
           <div><span className="v2-topbar-eyebrow">Rédaction TV+ Afrique</span>
             <span className="v2-topbar-title">{currentPage(pathname)}</span></div>
         </div>
-        <div className="v2-user">\n          <NotificationBell />
+        <div className="v2-user">
+          <NotificationBell />
           {permissions.includes('articles.create') && pathname!=='/admin-v2/articles/new' &&
             <Link href="/admin-v2/articles/new" className="v2-topbar-new-article">
               <Plus size={16}/> <span>Rédiger</span></Link>}

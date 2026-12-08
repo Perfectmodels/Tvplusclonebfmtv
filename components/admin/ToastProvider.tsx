@@ -18,7 +18,6 @@ type ContextValue={
 };
 const Context=createContext<ContextValue|null>(null);
 export function useToast(){const value=useContext(Context);if(!value)throw new Error('useToast doit être utilisé dans ToastProvider.');return value;}
-function kindTitle(kind:Kind){return kind==='success'?'Opération réussie':kind==='error'?'Action non effectuée':kind==='warning'?'Attention':'Information';}
 function formatDate(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('fr-FR',{timeZone:'Africa/Libreville',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 export function NotificationBell(){
  const {notifications,unread,connected,markRead}=useToast();
