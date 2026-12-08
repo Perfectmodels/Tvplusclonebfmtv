@@ -45,8 +45,8 @@ const [coverFile,setCoverFile]=useState<File|null>(null),[coverUploading,setCove
    if(!coverFile)return;
    setCoverUploading(true);setCoverError('');setCoverMessage('');
    try{
-    const form=new FormData();form.append('file',coverFile);form.append('alt',form.title||'Couverture de l\'émission');
-    const r=await fetch('/api/admin-v2/media',{method:'POST',body:form,cache:'no-store'});
+    const fd=new FormData();fd.append('file',coverFile);fd.append('alt',form.title||'Couverture de l\'émission');
+    const r=await fetch('/api/admin-v2/media',{method:'POST',body:fd,cache:'no-store'});
     const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Envoi de la couverture refusé');
     const mediaId=j.data?.id;
     if(!mediaId)throw Error('Aucun ID média retourné.');
