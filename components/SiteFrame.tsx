@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import PublicAssistant from './PublicAssistant';
+import {AssistantBriefProvider} from './AssistantBriefContext';
 import BackToTop from './BackToTop';
 import LiveOverlayProvider from './video/LiveOverlayProvider';
 import PodcastPlaybackProvider from './video/PodcastPlaybackProvider';
@@ -25,13 +26,13 @@ export default function SiteFrame({ children, header, footer }: {
   }
 
   return (
-    <LiveOverlayProvider><PodcastPlaybackProvider>
+    <LiveOverlayProvider><PodcastPlaybackProvider><AssistantBriefProvider>
       <a href="#contenu" className="skip-link">Aller au contenu</a>
       {header}
       <div id="contenu">{children}</div>
       {footer}
       <BackToTop />
       <PublicAssistant />
-    </PodcastPlaybackProvider></LiveOverlayProvider>
+    </AssistantBriefProvider></PodcastPlaybackProvider></LiveOverlayProvider>
   );
 }

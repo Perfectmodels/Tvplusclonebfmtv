@@ -15,7 +15,8 @@ function limits() {
 }
 
 function names(actorId: string, scope: 'editorial' | 'public' = 'editorial') {
-  const secret = process.env.AUTH_SESSION_SECRET?.trim();
+  // Public quotas may use a dedicated server secret (or the existing server-only Groq key as a domain-separated HMAC seed). Never expose the seed.
+  const secret = process.env.AUTH_SESSION_SECRET?.trim() || (scope==='public' ? process.env.GROQ_API_KEY?.trim() : undefined);
   if (!process.env.BLOB_READ_WRITE_TOKEN || !secret) throw unavailable();
   const prefix = (scope === 'public' ? 'public-ai-quota/' : 'editorial-ai-quota/') + gabonDate.format(new Date()) + '/';
   const file = (id: string) => prefix + createHmac('sha256', secret).update('ai-quota:' + id).digest('hex') + '.txt';
