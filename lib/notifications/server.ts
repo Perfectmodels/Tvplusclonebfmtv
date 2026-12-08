@@ -18,8 +18,8 @@ export async function recordAdminNotification(input:AdminNoticeInput){
   const user=await getUser();if(!user)return;
   const profile=await getProfile(user);if(!profile?.permissions?.length)return;
   const {error}=await client().from('admin_action_notifications').insert({
-   user_id:user.id,request_id:input.requestId,kind:input.kind,title:input.title,
-   message:input.message,action:input.action,resource:input.resource,href:input.href,
+   user_id:user.id,request_id:input.requestId,kind:input.kind,title:input.title.slice(0,120),
+   message:input.message.slice(0,600),action:input.action.slice(0,80),resource:input.resource.slice(0,80),href:input.href.slice(0,240),
   });
   if(error)throw error;
  }catch(error){
