@@ -1,57 +1,56 @@
 'use client';
-import {useRef,useState} from 'react';
-import {Copy,Sparkles,Image as ImageIcon,Download} from 'lucide-react';
-import {captionText,captionProposalSchema,proposalSchema,type StudioState,type Proposal} from '../../lib/editorial/studio-formats';
+import {useEffect,useRef,useState} from 'react';
+import {Copy,Download,ImagePlus,RotateCcw} from 'lucide-react';
+import {captionText,defaultPastille,type StudioState,type PastilleSettings} from '../../lib/editorial/studio-formats';
+import {drawArticlePastille,loadPastilleLogo,loadPastilleImage,loadPastilleMedia} from '../../lib/editorial/article-pastille';
 import './studio-article-generator.css';
-type Props={state:StudioState;onChange:(s:StudioState)=>void;title:string;text:string;keywords:string;category:string;coverId:string|null;link:string;disabled:boolean;onApply:(p:Proposal)=>void};
-export default function StudioArticleGenerator({state,onChange,title,text,keywords,category,coverId,link,disabled,onApply}:Props){
- const [facts,setFacts]=useState(''),[proposal,setProposal]=useState<Proposal|null>(null),[proposalSource,setProposalSource]=useState(''),[busy,setBusy]=useState(false),[rendering,setRendering]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[poster,setPoster]=useState<{key:string;url:string}|null>(null);
- const shortTitle=state.socialTitle||title;
- const rendered=captionText({...state,format:'pastille',caption:'lire'},title,link,keywords);
- const tooLong=[...shortTitle].length>75||shortTitle.trim().split(/\s+/).length>12;
- const key=JSON.stringify([coverId,shortTitle,category]);
- const sourceKey=JSON.stringify([title,text,facts]);
- const latest=useRef({key,sourceKey});latest.current={key,sourceKey};
- const currentPoster=poster?.key===key?poster.url:null;
+type Props={state:StudioState;onChange:(s:StudioState)=>void;title:string;keywords:string;category:string;coverId:string|null;link:string;disabled:boolean};
+type Media={id:string;url:string;alt?:string};
+function Range({label,value,min,max,step=1,onChange,disabled=false}:{label:string;value:number;min:number;max:number;step?:number;onChange:(n:number)=>void;disabled?:boolean}){return <label className="studio-range"><span>{label}<output>{value}</output></span><input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={e=>onChange(Number(e.target.value))}/></label>;}
+export default function StudioArticleGenerator({state,onChange,title,keywords,category,coverId,link,disabled}:Props){
+ const s=state.pastille??defaultPastille,shortTitle=state.socialTitle||title;
+ const [open,setOpen]=useState(false),[local,setLocal]=useState<File|null>(null),[photo,setPhoto]=useState<HTMLImageElement|null>(null),[logo,setLogo]=useState<HTMLImageElement|null>(null),[photoBusy,setPhotoBusy]=useState(false),[fontReady,setFontReady]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[fontSize,setFontSize]=useState(0),[selected,setSelected]=useState<number|null>(null),[libraryOpen,setLibraryOpen]=useState(false),[library,setLibrary]=useState<Media[]>([]),[page,setPage]=useState(0),[total,setTotal]=useState(0),[libraryBusy,setLibraryBusy]=useState(false);
+ const canvas=useRef<HTMLCanvasElement>(null),libraryRequest=useRef(false);
+ const photoId=s.photoId??coverId;
+ const words=shortTitle.trim().split(/\s+/).filter(Boolean);
+ const ready=!!(open&&logo&&photo&&fontReady&&!photoBusy&&shortTitle.trim()&&fontSize>=23);
  function update(p:Partial<StudioState>){onChange({...state,...p,format:'pastille',caption:'lire'});}
- async function generate(mode:'caption'|'article'){
-  const source=mode==='article'?(facts.trim()||text.trim()):text.trim();
-  if(source.length<80){setError('Rédigez au moins 80 caractères de faits vérifiés.');return;}
-  if(busy||disabled)return;setBusy(true);setProposal(null);setError('');setMessage('');
-  try{
-   const r=await fetch('/api/admin-v2/articles/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,format:'pastille',caption:'lire',facts:source.slice(0,24000),title}),cache:'no-store'});
-   const j=await r.json().catch(()=>null);
-   if(!r.ok)throw Error(j?.error?.message||'Génération indisponible.');
-   if(latest.current.sourceKey!==sourceKey){setError('Le texte a changé depuis la demande. Relancez la génération.');return;}
-   if(mode==='caption'){
-    const p=captionProposalSchema.parse(j?.data);update({socialTitle:p.socialTitle,tags:p.hashtags.join(' ')});setMessage('Légende générée à partir de l’article. Relisez avant diffusion.');
-   }else{setProposal(proposalSchema.parse(j?.data));setProposalSource(sourceKey);setMessage('Proposition d’article à relire. Le texte original reste inchangé.');}
-  }catch(e){setError(e instanceof Error?e.message:'Génération impossible.');}finally{setBusy(false);}
- }
- async function renderPoster(){
-  if(!coverId||!shortTitle.trim()||rendering||disabled)return;
-  setRendering(true);setError('');setMessage('');
-  try{const {renderArticlePastille}=await import('../../lib/editorial/article-pastille');const url=await renderArticlePastille(coverId,shortTitle,category);if(latest.current.key!==key){setError('Le titre ou la couverture a changé. Régénérez la pastille.');return;}setPoster({key,url});setMessage('Pastille prête à enregistrer.');}
-  catch(e){setError(e instanceof Error?e.message:'Pastille indisponible.');}finally{setRendering(false);}
- }
+ function settings(p:Partial<PastilleSettings>){update({pastille:{...s,...p}});}
+ function changeTitle(value:string){setSelected(null);update({socialTitle:value,pastille:{...s,highlights:[],wordSizes:{}}});}
+ useEffect(()=>{if(!open)return;let live=true;loadPastilleLogo().then(x=>{if(live)setLogo(x);}).catch(()=>{if(live)setError('Logo officiel inaccessible.');});Promise.all([document.fonts.load('900 74px Barlow'),document.fonts.load('400 29px Barlow')]).catch(()=>[]).finally(()=>{if(live)setFontReady(true);});return()=>{live=false;};},[open]);
+ useEffect(()=>{if(!open)return;const ctrl=new AbortController();let active=true;setPhoto(null);setError('');if(!local&&!photoId){setPhotoBusy(false);return;}
+ setPhotoBusy(true);let url:string|undefined;
+ const run=local?(url=URL.createObjectURL(local),loadPastilleImage(url)):loadPastilleMedia(photoId!,ctrl.signal);
+ run.then(im=>{if(active)setPhoto(im);}).catch(e=>{if(active&&!ctrl.signal.aborted)setError(e instanceof Error?e.message:'Photo inaccessible.');}).finally(()=>{if(url)URL.revokeObjectURL(url);if(active)setPhotoBusy(false);});
+ return()=>{active=false;ctrl.abort();if(url)URL.revokeObjectURL(url);};},[open,local,photoId]);
+ useEffect(()=>{if(!open||!canvas.current||!logo||!fontReady)return;const frame=requestAnimationFrame(()=>{try{if(canvas.current)setFontSize(drawArticlePastille(canvas.current,photo,logo,shortTitle,category,s));}catch(e){setFontSize(0);setError(e instanceof Error?e.message:'Aperçu indisponible.');}});return()=>cancelAnimationFrame(frame);},[open,photo,logo,fontReady,shortTitle,category,s]);
+ async function loadLibrary(next=1){if(libraryRequest.current)return;libraryRequest.current=true;setLibraryBusy(true);try{const r=await fetch('/api/admin-v2/media?pageSize=18&page='+next,{cache:'no-store'});const j=await r.json();if(!r.ok||!Array.isArray(j.data?.items))throw Error(j.error?.message||'Médiathèque indisponible');setLibrary(x=>Array.from(new Map([...x,...j.data.items as Media[]].map(m=>[m.id,m])).values()));setPage(next);setTotal(j.data.total??0);}catch(e){setError(e instanceof Error?e.message:'Médiathèque indisponible.');}finally{libraryRequest.current=false;setLibraryBusy(false);}}
+ function chooseMedia(id:string|null){setLocal(null);settings({photoId:id,zoom:100,photoX:0,photoY:0,rotation:0});}
+ function chooseLocal(file:File){if(!file.type.startsWith('image/')||file.size>15*1024*1024||!file.size){setError('Choisissez une photo de 15 Mo maximum.');return;}setLocal(file);settings({zoom:100,photoX:0,photoY:0,rotation:0});}
+ async function exportImage(){if(!ready||!canvas.current||!logo||!photo)return;try{const fresh=drawArticlePastille(canvas.current,photo,logo,shortTitle,category,s);if(fresh<23)throw Error('Raccourcissez le titre avant export.');const blob=await new Promise<Blob|null>(resolve=>canvas.current!.toBlob(resolve,'image/png'));if(!blob)throw Error('Export PNG impossible.');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='tvplus-article.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setMessage('Pastille exportée.');}catch(e){setError(e instanceof Error?e.message:'Export impossible.');}}
+ const caption=captionText({...state,format:'pastille',caption:'lire'},title,link,keywords);
  return <section className="v2-card v2-compose-card studio-article-generator" id="article-partage" aria-labelledby="studio-article-title">
- <header className="v2-compose-card-header"><div><span className="v2-compose-number">04 · PRÉPARATION AU PARTAGE</span><h2 id="studio-article-title">Pastille et légende de l’article</h2><p>TV+ Studio · À lire. À préparer une fois le texte et le référencement terminés.</p></div></header>
- <div className="studio-article-format"><img src="/studio-modeles/pastille.webp" alt="Modèle original de pastille article TV+ Studio" loading="lazy" decoding="async"/><div><strong>Modèle officiel · Pastille article</strong><p>Reprend la couverture, la rubrique et le titre court de votre article. Aucun autre format n’est proposé ici.</p></div></div>
- <button type="button" className="v2-compose-button primary" disabled={disabled||busy||text.trim().length<80} onClick={()=>void generate('caption')}><Sparkles size={16}/>{busy?'Génération…':'Générer le titre court et la légende'}</button>
- {text.trim().length<80&&<small>Terminez d’abord la rédaction du contenu.</small>}
- <div className="studio-proposal"><h3>Légende officielle · À lire</h3>
- <label className="v2-field"><span>Titre court indépendant</span><input value={shortTitle} maxLength={300} disabled={disabled||busy} onChange={e=>update({socialTitle:e.target.value})}/></label>
- <label className="v2-field"><span>Introduction facultative</span><textarea rows={2} maxLength={500} value={state.intro||''} disabled={disabled||busy} onChange={e=>update({intro:e.target.value})}/></label>
- <label className="v2-field"><span>Hashtags</span><input value={state.tags||keywords} maxLength={500} disabled={disabled||busy} onChange={e=>update({tags:e.target.value})}/></label>
- {tooLong&&<p role="alert">Titre à raccourcir : 75 caractères et 12 mots maximum.</p>}
- {!link&&<p>Le lien public sera ajouté après la mise en ligne.</p>}
- <label className="v2-field"><span>Aperçu de la légende</span><textarea rows={7} value={rendered} readOnly/></label>
- <button type="button" className="v2-compose-button secondary" disabled={tooLong||!shortTitle.trim()||!link} onClick={async()=>{try{await navigator.clipboard.writeText(rendered);setMessage('Légende copiée.');}catch{setError('Copiez manuellement la légende.');}}}><Copy size={16}/> Copier la légende</button></div>
- <div className="studio-proposal"><h3>Pastille personnalisée</h3>{!coverId&&<p>Choisissez d’abord une couverture dans les paramètres de l’article.</p>}
- <button type="button" className="v2-compose-button secondary" disabled={disabled||busy||rendering||!coverId||!shortTitle.trim()||tooLong} onClick={()=>void renderPoster()}><ImageIcon size={16}/>{rendering?'Création…':'Générer la pastille'}</button>
- {currentPoster&&<><img className="studio-poster-preview" src={currentPoster} alt="Pastille personnalisée TV+ Afrique"/><a className="v2-compose-button secondary" href={currentPoster} download="tvplus-article.png"><Download size={16}/> Enregistrer la pastille PNG</a></>}</div>
- <details><summary>Option : générer ou retravailler l’article avec l’IA</summary><label className="v2-field"><span>Notes factuelles facultatives</span><textarea rows={4} value={facts} maxLength={24000} disabled={disabled||busy} onChange={e=>{setFacts(e.target.value);setProposal(null);}} placeholder="Si vide, le texte de l’article est utilisé."/></label><button type="button" className="v2-compose-button secondary" disabled={disabled||busy} onClick={()=>void generate('article')}>Générer une proposition d’article</button>
- {proposal&&<div className="studio-proposal"><h3>Proposition à valider</h3><strong>{proposal.title}</strong><p>{proposal.excerpt}</p>{proposal.paragraphs.map((p,i)=><div key={i}>{p.heading&&<h4>{p.heading}</h4>}<p>{p.text}</p></div>)}<p>Mots-clés : {proposal.keywords.join(', ')}</p>{proposal.issues.length>0&&<p>À vérifier : {proposal.issues.join(' · ')}</p>}<button type="button" className="v2-compose-button secondary" disabled={disabled} onClick={()=>{if(proposalSource!==sourceKey){setError('Le texte a changé. Régénérez la proposition.');return;}if((title||text)&&!window.confirm('Remplacer le titre, le chapeau, le corps et le SEO ?'))return;onApply(proposal);update({socialTitle:proposal.socialTitle,tags:proposal.hashtags.join(' ')});setProposal(null);setMessage('Article généré. Relisez avant publication.');}}>Appliquer la proposition</button></div>}</details>
+ <header className="v2-compose-card-header"><div><span className="v2-compose-number">04 · PRÉPARATION AU PARTAGE</span><h2 id="studio-article-title">Pastille article · TV+ Studio</h2><p>Composez le visuel réseaux sociaux sans modifier l’article ni sa couverture.</p></div></header>
+ <button type="button" className="v2-compose-button secondary" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>{open?'Replier l’éditeur':'Ouvrir l’éditeur de pastille'}</button>
+ {open&&<><div className="studio-editor-layout"><div className="studio-editor-preview"><canvas ref={canvas} width={1200} height={1200} aria-label="Aperçu en direct de la pastille"/>{photoBusy&&<p role="status">Chargement de la photo…</p>}{!photo&&!photoBusy&&<p>Choisissez une photo.</p>}<small>{fontSize>0?'Taille adaptée : '+fontSize+' px · 1200 × 1200':'Aperçu en attente'}</small>{fontSize>0&&fontSize<23&&<p role="alert">Titre trop long : raccourcissez-le.</p>}<button type="button" className="v2-compose-button primary" disabled={!ready||disabled} onClick={()=>void exportImage()}><Download size={16}/> Exporter PNG</button></div>
+ <div className="studio-editor-controls">
+ <label className="v2-field"><span>Titre réseaux sociaux</span><textarea rows={3} value={shortTitle} maxLength={300} disabled={disabled} onChange={e=>changeTitle(e.target.value)}/></label>
+ <small>{shortTitle.length} caractères · Rubrique : {category}</small>
+ <div className="studio-word-tools"><strong>Mots à mettre en valeur (jaune)</strong><div className="studio-words">{words.map((w,i)=><button key={i} type="button" aria-pressed={s.highlights.includes(i)} disabled={disabled} onClick={()=>settings({highlights:s.highlights.includes(i)?s.highlights.filter(n=>n!==i):[...s.highlights,i]})}>{w}</button>)}</div>
+ <label className="v2-field"><span>Taille d’un mot</span><select value={selected??''} onChange={e=>setSelected(e.target.value===''?null:Number(e.target.value))}><option value="">Choisir un mot</option>{words.map((w,i)=><option key={i} value={i}>{w} ({i+1})</option>)}</select></label>
+ {selected!==null&&<Range label="Taille du mot (%)" min={60} max={150} value={s.wordSizes[String(selected)]??100} disabled={disabled} onChange={n=>settings({wordSizes:{...s.wordSizes,[String(selected)]:n}})}/>}</div>
+ <details open><summary>Texte et typographie</summary><Range label="Taille globale (%)" min={50} max={150} value={s.fontScale} disabled={disabled} onChange={n=>settings({fontScale:n})}/><Range label="Largeur (%)" min={85} max={115} value={s.width} disabled={disabled} onChange={n=>settings({width:n})}/><Range label="Interligne" min={0.9} max={1.5} step={0.01} value={s.lineHeight} disabled={disabled} onChange={n=>settings({lineHeight:n})}/><Range label="Espacement des lettres" min={-3} max={8} step={0.5} value={s.tracking} disabled={disabled} onChange={n=>settings({tracking:n})}/><Range label="Position horizontale du texte" min={40} max={200} value={s.textX} disabled={disabled} onChange={n=>settings({textX:n})}/><Range label="Position verticale du texte" min={720} max={850} value={s.textY} disabled={disabled} onChange={n=>settings({textY:n})}/></details>
+ <details open><summary>Photo et cadrage</summary><div className="studio-caption-actions"><button type="button" className="v2-compose-button secondary" disabled={!coverId||disabled} onClick={()=>chooseMedia(null)}>Photo de couverture</button><label className="v2-compose-button secondary studio-local-upload"><ImagePlus size={16}/> Importer une photo<input type="file" accept="image/*" disabled={disabled} onChange={e=>{const f=e.target.files?.[0];if(f)chooseLocal(f);e.target.value='';}}/></label><button type="button" className="v2-compose-button secondary" disabled={disabled} onClick={()=>{setLibraryOpen(x=>!x);if(!page)void loadLibrary();}}>Médiathèque</button></div>
+ {local&&<small>Photo locale : {local.name} (non envoyée au serveur)</small>}
+ {libraryOpen&&<div><div className="studio-media-grid">{library.map(m=><button key={m.id} type="button" aria-pressed={!local&&photoId===m.id} onClick={()=>chooseMedia(m.id)} disabled={disabled}><img src={m.url} alt={m.alt||'Image de la médiathèque'} loading="lazy"/></button>)}</div>{libraryBusy&&<p>Chargement…</p>}{!libraryBusy&&page*18<total&&<button type="button" onClick={()=>void loadLibrary(page+1)}>Voir plus</button>}</div>}
+ <label className="v2-field"><span>Ajustement</span><select value={s.fit} disabled={disabled} onChange={e=>settings({fit:e.target.value as PastilleSettings['fit']})}><option value="cover">Remplir le cadre</option><option value="contain">Photo entière</option></select></label>
+ <Range label="Zoom (%)" min={100} max={500} value={s.zoom} disabled={disabled} onChange={n=>settings({zoom:n})}/><Range label="Déplacement horizontal" min={-1200} max={1200} step={5} value={s.photoX} disabled={disabled} onChange={n=>settings({photoX:n})}/><Range label="Déplacement vertical" min={-1200} max={1200} step={5} value={s.photoY} disabled={disabled} onChange={n=>settings({photoY:n})}/><Range label="Rotation (°)" min={-180} max={180} value={s.rotation} disabled={disabled} onChange={n=>settings({rotation:n})}/>
+ <button type="button" className="v2-compose-button secondary" disabled={disabled} onClick={()=>settings({photoX:0,photoY:0,zoom:100,rotation:0})}>Recentrer la photo</button>
+ <details><summary>Dimensions et position du cadre</summary><Range label="Largeur du cadre (%)" min={20} max={100} value={s.frameWidth} onChange={n=>settings({frameWidth:n})} disabled={disabled}/><Range label="Hauteur du cadre (%)" min={20} max={100} value={s.frameHeight} onChange={n=>settings({frameHeight:n})} disabled={disabled}/><Range label="Position X du cadre (%)" min={0} max={100} value={s.frameX} onChange={n=>settings({frameX:n})} disabled={disabled}/><Range label="Position Y du cadre (%)" min={0} max={100} value={s.frameY} onChange={n=>settings({frameY:n})} disabled={disabled}/></details></details>
+ <details open><summary>Dégradé</summary><Range label="Intensité (%)" min={0} max={100} value={s.darkness} disabled={disabled} onChange={n=>settings({darkness:n})}/><Range label="Début du dégradé" min={0} max={750} value={s.gradientStart} disabled={disabled} onChange={n=>settings({gradientStart:n})}/></details>
+ <button type="button" className="v2-compose-button secondary" disabled={disabled} onClick={()=>{setLocal(null);setSelected(null);settings({...defaultPastille});}}><RotateCcw size={16}/> Réinitialiser les réglages</button>
+ </div></div></>}
+ <div className="studio-proposal"><h3>Légende officielle · À lire</h3><p>Le même titre réseaux sociaux est utilisé pour la pastille et la légende.</p><label className="v2-field"><span>Hashtags</span><input value={state.tags||keywords} maxLength={500} disabled={disabled} onChange={e=>update({tags:e.target.value})}/></label><label className="v2-field"><span>Introduction facultative</span><textarea rows={2} value={state.intro||''} maxLength={500} disabled={disabled} onChange={e=>update({intro:e.target.value})}/></label>{!link&&<small>Le lien sera ajouté après publication.</small>}<textarea aria-label="Légende générée" rows={7} value={caption} readOnly/><button type="button" className="v2-compose-button secondary" disabled={!link||!shortTitle.trim()} onClick={async()=>{try{await navigator.clipboard.writeText(caption);setMessage('Légende copiée.');}catch{setError('Copiez manuellement la légende.');}}}><Copy size={16}/> Copier la légende</button></div>
  {message&&<p role="status">{message}</p>}{error&&<p className="v2-error" role="alert">{error}</p>}
  </section>;
 }

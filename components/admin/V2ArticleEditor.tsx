@@ -13,7 +13,7 @@ import { COUNTRIES, GABON_PROVINCES } from '../../lib/editor/countries';
 import { parseVideoUrl } from '../../lib/video/providers';
 import ArticleSeoTools from './ArticleSeoTools';
 import StudioArticleGenerator from './StudioArticleGenerator';
-import {defaultStudio,studioStateSchema,type Proposal,type StudioState} from '../../lib/editorial/studio-formats';
+import {defaultStudio,studioStateSchema,type StudioState} from '../../lib/editorial/studio-formats';
 import CoverCropDialog,{type CropSource} from './CoverCropDialog';
 import { seoDocumentMetrics, seoScore } from '../../lib/seo/score';
 import ReplayEmbed from '../video/ReplayEmbed';
@@ -346,13 +346,6 @@ export default function V2ArticleEditor({
     finally { writeInFlight.current=false;setSaving(false); }
   }
 
-  function applyStudioProposal(p:Proposal){
-    const nodes=p.paragraphs.flatMap(part=>[...(part.heading?[{type:'heading',attrs:{level:2},content:[{type:'text',text:part.heading}]}]:[]),...part.text.split(/\n+/).filter(Boolean).map(text=>({type:'paragraph',content:[{type:'text',text}]}))]);
-    const json={type:'doc',content:nodes};
-    const plain=p.paragraphs.map(x=>[x.heading,x.text].filter(Boolean).join(' ')).join('\n');
-    setForm(current=>({...current,title:p.title,slug:id?current.slug:slugify(p.title),excerpt:p.excerpt,seo_title:p.seoTitle,seo_description:p.seoDescription}));
-    setKeywords(p.keywords.join(', '));setInitialJson(json);setContent({json,text:plain,words:plain.trim().split(/\s+/).length});setDirty(true);setSuccess('Article généré. Relisez avant publication.');
-  }
   function chooseLocal(file:File){
     if(!file.type.startsWith('image/')||!file.size||file.size>15*1024*1024){setError('Choisissez une image de 15 Mo maximum.');return;}
     setError('');setCropSource({url:URL.createObjectURL(file),name:file.name,alt:form.title||file.name,local:true});
@@ -556,7 +549,7 @@ export default function V2ArticleEditor({
                     <Copy size={14} /> Copier</button>}
               </div>
             </section>
-            {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} text={content.text} keywords={keywords} category={categoryName} coverId={form.cover_media_id} link={status==='published'&&shortCode?'https://www.tvplusafrique.com/a/'+shortCode:''} disabled={saving||uploading} onApply={applyStudioProposal}/>}
+            {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} keywords={keywords} category={categoryName} coverId={form.cover_media_id} link={status==='published'&&shortCode?'https://www.tvplusafrique.com/a/'+shortCode:''} disabled={saving||uploading}/>}
           </div>
 
           <aside className="v2-compose-rail" aria-label="Paramètres et suivi de publication">

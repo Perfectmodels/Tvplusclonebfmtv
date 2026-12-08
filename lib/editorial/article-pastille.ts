@@ -7,32 +7,44 @@ const socialBrandPaths={
   x:"M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"
 };
 
-function loadImage(url:string):Promise<HTMLImageElement>{return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Image illisible.'));im.src=url;});}
-export async function renderArticlePastille(id:string,title:string,category:string):Promise<string>{
- const r=await fetch('/api/admin-v2/media/crop-source?id='+encodeURIComponent(id),{cache:'no-store',signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw new Error('Couverture inaccessible. Importez une photo compatible dans la médiathèque.');
- const photoUrl=URL.createObjectURL(await r.blob());
- try{
- const [photo,logo]=await Promise.all([loadImage(photoUrl),loadImage(logoUrl)]);
- try{await document.fonts.load('900 74px Barlow');}catch{/* fallback if unavailable */}
- const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1200;
- const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas indisponible.');
+import type {PastilleSettings} from './studio-formats';
+export function loadPastilleImage(url:string):Promise<HTMLImageElement>{return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Image illisible.'));im.src=url;});}
+export function loadPastilleLogo(){return loadPastilleImage(logoUrl);}
+export async function loadPastilleMedia(id:string,signal:AbortSignal){
+ const r=await fetch('/api/admin-v2/media/crop-source?id='+encodeURIComponent(id),{cache:'no-store',signal});
+ if(!r.ok)throw Error('Photo inaccessible. Importez un fichier local ou choisissez une autre image.');
+ const url=URL.createObjectURL(await r.blob());try{return await loadPastilleImage(url);}finally{URL.revokeObjectURL(url);}
+}
+export function drawArticlePastille(canvas:HTMLCanvasElement,photo:HTMLImageElement|null,logo:HTMLImageElement,title:string,category:string,s:PastilleSettings){
+ canvas.width=1200;canvas.height=1200;
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas indisponible.');
  const font=(size:number)=>'900 '+size+'px "Barlow", Arial, sans-serif';
  ctx.fillStyle='#091a31';ctx.fillRect(0,0,1200,1200);
- const scale=Math.max(1200/photo.naturalWidth,1200/photo.naturalHeight),w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;
- ctx.drawImage(photo,(1200-w)/2,(1200-h)/2,w,h);
+ if(photo){
+  const fw=1200*s.frameWidth/100,fh=1200*s.frameHeight/100,fx=(1200-fw)*s.frameX/100,fy=(1200-fh)*s.frameY/100;
+  const scale=(s.fit==='cover'?Math.max(fw/photo.naturalWidth,fh/photo.naturalHeight):Math.min(fw/photo.naturalWidth,fh/photo.naturalHeight))*s.zoom/100;
+  const w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;
+  ctx.save();ctx.beginPath();ctx.rect(fx,fy,fw,fh);ctx.clip();ctx.translate(fx+fw/2+s.photoX,fy+fh/2+s.photoY);ctx.rotate(s.rotation*Math.PI/180);ctx.drawImage(photo,-w/2,-h/2,w,h);ctx.restore();
+ }
  ctx.fillStyle='rgba(0,10,28,0.04)';ctx.fillRect(0,0,1200,1200);
- const g=ctx.createLinearGradient(0,490,0,1200);g.addColorStop(0,'rgba(2,14,35,0)');g.addColorStop(.22,'rgba(2,16,43,0.525)');g.addColorStop(.63,'rgba(0,15,43,0.885)');g.addColorStop(1,'rgba(0,17,49,0.99)');ctx.fillStyle=g;ctx.fillRect(0,490,1200,710);
+ const opacity=s.darkness/100,g=ctx.createLinearGradient(0,s.gradientStart,0,1200);
+ g.addColorStop(0,'rgba(2,14,35,0)');g.addColorStop(.22,'rgba(2,16,43,'+(.35+opacity*.25)+')');g.addColorStop(.63,'rgba(0,15,43,'+(.71+opacity*.25)+')');g.addColorStop(1,'rgba(0,17,49,0.99)');ctx.fillStyle=g;ctx.fillRect(0,s.gradientStart,1200,1200-s.gradientStart);
  const lr=Math.min(225/logo.naturalWidth,230/logo.naturalHeight),lw=logo.naturalWidth*lr,lh=logo.naturalHeight*lr;ctx.drawImage(logo,928+(225-lw)/2,61+(230-lh)/2,lw,lh);
  const cat=(category&&category!=='Rubrique non définie'?category:'ACTUALITÉ').toLocaleUpperCase('fr');let csize=46;ctx.font=font(csize);while(ctx.measureText(cat).width>980&&csize>28)ctx.font=font(--csize);
  ctx.fillStyle='#ffbc05';ctx.fillRect(64,646,Math.min(1055,Math.max(282,ctx.measureText(cat).width+56)),70);ctx.fillStyle='#071629';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(cat,91,682,980);
- const words=title.trim().split(/\s+/);let lines:string[]=[];let size=74;
- for(;size>=20;size--){ctx.font=font(size);lines=[];let line='';for(const word of words){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>1070){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);if(lines.every(l=>ctx.measureText(l).width<=1070)&&lines.length*size*1.16<=264)break;}
- if(size<20)throw new Error('Titre trop long pour la pastille. Raccourcissez-le.');
- ctx.font=font(size);ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';let y=754+size;for(const line of lines){ctx.fillText(line,65,y);y+=size*1.16;}
- const ordered=['instagram','facebook','x'] as const,iconSize=48,gap=34,x0=(1200-(ordered.length*iconSize+gap*(ordered.length-1)))/2;
+ const words=title.trim().split(/\s+/).filter(Boolean),sx=s.width/100,maxW=Math.min(1070,1152-s.textX)/sx,maxH=1018-s.textY;
+ type Token={word:string;index:number;size:number;width:number;space:number};type Line={tokens:Token[];size:number;height:number};
+ function tracking(size:number){return s.tracking*size/74;}
+ function wordWidth(word:string,size:number){ctx!.font=font(size);return Math.max(0,[...word].reduce((sum,ch)=>sum+ctx!.measureText(ch).width,0)+tracking(size)*Math.max(0,[...word].length-1));}
+ function layout(base:number){const lines:Line[]=[];let tokens:Token[]=[],width=0,largest=0;ctx!.font=font(base);const space=ctx!.measureText(' ').width+tracking(base);
+ const push=()=>{if(tokens.length)lines.push({tokens,size:largest,height:largest*s.lineHeight});tokens=[];width=0;largest=0;};
+ for(const [index,word] of words.entries()){const size=base*(s.wordSizes[String(index)]??100)/100,w=wordWidth(word,size);if(w>maxW)return null;if(tokens.length&&width+space+w>maxW)push();const gap=tokens.length?space:0;tokens.push({word,index,size,width:w,space:gap});width+=w+gap;largest=Math.max(largest,size);}
+ push();const last=lines[lines.length-1];const height=lines.reduce((sum,l)=>sum+l.height,0)+(last?Math.max(0,last.size*1.08-last.height):0);return height<=maxH?lines:null;}
+ let low=0,high=74*s.fontScale/100,best:Line[]=[];for(let i=0;i<20;i++){const mid=(low+high)/2,lines=layout(mid);if(lines){best=lines;low=mid;}else high=mid;}
+ ctx.save();ctx.beginPath();ctx.rect(s.textX-2,s.textY-3,maxW*sx+5,maxH+5);ctx.clip();ctx.translate(s.textX,0);ctx.scale(sx,1);ctx.textBaseline='alphabetic';let y=s.textY;
+ for(const line of best){let x=0;const baseline=y+line.size*.91;for(const t of line.tokens){x+=t.space;ctx.font=font(t.size);ctx.fillStyle=s.highlights.includes(t.index)?'#ffbb0b':'#fff';ctx.shadowColor='rgba(0,0,0,.32)';ctx.shadowBlur=3;ctx.shadowOffsetY=2;let gx=x;for(const ch of t.word){ctx.fillText(ch,gx,baseline);gx+=ctx.measureText(ch).width+tracking(t.size);}x+=t.width;}y+=line.height;}ctx.restore();
+ const ordered=['instagram','facebook','x'] as const,iconSize=48,gap=34,x0=(1200-(ordered.length*iconSize+gap*(ordered.length-1)))/2;ctx.fillStyle='#fff';ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
  for(let i=0;i<ordered.length;i++){ctx.save();ctx.translate(x0+i*(iconSize+gap),1061);ctx.scale(iconSize/24,iconSize/24);ctx.fill(new Path2D(socialBrandPaths[ordered[i]]));ctx.restore();}
- ctx.font='400 29px "Barlow",Arial,sans-serif';ctx.textAlign='center';ctx.fillText('tvplusafrique.com',600,1160);
- return canvas.toDataURL('image/png');
- }finally{URL.revokeObjectURL(photoUrl);}
+ ctx.font='400 29px "Barlow",Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('tvplusafrique.com',600,1160);
+ return Math.round(low);
 }

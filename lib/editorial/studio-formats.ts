@@ -2,7 +2,21 @@ import {z} from 'zod';
 // Original templates: Perfectmodels/TvPlus-Studio- @ 5bf9b95.
 export const formats=[['pastille','Pastille · À lire','Actualité journalistique factuelle.']] as const;
 export const captions=[['lire','À lire','📺 𝗧𝗩+ | À 𝗹𝗶𝗿𝗲','']] as const;
-export const studioStateSchema=z.object({format:z.enum(['pastille','alerte','reportage','decryptage','verbatim','caalors','sondage','no']),caption:z.enum(['lire','alerte','reportage','60secondes']),socialTitle:z.string().max(300),tags:z.string().max(500),intro:z.string().max(500).optional()});
+export const pastilleSettingsSchema=z.object({
+ highlights:z.array(z.number().int().min(0).max(299)).max(300),
+ wordSizes:z.record(z.string().regex(/^\d{1,3}$/),z.number().min(60).max(150)),
+ fontScale:z.number().min(50).max(150),width:z.number().min(85).max(115),
+ lineHeight:z.number().min(0.9).max(1.5),tracking:z.number().min(-3).max(8),
+ textX:z.number().min(40).max(200),textY:z.number().min(720).max(850),
+ zoom:z.number().min(100).max(500),photoX:z.number().min(-1200).max(1200),photoY:z.number().min(-1200).max(1200),
+ darkness:z.number().min(0).max(100),gradientStart:z.number().min(0).max(750),
+ fit:z.enum(['cover','contain']),rotation:z.number().min(-180).max(180),
+ frameWidth:z.number().min(20).max(100),frameHeight:z.number().min(20).max(100),frameX:z.number().min(0).max(100),frameY:z.number().min(0).max(100),
+ photoId:z.string().uuid().nullable()
+});
+export type PastilleSettings=z.infer<typeof pastilleSettingsSchema>;
+export const defaultPastille:PastilleSettings={highlights:[],wordSizes:{},fontScale:100,width:100,lineHeight:1.16,tracking:0,textX:65,textY:754,zoom:100,photoX:0,photoY:0,darkness:70,gradientStart:490,fit:'cover',rotation:0,frameWidth:100,frameHeight:100,frameX:50,frameY:50,photoId:null};
+export const studioStateSchema=z.object({format:z.enum(['pastille','alerte','reportage','decryptage','verbatim','caalors','sondage','no']),caption:z.enum(['lire','alerte','reportage','60secondes']),socialTitle:z.string().max(300),tags:z.string().max(500),intro:z.string().max(500).optional(),pastille:pastilleSettingsSchema.optional()});
 export type StudioState=z.infer<typeof studioStateSchema>;
 export const defaultStudio:StudioState={format:'pastille',caption:'lire',socialTitle:'',tags:''};
 export const proposalSchema=z.object({
