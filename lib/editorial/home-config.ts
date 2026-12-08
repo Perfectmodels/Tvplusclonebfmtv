@@ -1,7 +1,7 @@
 import 'server-only';
 import {unstable_cache} from 'next/cache';
 import {readLwsResource} from '../db/lws-public';
-export const defaultHomeOrder=['reels','ligne-rouge','replays','reportages','podcasts'] as const;
+export const defaultHomeOrder=['replays','ligne-rouge','reels','reportages','podcasts'] as const;
 export type HomeBlock=typeof defaultHomeOrder[number];
 export const readHomeConfig=unstable_cache(async()=>{
  try{const data=await readLwsResource<{order:unknown;hidden:unknown}>('home_layout',{},['home-editorial-settings']);

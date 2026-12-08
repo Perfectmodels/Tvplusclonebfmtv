@@ -39,3 +39,9 @@
 .tvplus-chronicle-summary{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#5f6f86;font-size:.82rem;line-height:1.4}
 .tvplus-chronicle-row>svg{transition:transform .18s ease,color .18s ease}
 .tvplus-chronicle-row:hover>svg{color:var(--red,#dc0000);transform:translateX(3px)}
+
+/* Replay program covers: horizontal catalog, no individual episode play icons. */
+.tvplus-media-track.is-program{grid-auto-columns:minmax(170px,22%)}
+.tvplus-media-track.is-program .tvplus-media-thumb img{object-fit:contain}
+.tvplus-program-placeholder{display:grid;place-items:center;text-align:center;padding:12px;font-weight:800;color:white;background:#102d53;width:100%;height:100%;min-height:52px;font-family:Barlow,Arial,sans-serif}
+@media(max-width:760px){.tvplus-media-track.is-program{grid-auto-columns:minmax(145px,46%)}}

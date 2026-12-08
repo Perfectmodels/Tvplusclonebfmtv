@@ -1,5 +1,6 @@
 import {AvPageHeader} from '../../components/AvCatalog';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import Breadcrumb from '../../components/Breadcrumb';
 import ReplayCatalog from '../../components/video/ReplayCatalog';
 import { getPrograms } from '../../lib/db/repository';
@@ -19,11 +20,12 @@ export default async function ReplaysPage({
     }),
   ]);
   const show = programs.find((program) => program.slug === emission);
+  if (typeof emission === 'string' && emission && !show) notFound();
 
   return (
     <main className="shell listing-page av-public">
       <Breadcrumb items={[{ label: 'Accueil', href: '/' }, { label: 'Replays' }]} />
-      <AvPageHeader current="/replays" title="Replays" description="Retrouvez les émissions de TV+ Afrique à la demande." />
+      <AvPageHeader current="/replays" title={show ? `Replays · ${show.name}` : "Replays"} description={show ? `Retrouvez tous les épisodes de ${show.name}.` : "Retrouvez les émissions de TV+ Afrique à la demande."} />
       
       {/* Banner des émissions - filtre visuel par cover */}
       {programs.length > 0 && (
@@ -42,13 +44,14 @@ export default async function ReplaysPage({
           {programs.filter((p) => p.slug).map((program) => (
             <Link
               key={program.id}
-              href={`/replays?emission=${program.slug}`}
+              prefetch={false}
+              href={`/replays?emission=${encodeURIComponent(program.slug!)}`}
               className={`replay-show-cover${show?.slug === program.slug ? ' is-active' : ''}`}
               aria-current={show?.slug === program.slug ? 'true' : 'false'}
               title={program.name}
             >
               <span className="replay-show-cover-image">
-                {program.image && <img src={program.image} alt="" loading="lazy" decoding="async" />}
+                {program.image ? <img src={program.image} alt="" loading="lazy" decoding="async" /> : <span className="tvplus-program-placeholder">{program.name}</span>}
               </span>
               <span className="replay-show-cover-label">{program.name}</span>
             </Link>

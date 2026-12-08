@@ -14,7 +14,7 @@ import StoryCard from '../components/StoryCard';
 import CategoryNewsCarousel from '../components/CategoryNewsCarousel';
 import HomeMediaStrip from '../components/HomeMediaStrip';
 import RedLineStrip from '../components/RedLineStrip';
-import {listArticles,getCategories,getPrograms,getEpisodes} from '../lib/db/repository';
+import {listArticles,getCategories,getPrograms} from '../lib/db/repository';
 import {readHomeConfig,type HomeBlock} from '../lib/editorial/home-config';
 import {homeMediaCatalog} from '../lib/media/catalog';
 import {listRedLine,type RedLineItem} from '../lib/media/red-line';
@@ -40,31 +40,29 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
   return listArticles({page:1,pageSize:10}).catch(()=>null);
  });
  if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
- const [result,cats,ads,media,programs,episodes,layout,redLine]=await Promise.all([
+ const [result,cats,ads,media,programs,layout,redLine]=await Promise.all([
   articlePromise,
-  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),getEpisodes(48).catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0}))
+  getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0}))
  ]);
  const articles=result?.items??[];
  const categories=cats.data.length?cats.data:Array.from(new Set(articles.map(a=>a.category)));
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
  const catalog=(kind:'reel'|'reportage'|'podcast')=>media.items.filter(m=>m.kind===kind).map(m=>({id:m.id,title:m.title,image:m.thumbnail_url,href:'/media/'+m.id,meta:m.category,source:m.source_url}));
- const line=programs.data.find(p=>p.slug==='ligne-rouge'||p.name.toLowerCase().trim()==='ligne rouge');
- const replay=()=>episodes.data.filter(e=>(!!e.videoUrl||!!e.legacyPage)&&(!line||e.programId!==line.id)).slice(0,8).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+e.id,meta:e.duration,source:''}));
- const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,replays=replay(),reports=catalog('reportage'),podcasts=catalog('podcast');
- type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[]};
+ const replays=programs.data.filter(p=>p.slug&&p.slug!=='ligne-rouge').map(p=>({id:p.id,title:p.name,image:p.image,href:'/replays?emission='+encodeURIComponent(p.slug!),meta:'',source:''}));
+ const reels=catalog('reel'),lineItems:RedLineItem[]=redLine.items,reports=catalog('reportage'),podcasts=catalog('podcast');
+ type Strip={title:string;href:string;items:ReturnType<typeof catalog>;vertical?:boolean;audio?:boolean;program?:boolean;emptyMessage?:string;redLine?:boolean;redLineItems?:RedLineItem[]};
  const stripMap: Record<HomeBlock,Strip>={
   reels:{title:'TV+ Reels',href:'/reels',items:reels,vertical:true,emptyMessage:'Aucun Reel publié pour le moment.'},
   'ligne-rouge':{title:'Ligne Rouge',href:'/ligne-rouge',items:[],redLine:true,redLineItems:lineItems,emptyMessage:'Aucun numéro publié pour le moment.'},
-  replays:{title:'À revoir en replay',href:'/replays',items:replays,emptyMessage:'Aucun replay disponible pour le moment.'},
+  replays:{title:'Émissions en replay',href:'/replays',items:replays,program:true,emptyMessage:'Aucune émission disponible pour le moment.'},
   reportages:{title:'Reportages TV+',href:'/videos',items:reports,emptyMessage:'Aucun reportage publié pour le moment.'},
   podcasts:{title:'Podcasts TV+',href:'/podcasts',items:podcasts,audio:true,emptyMessage:'Aucun podcast publié pour le moment.'}
  };
- // Keep the saved visibility settings and place replays immediately after reels by default.
+ // The replay catalog takes the former Reels position; preserve the other editorial positions.
  const order=[...layout.order];
- if(order.join(',')==='reels,ligne-rouge,replays,reportages,podcasts') {
-  order.splice(0,3,'reels','replays','ligne-rouge');
- }
+ const replayIndex=order.indexOf('replays'),reelsIndex=order.indexOf('reels');
+ if(replayIndex>reelsIndex&&reelsIndex>=0){[order[reelsIndex],order[replayIndex]]=[order[replayIndex],order[reelsIndex]];}
  const videos=order.filter(id=>!layout.hidden.includes(id)).map(id=>stripMap[id]);
  const latestVideoArticles=videoArticles?.length?videoArticles:[];
  const articleVideos={title:'L’actualité en vidéo',href:'/articles-video',emptyMessage:'Aucun article vidéo publié pour le moment.',items:latestVideoArticles.map(s=>({id:s.slug,title:s.title,image:s.image,href:articlePath(s),meta:s.category,source:s.sourceUrl??''}))};
