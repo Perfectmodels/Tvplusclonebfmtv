@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, MessageCircle, Play } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, MessageCircle } from 'lucide-react';
 import TvPlusLogo from './TvPlusLogo';
 import { categories as staticCategories } from '../lib/data';
 import { categoryHref } from '../lib/categories';
@@ -46,9 +46,6 @@ export default function Footer({ categories = staticCategories }: { categories?:
             <p>L’actualité du Gabon et de l’Afrique en continu.</p>
           </div>
           <div className="footer-actions">
-            <Link href="/direct" className="footer-action footer-action-live">
-              <Play size={16} fill="currentColor" aria-hidden="true" /> Regarder le direct
-            </Link>
             <a href="https://l.tvplusafrique.com/xw7b" className="footer-action" target="_blank" rel="noopener noreferrer">
               <MessageCircle size={18} aria-hidden="true" /> Suivre sur WhatsApp
               <ArrowUpRight size={15} aria-hidden="true" />
