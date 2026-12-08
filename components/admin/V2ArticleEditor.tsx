@@ -12,6 +12,8 @@ import TiptapEditor, { type EditorValue } from '../editor/TiptapEditor';
 import { COUNTRIES, GABON_PROVINCES } from '../../lib/editor/countries';
 import { parseVideoUrl } from '../../lib/video/providers';
 import ArticleSeoTools from './ArticleSeoTools';
+import StudioArticleGenerator from './StudioArticleGenerator';
+import {defaultStudio,studioStateSchema,type Proposal,type StudioState} from '../../lib/editorial/studio-formats';
 import CoverCropDialog,{type CropSource} from './CoverCropDialog';
 import { seoDocumentMetrics, seoScore } from '../../lib/seo/score';
 import ReplayEmbed from '../video/ReplayEmbed';
@@ -56,6 +58,7 @@ export default function V2ArticleEditor({
   const router = useRouter();
   const [form, setForm] = useState<ArticleForm>(initialForm);
   const [keywords, setKeywords] = useState('');
+  const [studio,setStudio]=useState<StudioState>(defaultStudio);
   const [content, setContent] = useState<EditorValue>({ json: emptyDoc, text: '', words: 0 });
   const [initialJson, setInitialJson] = useState<unknown>(emptyDoc);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -196,6 +199,7 @@ export default function V2ArticleEditor({
           video_url: typeof article.content_json?.tvplusVideoUrl === 'string' ? article.content_json.tvplusVideoUrl : '',
         });
         setKeywords((article.tags ?? []).join(', '));
+        setStudio(studioStateSchema.safeParse(article.content_json?.tvplusStudio).data??defaultStudio);
         // La couverture existante peut ne plus figurer parmi les 60 médias récents.
         if (article.cover_media_id) {
           fetch('/api/admin-v2/media?id=' + encodeURIComponent(article.cover_media_id), {cache:'no-store'})
@@ -254,7 +258,7 @@ export default function V2ArticleEditor({
         ...form, tags, cover_media_id: form.cover_media_id || null,
         province_slug: form.country_codes.includes('GA') ? form.province_slug || null : null,
         seo_title: form.seo_title || null, seo_description: form.seo_description || null,
-        content_json: content.json, expected_updated_at: updatedAt, submit_for_review: submit, publish_now: publish,
+        content_json: {...(content.json as Record<string,unknown>),tvplusStudio:studio}, expected_updated_at: updatedAt, submit_for_review: submit, publish_now: publish,
       };
       const url = id ? '/api/admin-v2/articles/' + id : '/api/admin-v2/articles';
       const response = await fetch(url, { method: id ? 'PATCH' : 'POST',
@@ -275,7 +279,7 @@ export default function V2ArticleEditor({
       setError(e instanceof Error ? e.message : 'Erreur réseau');
       return null;
     } finally { writeInFlight.current=false;setSaving(false); }
-  }, [canEdit, canSubmit, canReview, saving, uploading, form, keywords, content.json, updatedAt, id, router, fromWatch, actorId]);
+  }, [canEdit, canSubmit, canReview, saving, uploading, form, keywords, content.json, studio, updatedAt, id, router, fromWatch, actorId]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -341,6 +345,13 @@ export default function V2ArticleEditor({
     finally { writeInFlight.current=false;setSaving(false); }
   }
 
+  function applyStudioProposal(p:Proposal){
+    const nodes=p.paragraphs.flatMap(part=>[...(part.heading?[{type:'heading',attrs:{level:2},content:[{type:'text',text:part.heading}]}]:[]),...part.text.split(/\n+/).filter(Boolean).map(text=>({type:'paragraph',content:[{type:'text',text}]}))]);
+    const json={type:'doc',content:nodes};
+    const plain=p.paragraphs.map(x=>[x.heading,x.text].filter(Boolean).join(' ')).join('\n');
+    setForm(current=>({...current,title:p.title,slug:id?current.slug:slugify(p.title),excerpt:p.excerpt,seo_title:p.seoTitle,seo_description:p.seoDescription}));
+    setKeywords(p.keywords.join(', '));setInitialJson(json);setContent({json,text:plain,words:plain.trim().split(/\s+/).length});setDirty(true);setSuccess('Article généré. Relisez avant publication.');
+  }
   function chooseLocal(file:File){
     if(!file.type.startsWith('image/')||!file.size||file.size>15*1024*1024){setError('Choisissez une image de 15 Mo maximum.');return;}
     setError('');setCropSource({url:URL.createObjectURL(file),name:file.name,alt:form.title||file.name,local:true});
@@ -477,6 +488,7 @@ export default function V2ArticleEditor({
                 {validVideo && <div style={{maxWidth:'100%',marginTop:12}}><p>Plateforme : {validVideo.platform === 'youtube' ? 'YouTube' : 'Facebook'}</p><ReplayEmbed key={validVideo.url} title={form.title || 'Reportage vidéo'} url={validVideo.url} thumbnail={cover?.url}/></div>}
                 {form.video_url && canEdit && <button type="button" className="v2-compose-button secondary" onClick={()=>setField('video_url','')}>Retirer la vidéo</button>}
               </div>
+              {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} text={content.text} keywords={keywords} link={status==='published'&&shortCode?(process.env.NEXT_PUBLIC_SITE_URL||'https://www.tvplusafrique.com')+'/a/'+shortCode:''} disabled={saving||uploading} onApply={applyStudioProposal}/>}
               {canEdit && <div className="v2-card" style={{marginBottom:16}}>
                 <strong>Assistant rédactionnel Groq</strong>
                 <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>

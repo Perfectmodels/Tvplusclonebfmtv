@@ -4,7 +4,8 @@
       "fix/replays-par-emission": false,
       "fix/article-views-per-click": false,
       "fix/espace-videos-v2": false,
-      "fix/editorial-media-imgbb": false
+      "fix/editorial-media-imgbb": false,
+      "fix/studio-article-generation": false
     }
   }
 }

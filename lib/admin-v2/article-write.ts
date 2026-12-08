@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {studioStateSchema} from '../editorial/studio-formats';
 import { ApiError } from '../api/response';
 import { renderTiptapHtml } from '../editor/render';
 import { parseVideoUrl, videoEmbedUrl } from '../video/providers';
@@ -37,6 +38,7 @@ export function cleanArticlePayload(input: unknown) {
   const selected=Array.from(new Set(country_codes??[article.country_code]));
   const doc = { ...(article.content_json as Record<string, unknown>) };
   delete doc.tvplusVideoUrl;
+  if(doc.tvplusStudio!==undefined){const parsedStudio=studioStateSchema.safeParse(doc.tvplusStudio);if(!parsedStudio.success)throw new ApiError('Format Studio invalide.',400);doc.tvplusStudio=parsedStudio.data;}
   const video = video_url ? parseVideoUrl(video_url) : null;
   if (video_url && (!video || !['youtube','facebook'].includes(video.platform))) throw new ApiError('Collez un lien vidéo public YouTube ou Facebook valide.', 400);
   if (video) doc.tvplusVideoUrl = video.url;
