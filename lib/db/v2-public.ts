@@ -224,6 +224,17 @@ export async function getV2Topics(): Promise<{data: TopicItem[]; source: 'supaba
   })), source: 'supabase' };
 }
 
+// Original TV+ cover assets, verified byte-for-byte against the supplied library files.
+const officialProgramCovers: Readonly<Record<string,string>> = {
+  "mid-info-de-la-semaine": "/1651799a-b188-4f45-9b89-319331f14a38.webp",
+  "parlons-en": "/f4296792-81a3-4eb6-976c-ae6a8a6bb7f7.webp",
+  "cent-vingt-minutes-d-infos": "/f417a131-0b05-435a-bb28-0a20242b0591.webp",
+  "restez-avec-l-actu-du-soir": "/a13534d8-db20-4eba-b67f-0a2e12623f0c.webp",
+  "info-du-week": "/e3543b2a-24d1-47a4-9c3f-91003370c7bf.webp",
+  "empreinte": "/2f15c128-b14d-4980-ba98-c021446ab424.webp",
+  "conference-de-rentree-2026-2027": "/show-covers/conference-de-rentree-2026-2027.webp"
+};
+
 export async function getV2Programs() {
   const { data, error } = await client().from('shows')
     .select('id,slug,title,description,tagline,schedule_label,host_name,category_id,cover_media_id,intro_video_url')
@@ -234,7 +245,7 @@ export async function getV2Programs() {
     data: (data ?? []).map((p) => ({
       id: p.id, slug: p.slug, name: p.title, host: p.host_name||'',
       slot: p.schedule_label, category: index.categories.get(p.category_id)?.name ?? 'Émission',
-      image: imageUrl(index.media.get(p.cover_media_id)), description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
+      image: imageUrl(index.media.get(p.cover_media_id)) || officialProgramCovers[p.slug] || '', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
     })),
     source: 'supabase' as const,
   };

@@ -45,3 +45,8 @@
 .tvplus-media-track.is-program .tvplus-media-thumb img{object-fit:contain}
 .tvplus-program-placeholder{display:grid;place-items:center;text-align:center;padding:12px;font-weight:800;color:white;background:#102d53;width:100%;height:100%;min-height:52px;font-family:Barlow,Arial,sans-serif}
 @media(max-width:760px){.tvplus-media-track.is-program{grid-auto-columns:minmax(145px,46%)}}
+
+/* Preserve the original portrait artwork and the complete text, without cropping. */
+.tvplus-media-track.is-program .tvplus-media-thumb{aspect-ratio:4/5}
+.tvplus-media-track.is-program .tvplus-media-thumb img{object-fit:contain}
+.replay-show-cover-image img{object-fit:contain!important}
