@@ -20,7 +20,6 @@ const menuGroups = [
     ['Ligne Rouge','/ligne-rouge'],
   ] },
   { label: 'À regarder et à écouter', links: [
-    ['Le direct', '/direct'],
     ['Émissions et replays', '/replays'],
     ['Grille des programmes', '/programme-tv'],
     ['Vidéos', '/videos'],
@@ -60,9 +59,6 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
           <Link prefetch={false} href="/" className="brand" aria-label="Accueil de TV+ Afrique" onClick={close}><TvPlusLogo /></Link>
           <div className="header-actions">
             <Link prefetch={false} href="/replays" className="header-text-link" aria-current={active('/replays')} onClick={close}>Replays</Link>
-            <Link prefetch={false} href="/direct" className="direct-btn" aria-current={active('/direct')} onClick={close}>
-              <span className="direct-dot" /> Direct
-            </Link>
             <button hidden className="header-search-btn" type="button"
               aria-label={panel === 'search' ? 'Fermer la recherche' : 'Rechercher'}
               aria-expanded={panel === 'search'} aria-controls="site-search-form" onClick={() => toggle('search')}>
