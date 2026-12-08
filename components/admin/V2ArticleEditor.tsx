@@ -73,7 +73,11 @@ export default function V2ArticleEditor({
   const [ownerId, setOwnerId] = useState(actorId);
   const [shortCode, setShortCode] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaPage, setMediaPage] = useState(0);
+  const [mediaTotal,setMediaTotal]=useState(0);
+  const [mediaLoading,setMediaLoading]=useState(false);
+  const [mediaError,setMediaError]=useState('');
+  const mediaRequest=useRef(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleLocal, setScheduleLocal] = useState(()=>new Date(Date.now()+2*60*60_000).toISOString().slice(0,16));
@@ -133,7 +137,17 @@ export default function V2ArticleEditor({
 
   const canEdit = canReview || (ownerId === actorId && ['draft', 'in_review'].includes(status));
   const cover = useMemo(() => media.find(item => item.id === form.cover_media_id), [media, form.cover_media_id]);
-  const chosenMedia = useMemo(() => media.slice(0, mediaPage * 18), [media, mediaPage]);
+  const chosenMedia=media;
+  async function loadMedia(page=1){
+    if(mediaRequest.current)return;mediaRequest.current=true;setMediaLoading(true);setMediaError('');
+    try{
+      const res=await fetch('/api/admin-v2/media?pageSize=18&page='+page,{cache:'no-store'});
+      const result=await res.json();if(!res.ok||!Array.isArray(result.data?.items))throw Error(result.error?.message||'Médiathèque indisponible.');
+      setMedia(current=>Array.from(new Map([...current,...result.data.items as Media[]].map(item=>[item.id,item])).values()));
+      setMediaTotal(Number(result.data.total)||0);setMediaPage(page);
+    }catch(e){setMediaError(e instanceof Error?e.message:'Médiathèque indisponible.');}
+    finally{mediaRequest.current=false;setMediaLoading(false);}
+  }
   const tagCount = parseKeywords(keywords).length;
   const detectedVideo = parseVideoUrl(form.video_url);
   const validVideo = detectedVideo && ['youtube','facebook'].includes(detectedVideo.platform) ? detectedVideo : null;
@@ -159,18 +173,11 @@ export default function V2ArticleEditor({
   useEffect(() => {
     let alive = true;
     // Une indisponibilité de la médiathèque ne doit jamais masquer les rubriques.
-    fetch('/api/admin-v2/categories', { cache: 'no-store' }).then(async response => {
+    fetch('/api/admin-v2/categories?compact=1', { cache: 'no-store' }).then(async response => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message ?? 'Rubriques indisponibles');
       return result.data.items as Category[];
     }).then(items => { if (alive) setCategories(items); })
-      .catch(e => { if (alive) setError(e.message); });
-
-    fetch('/api/admin-v2/media?pageSize=60', { cache: 'no-store' }).then(async response => {
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? 'Médiathèque indisponible');
-      return result.data.items as Media[];
-    }).then(items => { if (alive) setMedia(items); })
       .catch(e => { if (alive) setError(e.message); });
 
     if (id) {
@@ -362,7 +369,7 @@ export default function V2ArticleEditor({
       setField('cover_media_id', item.id);
       setSuccess('Cadrage appliqué · couverture WebP 1200 × 630 enregistrée.');
       setCropSource(null);return true;
-    } catch (e) { setError(e instanceof Error ? e.message : 'Erreur image');return false; }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erreur image');throw e; }
     finally { setUploading(false); }
   }
 
@@ -678,8 +685,10 @@ export default function V2ArticleEditor({
                   }} />
               </label>
               <p className="v2-compose-cover-help">JPEG, PNG, WebP et images compatibles avec votre navigateur · original 15 Mo maximum.</p>
-              <details className="v2-compose-library">
+              <details className="v2-compose-library" onToggle={event=>{if(event.currentTarget.open&&mediaPage===0&&!mediaLoading)void loadMedia(1);}}>
                 <summary>Choisir dans la médiathèque</summary>
+                {mediaLoading&&<p role="status">Chargement des images…</p>}
+                {mediaError&&<div role="alert"><p>{mediaError}</p><button type="button" className="v2-compose-button secondary" onClick={()=>void loadMedia(mediaPage+1)}>Réessayer</button></div>}
                 <div className="v2-image-grid">
                   {chosenMedia.map(item =>
                     <button type="button" key={item.id} className="v2-image-choice"
@@ -689,9 +698,9 @@ export default function V2ArticleEditor({
                       <img src={item.url} alt={item.alt || 'Photo de la médiathèque'} loading="lazy" />
                     </button>)}
                 </div>
-                {media.length > chosenMedia.length &&
+                {mediaPage>0 && mediaPage*18<mediaTotal && !mediaLoading &&
                   <button type="button" className="v2-compose-button secondary"
-                    onClick={() => setMediaPage(page => page + 1)}>Voir plus d’images</button>}
+                    onClick={() => void loadMedia(mediaPage+1)}>Voir plus d’images</button>}
               </details>
             </section>
           </aside>

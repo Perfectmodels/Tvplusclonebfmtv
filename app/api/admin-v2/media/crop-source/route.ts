@@ -2,32 +2,22 @@ import {NextRequest} from 'next/server';
 import sharp from 'sharp';
 import {requireV2AnyApi} from '../../../../../lib/auth/v2-admin';
 import {handleRoute,ApiError} from '../../../../../lib/api/response';
-import {isPublicBlobHost} from '../../../../../lib/media-url';
-import {newsroom} from '../../../../../lib/admin-v2/lws';
+import {isPublicBlobHost,getExternalMediaUrl} from '../../../../../lib/media-url';
 import {rateLimit} from '../../../../../lib/api/rate-limit';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
-type MysqlMedia = {
-  id:string; bucket:string; path:string; imgbb_url:string|null;
-  url:string; mime_type:string;
-};
-
 const MAX_BYTES=12*1024*1024;
 
 export const GET=handleRoute(async(req:NextRequest)=>{
-  const {actor}=await requireV2AnyApi(['articles.edit_own','articles.review','articles.create']);
+  const {db}=await requireV2AnyApi(['articles.edit_own','articles.review','articles.create']);
   rateLimit(req,{prefix:'cover-crop-source',limit:40,windowMs:600000});
   const id=req.nextUrl.searchParams.get('id')??'';
   if(!/^[0-9a-f-]{36}$/i.test(id))throw new ApiError('Média invalide.',400);
 
-  // Lecture depuis MySQL via l'API LWS.
-  const result = await newsroom<{items:MysqlMedia[];total:number}>(actor,'media.list',{data:{id,page:1,pageSize:1}});
-  const data = result.items[0];
-  if(!data)throw new ApiError('Média introuvable.',404,'NOT_FOUND');
-
-  // Data URI stocké directement dans MySQL : on renvoie le binaire directement.
-  const mediaUrl = data.url || data.path;
+  const {data,error}=await db.from('media').select('id,bucket,path,imgbb_url,mime_type').eq('id',id).maybeSingle();
+  if(error||!data)throw new ApiError('Média introuvable.',404,'NOT_FOUND');
+  const mediaUrl=getExternalMediaUrl(data)|| (data.path.startsWith('data:image/')?data.path:db.storage.from(data.bucket).getPublicUrl(data.path).data.publicUrl);
   if(mediaUrl.startsWith('data:image/')){
     const comma = mediaUrl.indexOf(',');
     if(comma === -1) throw new ApiError('Données du média invalides.',400);

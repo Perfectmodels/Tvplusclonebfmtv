@@ -1,59 +1,79 @@
 import { NextRequest } from 'next/server';
 import { randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
-import { put } from '@vercel/blob';
-import { BLOB_MEDIA_BUCKET, getExternalMediaUrl } from '../../../../lib/media-url';
-import { requireV2Api } from '../../../../lib/auth/v2-admin';
+import { getExternalMediaUrl } from '../../../../lib/media-url';
+import { requireV2Api, requireV2AnyApi } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute, ok, created } from '../../../../lib/api/response';
-import { newsroom } from '../../../../lib/admin-v2/lws';
+import { rateLimit } from '../../../../lib/api/rate-limit';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
-
-type MysqlMedia = {
-  id:string; bucket:string; path:string; imgbb_url:string|null;
-  alt:string; caption:string; credit:string; mime_type:string; size_bytes:number;
-  width:number|null; height:number|null; created_at:string|null; url:string;
-};
-
-function asMysqlPublic(item: MysqlMedia) {
-  return { ...item, url: item.url || item.path };
+const columns='id,bucket,path,imgbb_url,alt,caption,credit,mime_type,size_bytes,width,height,created_at';
+type MediaRow={id:string;bucket:string;path:string;imgbb_url:string|null;alt:string;caption:string;credit:string;mime_type:string;size_bytes:number;width:number|null;height:number|null;created_at:string};
+type Db=Awaited<ReturnType<typeof requireV2Api>>['db'];
+function asPublic(db:Db,item:MediaRow){
+ return {...item,url:getExternalMediaUrl(item)||db.storage.from(item.bucket).getPublicUrl(item.path).data.publicUrl};
 }
-
-function asPublic(db:Awaited<ReturnType<typeof requireV2Api>>['db'], item:{
-  id:string;bucket:string;path:string;imgbb_url:string|null;
-  alt:string;caption:string;credit:string;mime_type:string;size_bytes:number;
-  width:number|null;height:number|null;created_at:string;
-}) {
-  return {...item,url:getExternalMediaUrl(item)||db.storage.from(item.bucket).getPublicUrl(item.path).data.publicUrl};
-}
-
+function validId(value:string){return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);}
+function positive(value:string|null,fallback:number,max:number){const n=Number(value);return Number.isFinite(n)&&n>=1?Math.min(max,Math.floor(n)):fallback;}
 export const GET=handleRoute(async(request:NextRequest)=>{
-  const {actor}=await requireV2Api('articles.read_all');
-  const params=request.nextUrl.searchParams;
-  const page=Math.min(500,Math.max(1,Number(params.get('page'))||1));
-  const size=Math.min(60,Math.max(1,Number(params.get('pageSize'))||32));
-  const mediaId = params.get('id');
-  // Lecture toujours depuis MySQL via l'API LWS.
-  const result = await newsroom<{items:MysqlMedia[];total:number;page:number;pageSize:number}>(actor,'media.list',{
-    data:{page,pageSize:size,id:mediaId||null},
-  });
-  return ok({items:result.items.map(asMysqlPublic),total:result.total,page:result.page,pageSize:result.pageSize});
+ const {db}=await requireV2AnyApi(['articles.read_all','articles.create','articles.edit_own','media.upload','media.manage']);
+ const params=request.nextUrl.searchParams;
+ const page=positive(params.get('page'),1,1000),size=positive(params.get('pageSize'),18,60);
+ const id=params.get('id');
+ if(id&&!validId(id))throw new ApiError('Média invalide.',400);
+ let query=db.from('media').select(columns,{count:'exact'});
+ if(id)query=query.eq('id',id);
+ const start=id?0:(page-1)*size;
+ const {data,count,error}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+(id?1:size)-1);
+ if(error)throw new ApiError('Médiathèque momentanément indisponible.',503,'UNAVAILABLE');
+ return ok({items:(data??[]).map(item=>asPublic(db,item as MediaRow)),total:count??0,page:id?1:page,pageSize:id?1:size});
 });
 
+// No credential is returned to the browser or logged. This pre-existing RPC
+// is restricted to service_role; the editor must pass media.upload first.
+async function uploadToImgBB(bytes:Buffer,filename:string):Promise<string|null>{
+ const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;
+ if(!url||!key)return null;
+ let apiKey:string;
+ try{
+  const server=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const {data,error}=await server.rpc('tvplus_legacy_imgbb_key').abortSignal(AbortSignal.timeout(5000));
+  if(error||typeof data!=='string'||!data.trim())return null;
+  apiKey=data.trim();
+ }catch{return null;}
+ const endpoint=new URL('https://api.imgbb.com/1/upload');
+ endpoint.searchParams.set('key',apiKey);
+ const form=new FormData();
+ form.append('image',new Blob([new Uint8Array(bytes)],{type:'image/webp'}),filename);
+ form.append('name',filename.replace(/\.webp$/,''));
+ let result:Response;
+ try{result=await fetch(endpoint,{method:'POST',body:form,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});}
+ catch{throw new ApiError('Le service ImgBB ne répond pas. Vérifiez la connexion puis réessayez.',503,'UNAVAILABLE');}
+ // A definite rejection allows the existing Storage bucket to be used.
+ if(result.status>=400&&result.status<500)return null;
+ if(!result.ok)throw new ApiError('Hébergement ImgBB momentanément indisponible.',503,'UNAVAILABLE');
+ const body=await result.json().catch(()=>null);
+ const image=body?.data?.url;
+ if(body?.success!==true||typeof image!=='string'||!/^https:\/\/i\.ibb\.co\/[A-Za-z0-9/_+.%-]+$/.test(image))
+  throw new ApiError('Réponse du service ImgBB invalide.',503,'UNAVAILABLE');
+ return image;
+}
+
 export const POST=handleRoute(async(request:NextRequest)=>{
-  const {actor}=await requireV2Api('media.upload');
-  const form=await request.formData();
-  const file=form.get('file');
-  let alt=String(form.get('alt')??'').trim().slice(0,240);
-  let credit='',caption='';
-  const sourceId=String(form.get('source_media_id')??'');
-  if(sourceId){
-    if(!/^[0-9a-f-]{36}$/i.test(sourceId))throw new ApiError('Média source invalide.',400);
-    const result = await newsroom<{items:MysqlMedia[];total:number}>(actor,'media.list',{data:{id:sourceId,page:1,pageSize:1}});
-    const source = result.items[0];
-    if(!source)throw new ApiError('Média source introuvable.',400);
-    alt=source.alt||alt;credit=source.credit||'';caption=source.caption||'';
-  }
+ const {actor,db}=await requireV2Api('media.upload');
+ rateLimit(request,{prefix:'editorial-image-upload',limit:20,windowMs:60000});
+ const form=await request.formData();
+ const file=form.get('file');
+ let alt=String(form.get('alt')??'').trim().slice(0,240);
+ let credit='',caption='';
+ const sourceId=String(form.get('source_media_id')??'');
+ if(sourceId){
+  if(!validId(sourceId))throw new ApiError('Média source invalide.',400);
+  const {data:source,error}=await db.from('media').select('id,alt,caption,credit').eq('id',sourceId).maybeSingle();
+  if(error||!source)throw new ApiError('Média source introuvable.',400);
+  alt=source.alt||alt;credit=source.credit||'';caption=source.caption||'';
+ }
   if(!(file instanceof File))throw new ApiError('Fichier manquant.',400);
   const MAX_BYTES = 1024 * 1024;
   const allowed = new Set([
@@ -82,43 +102,23 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
 
-  const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!blobToken) throw new ApiError('Stockage des médias non configuré (BLOB_READ_WRITE_TOKEN manquant).', 503, 'UNAVAILABLE');
 
-  const filename = randomUUID() + '.webp';
-  let blobUrl: string;
-  try {
-    const blob = await put('article-covers/' + filename, processed, {
-      access: 'public',
-      token: blobToken,
-      contentType: 'image/webp',
-      cacheControlMaxAge: 31_536_000,
-    });
-    blobUrl = blob.url;
-  } catch {
-    throw new ApiError('Envoi vers le stockage des médias impossible.', 503, 'UNAVAILABLE');
-  }
-
-  // Enregistrement de la fiche dans MySQL via l'API LWS.
-  try {
-    const item = await newsroom<MysqlMedia>(actor,'media.create',{data:{
-      original_path: 'article-covers/' + actor.id + '/' + filename,
-      media_url: blobUrl,
-      alt_text: alt,
-      caption,
-      credit,
-      mime_type: 'image/webp',
-      size_bytes: processed.length,
-      width_px: 1200,
-      height_px: 630,
-    }});
-    return created(asMysqlPublic(item));
-  } catch (err) {
-    // Nettoyage du blob si l'enregistrement MySQL échoue.
-    try {
-      const { del } = await import('@vercel/blob');
-      await del(blobUrl, { token: blobToken });
-    } catch { /* nettoyage best-effort */ }
-    throw err;
-  }
+ const filename=randomUUID()+'.webp';
+ const path='article-covers/'+actor.id+'/'+filename;
+ // Store bytes once: ImgBB first, Supabase Storage only if no key or definite rejection.
+ const externalUrl=await uploadToImgBB(processed,filename);
+ const bucket=externalUrl?'imgbb':'media';
+ if(!externalUrl){
+  const {error}=await db.storage.from('media').upload(path,processed,{contentType:'image/webp',cacheControl:'31536000',upsert:false});
+  if(error)throw new ApiError('Stockage de secours indisponible. Vérifiez les droits et les quotas.',503,'UNAVAILABLE');
+ }
+ try{
+  const {data,error}=await db.from('media').insert({bucket,path,imgbb_url:externalUrl,alt,caption,credit,mime_type:'image/webp',size_bytes:processed.length,width:1200,height:630,uploaded_by:actor.id}).select(columns).single();
+  if(error||!data)throw new ApiError('Image envoyée mais fiche média non enregistrée. Vérifiez vos droits.',503,'UNAVAILABLE');
+  return created(asPublic(db,data as MediaRow));
+ }catch(err){
+  if(!externalUrl){try{await db.storage.from('media').remove([path]);}catch{/* best effort */}}
+  // ImgBB has no documented API delete endpoint; do not expose its deletion URL.
+  throw err;
+ }
 });

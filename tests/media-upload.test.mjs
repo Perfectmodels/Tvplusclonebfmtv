@@ -126,14 +126,15 @@ test('processImage : un buffer aléatoire (non-image) lève une erreur', async (
   await assert.rejects(() => processImage(garbage), /illisible|format/i);
 });
 
-test('Route upload : Vercel Blob + enregistrement MySQL via LWS', () => {
-  const routeSrc = readFileSync(
-    join(ROOT, 'app/api/admin-v2/media/route.ts'), 'utf8'
-  );
-  assert.ok(routeSrc.includes('BLOB_READ_WRITE_TOKEN'), 'La route doit lire BLOB_READ_WRITE_TOKEN');
-  assert.ok(routeSrc.includes("put("), 'La route doit envoyer sur Vercel Blob via put()');
-  assert.ok(routeSrc.includes('media.create'), 'La route doit enregistrer la fiche dans MySQL via LWS');
-  assert.ok(routeSrc.includes('media.list'), 'La route doit lire les médias depuis MySQL via LWS');
+test('Route upload : ImgBB Vault server-only + enregistrement Supabase', () => {
+  const routeSrc=readFileSync(join(ROOT,'app/api/admin-v2/media/route.ts'),'utf8');
+  assert.ok(routeSrc.includes("requireV2Api('media.upload')"));
+  assert.ok(routeSrc.includes("rpc('tvplus_legacy_imgbb_key')"));
+  assert.ok(routeSrc.includes("https://api.imgbb.com/1/upload"));
+  assert.ok(routeSrc.includes("db.from('media').insert"));
+  assert.ok(routeSrc.includes("db.storage.from('media').upload"));
+  assert.ok(!routeSrc.includes('BLOB_READ_WRITE_TOKEN'));
+  assert.ok(!routeSrc.includes('newsroom('));
 });
 
 test('getExternalMediaUrl : URL Vercel Blob publique reconnue', async () => {

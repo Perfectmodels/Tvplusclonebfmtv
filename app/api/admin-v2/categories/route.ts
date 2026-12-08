@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireV2Api } from '../../../../lib/auth/v2-admin';
+import { requireV2Api, requireV2AnyApi } from '../../../../lib/auth/v2-admin';
 import { handleRoute,ok,created,ApiError } from '../../../../lib/api/response';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
 import { revalidateTag } from 'next/cache';
@@ -13,11 +13,13 @@ const categorySchema=z.object({
   position:z.number().int().min(0).max(32000).default(0),
   hue:z.number().int().min(0).max(359).default(216),
 });
-export const GET=handleRoute(async()=>{
-  const {actor,db}=await requireV2Api('articles.read_all');
+export const GET=handleRoute(async(request:NextRequest)=>{
+  const compact=request.nextUrl.searchParams.get('compact')==='1';
+  const {actor,db}=await requireV2AnyApi(compact?['articles.read_all','articles.create','articles.edit_own','categories.manage']:['articles.read_all','categories.manage']);
   if(usesLwsCatalog())return ok(await newsroom<{items:unknown[]}>(actor,'categories.list'));
   const {data,error}=await db.from('categories').select('id,slug,name,description,position,parent_id,hue').order('position').order('name');
   if(error)throw new ApiError('Rubriques indisponibles.',503,'UNAVAILABLE');
+  if(compact)return ok({items:data??[]});
   // Une seule requête PostgREST : select la colonne 'category_id' avec count:'exact'
   // retourne le décompte par catégorie (fonctionne comme un GROUP BY).
   const {data: countData, error: countError} = await db.from('articles').select('category_id', {count: 'exact'});
