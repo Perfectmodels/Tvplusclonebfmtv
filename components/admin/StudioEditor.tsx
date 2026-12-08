@@ -6,6 +6,7 @@ import {ArrowLeft,CheckCircle2,ExternalLink,Image as ImageIcon,Save} from 'lucid
 import {blankMeta,formats,metaSchema,saveSchema,stateLabels,targets,canEditStudioState,readyForReview,type StudioForm,type StudioItem,type StudioKind,type StudioMeta,type StudioState} from '../../lib/media/studio-types';
 import SproutVideoPicker from './SproutVideoPicker';
 import MediaPlayback from '../video/MediaPlayback';
+import {useToast} from './ToastProvider';
 
 const actionLabels:Partial<Record<StudioState,string>>={published:'Publier maintenant',scheduled:'Programmer',archived:'Archiver'};
 function initialForm(kind:StudioKind,item?:StudioItem):StudioForm {
@@ -13,6 +14,7 @@ function initialForm(kind:StudioKind,item?:StudioItem):StudioForm {
 }
 export default function StudioEditor({kind,initial,reviewer,canUpload,categories}:{kind:StudioKind;initial?:StudioItem;reviewer:boolean;canUpload:boolean;categories:string[]}){
  const f=formats[kind],base='/admin-v2/studio/'+f.slug,router=useRouter();
+ const {confirm}=useToast();
  const [item,setItem]=useState(initial),[form,setForm]=useState(()=>initialForm(kind,initial)),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[when,setWhen]=useState('');
  const [library,setLibrary]=useState<{id:string;url:string;alt?:string}[]>([]),[libraryOpen,setLibraryOpen]=useState(false),[libraryPage,setLibraryPage]=useState(1),[libraryTotal,setLibraryTotal]=useState(0),[libraryLoading,setLibraryLoading]=useState(false);
  const current=item?.state??'draft',editable=canEditStudioState(current);
@@ -23,8 +25,8 @@ export default function StudioEditor({kind,initial,reviewer,canUpload,categories
  async function save(e:React.FormEvent){e.preventDefault();if(busy||!editable)return;setBusy(true);setError('');setMessage('');try{const parsed=saveSchema.safeParse(form);if(!parsed.success)throw Error(parsed.error.issues[0]?.message||'Vérifiez les champs.');const result=await call(parsed.data);accept(result);setMessage(result.state==='draft'?'Brouillon enregistré.':'Modifications enregistrées.');if(!item)router.replace(base+'/'+result.id+'/edit');}catch(e){setError(e instanceof Error?e.message:'Erreur réseau');}finally{setBusy(false);}}
  async function transition(target:StudioState){
   if(!item||busy||dirty||!targets(current,reviewer).includes(target))return;
-  if(['published','scheduled'].includes(current)&&target==='archived'&&!window.confirm('Cette action retire le contenu de sa diffusion publique. Continuer ?'))return;
-  if(target==='archived'&&!['published','scheduled'].includes(current)&&!window.confirm('Archiver ce contenu sans le supprimer ?'))return;
+  if(['published','scheduled'].includes(current)&&target==='archived'&&!await confirm('Cette action retire le contenu de sa diffusion publique. Continuer ?', {title:'Archiver un contenu diffusé ?',confirmLabel:'Archiver',danger:true}))return;
+  if(target==='archived'&&!['published','scheduled'].includes(current)&&!await confirm('Archiver ce contenu sans le supprimer ?', {title:'Archiver ce contenu ?',confirmLabel:'Archiver',danger:true}))return;
   setBusy(true);setError('');setMessage('');
   try{let publish_at:string|undefined;if(target==='scheduled'){if(!when)throw Error('Choisissez une date et une heure de Libreville.');const date=new Date(when+':00+01:00');if(!Number.isFinite(date.valueOf())||date.valueOf()<=Date.now()+60000)throw Error('Choisissez une date future.');publish_at=date.toISOString();}
    const result=await call({action:'transition',kind,id:item.id,revision:item.revision,target,...(publish_at?{publish_at}:{})});accept(result);setMessage('Statut mis à jour : '+stateLabels[result.state]+'.');

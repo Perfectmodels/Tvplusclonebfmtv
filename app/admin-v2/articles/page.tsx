@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AuthorDirectory from '../../../components/admin/AuthorDirectory';
 import V2ArticleThumb from '../../../components/admin/V2ArticleThumb';
+import {useToast} from '../../../components/admin/ToastProvider';
 import {
   Archive, ArrowDownUp, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight,
   Edit3, ExternalLink, FileText,
@@ -49,6 +50,7 @@ function nextGabonHour() {
 }
 
 export default function AdminV2Articles() {
+  const {confirm}=useToast();
   const params = useSearchParams();
   const authorsView = params.get('vue') === 'redacteurs';
   const [canManageUsers, setCanManageUsers] = useState(false);
@@ -131,7 +133,7 @@ export default function AdminV2Articles() {
       restore:'Restaurer cet article dans votre espace rédactionnel ?',
       revert:'Annuler cette programmation et remettre l’article en brouillon ?',
     };
-    if(prompts[action]&&!window.confirm(prompts[action]))return;
+    if(prompts[action]&&!await confirm(prompts[action],{title:action==='publish'?'Publier cet article ?':action==='archive'?'Archiver cet article ?':action==='deactivate'?'Retirer cet article ?':'Confirmer cette action',confirmLabel:action==='archive'?'Archiver':action==='deactivate'?'Retirer du site':action==='publish'?'Publier':'Confirmer',danger:action==='archive'||action==='deactivate'}))return;
     setBusyId(article.id);setError('');setNotice('');
     try{
       const res=await fetch('/api/admin-v2/articles/'+article.id+'/workflow',{

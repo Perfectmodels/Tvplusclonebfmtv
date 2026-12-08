@@ -60,11 +60,11 @@ export function buildAdminActionNotice(input:{requestId:string;method:string;pat
   const copy=workflowCopy(typeof body.action==='string'?body.action:'');if(copy){title=copy.title;message=copy.message;action='workflow_'+String(body.action);}
  }else if((key==='sproutvideo'||key==='sprout')&&parts.includes('upload-token')){
   kind='info';title='Téléversement préparé';message='Le serveur a préparé l’autorisation d’envoi. Vous pouvez commencer le transfert vers SproutVideo.';action='prepare_upload';
- }else if(key==='articles'&&method==='POST'){
+ }else if(key==='articles'&&method==='POST'&&parts.length===1){
   if(body.publish_now===true||result.status==='published'){title='Article publié';message='L’article a été publié sur le site TV+ Afrique.';action='publish';}
   else if(body.submit_for_review===true||result.status==='in_review'){title='Article envoyé en validation';message='L’article a été transmis à la rédaction en chef.';action='submit';}
   else{title='Brouillon enregistré';message='Le brouillon a bien été créé dans la rédaction.';action='create_draft';}
- }else if(method==='DELETE'){
+ }else if(key==='articles'&&method==='POST'){\n  title='Assistance rédactionnelle terminée';message='La demande de rédaction assistée a été traitée par le serveur.';action='article_assist';\n }else if(key==='studio'&&body.action==='transition'){\n  const target=typeof body.target==='string'?body.target:'';\n  title=target==='published'?'Contenu publié':target==='scheduled'?'Contenu programmé':target==='archived'?'Contenu archivé':'Statut du contenu mis à jour';\n  message=target==='archived'?'Le contenu a été retiré de la diffusion et archivé.':target==='published'?'Le contenu est maintenant publié.':target==='scheduled'?'La publication du contenu a été programmée.':'Le statut du contenu a été modifié.';action='studio_'+target;\n }else if(method==='DELETE'){
   title=resource.deletedTitle;message=resource.deletedMessage;action='delete';
  }else if(method==='POST'){
   title='Création enregistrée';message='Le nouvel élément a bien été créé dans '+resource.label+'.';action='create';
