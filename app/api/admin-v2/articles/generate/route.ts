@@ -1,7 +1,7 @@
-import {NextRequest} from 'next/server';
+import {NextRequest,NextResponse} from 'next/server';
 import {z} from 'zod';
 import {requireV2AnyApi} from '../../../../../lib/auth/v2-admin';
-import {handleRoute,ok,ApiError} from '../../../../../lib/api/response';
+import {handleRoute,ApiError} from '../../../../../lib/api/response';
 import {completeGroq,requireGroqKey} from '../../../../../lib/editorial/groq';
 import {rateLimit} from '../../../../../lib/api/rate-limit';
 import {formats,captions,studioStateSchema,proposalSchema} from '../../../../../lib/editorial/studio-formats';
@@ -19,5 +19,7 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  let json:unknown;try{json=JSON.parse(raw);}catch{throw new ApiError('Réponse IA illisible. Relancez.',502,'UNAVAILABLE');}
  const p=proposalSchema.safeParse(json);
  if(!p.success||(d.format==='sondage'&&p.data.pollOptions.length!==4))throw new ApiError('La proposition ne respecte pas les contraintes éditoriales. Relancez.',502,'UNAVAILABLE');
- return ok(p.data);
+ // The generic sanitizer treats the legitimate editorial field keywords as a secret.
+ // Return only fields explicitly validated by proposalSchema, never provider metadata.
+ return NextResponse.json({success:true,data:p.data},{headers:{'Cache-Control':'private, no-store'}});
 });
