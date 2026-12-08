@@ -1,4 +1,4 @@
-import type { WatchItem } from './veille-types';
+import {hasWatchFacts,type WatchItem} from './veille-types';
 
 const desks = [
   { label: 'Économie', match: /\b(?:budget|economie|entreprise|investissement|emploi|impot|prix|salaire)\w*/, angle: 'Les conséquences pour les ménages et les entreprises', check: 'Quels chiffres permettent de mesurer l’effet, et pour quelles catégories de personnes ?' },
@@ -18,11 +18,12 @@ export function analyzeWatchItem(item: WatchItem) {
   const desk = desks.find(({ match }) => match.test(normalize(item.title))) ??
     desks.find(({ match }) => match.test(normalize(item.summary)));
   const topic = item.title.trim().slice(0, 155);
-  const brief = normalize(item.summary.trim()) === normalize(item.title.trim()) || item.summary.trim().length < 60;
+  const brief = !hasWatchFacts(item);
   return {
     desk: desk?.label ?? 'Actualité',
     brief,
     angles: [
+      {label:'Les faits essentiels et leurs enjeux',question:'Qui, quoi, où, quand ? Présenter uniquement les éléments documentés.',prompt:('Présenter les faits essentiels sans extrapolation — '+topic).slice(0,280)},
       {
         label: desk?.angle ?? 'Les conséquences concrètes pour les personnes concernées',
         question: desk?.check ?? 'Qui est concerné, où et depuis quand ? Quels effets peut-on documenter ?',

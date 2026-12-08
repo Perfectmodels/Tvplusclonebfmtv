@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { unstable_cache } from 'next/cache';
 import sourceCatalog from '../../data/rss-sources.json';
-import type { WatchItem, WatchRegion } from '../editorial/veille-types';
+import {hasWatchFacts,type WatchItem,type WatchRegion} from '../editorial/veille-types';
 import { readSource } from './news';
 
 const gabon = /gabon|libreville|port-gentil/i;
@@ -32,7 +32,7 @@ async function collect(region: WatchRegion): Promise<WatchItem[]> {
   for (let start = 0; start < feeds.length; start += 10) {
     const batch = feeds.slice(start, start + 10);
     results.push(...await Promise.all(batch.map(async (feed) =>
-      (await readSource(feed, 30, 1600)).map((item) => ({ ...item, feed: feed.name })))));
+      (await readSource(feed, 30, 6500)).map((item) => ({ ...item, feed: feed.name })))));
   }
 
   const unique = new Map<string, WatchItem>();
@@ -48,7 +48,9 @@ async function collect(region: WatchRegion): Promise<WatchItem[]> {
     if (date !== null && (date < now - 14 * 86_400_000 || date > now + 2 * 3_600_000)) continue;
     const key = titleKey(item.title);
     const previous = unique.get(key);
-    if (!key || (previous && (url.hostname === 'news.google.com' || previous.summary.length >= item.description.length))) continue;
+    const aggregator=url.hostname==='news.google.com';
+    if(!key)continue;
+    if(previous&&(!previous.aggregator&&aggregator||previous.aggregator===aggregator&&previous.summary.length>=item.description.length))continue;
     unique.set(key, {
       id: createHash('sha256').update(region + ':' + key).digest('hex').slice(0, 24),
       title: item.title,
@@ -56,11 +58,11 @@ async function collect(region: WatchRegion): Promise<WatchItem[]> {
       summary: item.description,
       source: item.publisher || item.feed,
       publishedAt: item.publishedAt,
-      region,
+      region,aggregator,
     });
   }
   if (!unique.size) throw new Error('Aucun flux de veille exploitable.');
   return [...unique.values()].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')).slice(0, 250);
 }
 
-export const getEditorialWatch = unstable_cache(collect, ['editorial-watch-v1'], { revalidate: 600 });
+export const getEditorialWatch = unstable_cache(collect, ['editorial-watch-v2'], { revalidate: 600, tags:['editorial-watch'] });

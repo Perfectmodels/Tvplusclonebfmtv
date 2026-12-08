@@ -13,7 +13,8 @@
       "fix/replay-watch-experience": false,
       "fix/facebook-caption-groq": false,
       "fix/sprout-replay-uploads": false,
-      "fix/external-live-player": false
+      "fix/external-live-player": false,
+      "fix/editorial-watch-remix": false
     }
   },
   "regions": [

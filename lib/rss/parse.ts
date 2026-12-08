@@ -59,7 +59,9 @@ export function parseFeed(xml: string, isGoogleNews = false, summaryLimit = 320)
       const parsed = rawDate ? new Date(rawDate) : null;
       const publishedAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
       const guid = clean(text(item.guid ?? item.id)) || link;
-      let description = clean(text(item.description ?? item.summary ?? item.content ?? ''));
+      // Veille rédactionnelle : privilégier le contenu intégral fourni volontairement dans le RSS.
+      // Le fil public conserve son extrait court habituel.
+      let description = clean(text(summaryLimit>320 && !isGoogleNews ? (item['content:encoded'] ?? item.content ?? item.description ?? item.summary ?? '') : (item.description ?? item.summary ?? item.content ?? '')));
       if (isGoogleNews) {
         // Google News ajoute le nom du média à la fin du résumé : on le retire.
         description = description

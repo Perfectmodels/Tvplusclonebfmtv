@@ -116,23 +116,24 @@ export default function V2ArticleEditor({
       const json = {
         type: 'doc',
         content: [
-          ...draft.paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+          ...draft.paragraphs.flatMap(({heading,text})=>[...(heading?[{type:'heading',attrs:{level:2},content:[{type:'text',text:heading}]}]:[]),{type:'paragraph',content:[{type:'text',text}]}]),
           { type: 'paragraph', content: [
             { type: 'text', text: 'Source : ' },
             { type: 'text', text: draft.source, marks: [{ type: 'link', attrs: { href: draft.href } }] },
           ] },
         ],
       };
-      const text = draft.paragraphs.join(' ');
+      const text = draft.paragraphs.map(p=>[p.heading,p.text].filter(Boolean).join('\n')).join('\n\n');
       setForm({
         ...initialForm, title: draft.title, slug: slugify(draft.title), excerpt: draft.excerpt,
         seo_title: draft.title, seo_description: draft.excerpt, country_code: draft.region === 'gabon' ? 'GA' : '', country_codes:draft.region==='gabon'?['GA']:[],
       });
       setKeywords(draft.keywords.join(', '));
+      setStudio({...defaultStudio,socialTitle:draft.socialTitle});
       setInitialJson(json);
       setContent({ json, text, words: text.split(/\s+/).length });
       setDirty(true);
-      setSuccess('Proposition importée. Relisez les faits, choisissez la rubrique et le pays, puis transmettez ou publiez selon vos droits.');
+      setSuccess('Proposition importée · '+draft.desk+'. Relisez les faits, choisissez la rubrique et le pays, puis transmettez ou publiez selon vos droits.'+(draft.issues.length?' Points à vérifier : '+draft.issues.join(' ; '):''));
     } catch {
       setError('Le brouillon de veille n’a pas pu être chargé.');
     }
