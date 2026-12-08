@@ -12,7 +12,8 @@
       "fix/replay-short-links": false,
       "fix/replay-watch-experience": false,
       "fix/facebook-caption-groq": false,
-      "fix/sprout-replay-uploads": false
+      "fix/sprout-replay-uploads": false,
+      "fix/advertising-experience": false
     }
   },
   "regions": [

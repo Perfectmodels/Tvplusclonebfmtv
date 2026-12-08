@@ -50,3 +50,18 @@
 .tvplus-media-track.is-program .tvplus-media-thumb{aspect-ratio:4/5}
 .tvplus-media-track.is-program .tvplus-media-thumb img{object-fit:contain}
 .replay-show-cover-image img{object-fit:contain!important}
+
+/* Publicité : cadre stable, visuels non recadrés, navigation compacte. */
+.advertising-carousel.ad-refined{margin:24px 0;min-width:0}
+.ad-refined .advertising-carousel__heading{justify-content:flex-start;letter-spacing:.12em;font-size:10px;color:#627187;margin-bottom:7px}
+.ad-refined .advertising-carousel__creative{aspect-ratio:6/1;min-height:0;max-height:none;border:1px solid #dbe2ec;border-radius:7px;background:#f2f5f8;cursor:default}
+.ad-refined .advertising-carousel__picture,.ad-refined .advertising-carousel__link{display:block;width:100%;height:100%}
+.ad-refined .advertising-carousel__image{width:100%;height:100%;object-fit:contain;background:transparent}
+.ad-refined .advertising-carousel__controls{gap:6px;margin-top:3px;min-height:36px}
+.ad-refined .advertising-carousel__control{width:36px;height:36px;border:0;border-radius:5px}
+.ad-refined .advertising-carousel__dots{gap:0}
+.ad-refined .advertising-carousel__dot,.ad-refined .advertising-carousel__dot.is-active{background:transparent;width:30px;height:36px;display:grid;place-items:center;border-radius:5px}
+.ad-refined .advertising-carousel__dot>span{width:7px;height:7px;background:#8996aa;border-radius:8px}
+.ad-refined .advertising-carousel__dot.is-active>span{width:19px;background:#d9253e}
+.ad-refined .advertising-carousel__pause{margin-left:4px}
+@media(max-width:560px){.advertising-carousel.ad-refined{margin:18px 0}.ad-refined .advertising-carousel__creative{aspect-ratio:6/1}.ad-refined.has-mobile-creative .advertising-carousel__creative{aspect-ratio:12/5}.ad-refined .advertising-carousel__control,.ad-refined .advertising-carousel__dot,.ad-refined .advertising-carousel__dot.is-active{height:44px;min-width:36px}.ad-refined .advertising-carousel__controls{gap:2px;margin-top:1px}}

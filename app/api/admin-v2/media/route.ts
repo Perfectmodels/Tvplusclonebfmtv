@@ -75,7 +75,10 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   alt=source.alt||alt;credit=source.credit||'';caption=source.caption||'';
  }
   if(!(file instanceof File))throw new ApiError('Fichier manquant.',400);
-  const MAX_BYTES = 1024 * 1024;
+  const advertising=form.get('purpose')==='advertising';
+ if(advertising&&!actor.permissions.includes('settings.manage'))throw new ApiError('Permission régie publicitaire requise.',403,'UNAUTHORIZED');
+ const MAX_BYTES = 1024 * 1024;
+ const MAX_INPUT_BYTES=advertising?3*1024*1024:MAX_BYTES;
   const allowed = new Set([
     'image/jpeg', 'image/png', 'image/webp', 'image/avif',
     'image/gif', 'image/tiff', 'image/heic', 'image/heif', 'image/bmp',
@@ -83,10 +86,11 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   if (!allowed.has(file.type)) throw new ApiError(
     'Format non pris en charge. Utilisez JPEG, PNG, WebP, AVIF, GIF, TIFF, HEIC ou BMP.', 400,
   );
-  if (!file.size || file.size > MAX_BYTES) throw new ApiError(
-    'La photo doit peser au maximum 1 Mo.', 400,
+  if (!file.size || file.size > MAX_INPUT_BYTES) throw new ApiError(
+    advertising?'Le visuel doit peser au maximum 3 Mo.':'La photo doit peser au maximum 1 Mo.', 400,
   );
   let processed: Buffer | null = null;
+ let dimensions={width:1200,height:630};
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
     const src = sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' });
@@ -95,16 +99,17 @@ export const POST=handleRoute(async(request:NextRequest)=>{
       throw new Error('Invalid image');
     for (const quality of [82, 70, 58, 45]) {
       const output = await sharp(bytes, { limitInputPixels: 35_000_000, animated: false, failOn: 'error' })
-        .rotate().resize(1200,630,{fit:'cover',position:'attention'})
+        .rotate().resize(advertising?{width:1600,height:1600,fit:'inside',withoutEnlargement:true}:{width:1200,height:630,fit:'cover',position:'attention'})
         .webp({quality,effort:4}).toBuffer();
       if (output.length <= MAX_BYTES) { processed = output; break; }
     }
   } catch { throw new ApiError('Image illisible ou format non compatible.',400); }
   if (!processed) throw new ApiError('Image trop volumineuse après optimisation (1 Mo maximum).',400);
+ if(advertising){const meta=await sharp(processed).metadata();dimensions={width:meta.width??1200,height:meta.height??630};}
 
 
  const filename=randomUUID()+'.webp';
- const path='article-covers/'+actor.id+'/'+filename;
+ const path=(advertising?'advertising/':'article-covers/')+actor.id+'/'+filename;
  // Store bytes once: ImgBB first, Supabase Storage only if no key or definite rejection.
  const externalUrl=await uploadToImgBB(processed,filename);
  const bucket=externalUrl?'imgbb':'media';
@@ -113,7 +118,7 @@ export const POST=handleRoute(async(request:NextRequest)=>{
   if(error)throw new ApiError('Stockage de secours indisponible. Vérifiez les droits et les quotas.',503,'UNAVAILABLE');
  }
  try{
-  const {data,error}=await db.from('media').insert({bucket,path,imgbb_url:externalUrl,alt,caption,credit,mime_type:'image/webp',size_bytes:processed.length,width:1200,height:630,uploaded_by:actor.id}).select(columns).single();
+  const {data,error}=await db.from('media').insert({bucket,path,imgbb_url:externalUrl,alt,caption,credit,mime_type:'image/webp',size_bytes:processed.length,width:dimensions.width,height:dimensions.height,uploaded_by:actor.id}).select(columns).single();
   if(error||!data)throw new ApiError('Image envoyée mais fiche média non enregistrée. Vérifiez vos droits.',503,'UNAVAILABLE');
   return created(asPublic(db,data as MediaRow));
  }catch(err){

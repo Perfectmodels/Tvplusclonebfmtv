@@ -9,6 +9,7 @@ import FilActuFeed from '../components/FilActuFeed';
 import NewsTicker from '../components/NewsTicker';
 import AdvertisingCarousel from '../components/AdvertisingCarousel';
 import {getHomepageAds,type Placement} from '../lib/ads/v2';
+import {middleAdPositions} from '../lib/ads/placements';
 import SectionHeading from '../components/SectionHeading';
 import StoryCard from '../components/StoryCard';
 import CategoryNewsCarousel from '../components/CategoryNewsCarousel';
@@ -63,53 +64,26 @@ export default async function Home(){
  const preferred=['economie','education','politique','societe'];
  const rank=(name:string)=>{const index=preferred.indexOf(categorySlug(name));return index<0?preferred.length:index;};
  const editorialBlocks=[...blocks].sort((a,b)=>rank(a.name)-rank(b.name));
- const placements:Placement[]=['after-hero','after-feed','after-live','after-selection','before-newsletter'];
- const adPlacements=placements.filter(placement=>ads[placement].length>0);
- let adCount=0;
- // Les campagnes actives tournent sur tous les emplacements : une pub entre chaque contenu.
- const nextAd=(prefix:string)=>{
-  const placement=adPlacements[adCount%adPlacements.length];
-  adCount+=1;
-  return <AdvertisingCarousel key={prefix+'-'+adCount} placement={placement} ads={ads[placement]}/>;
- };
+ const renderAd=(placement:Placement)=>ads[placement].length?<AdvertisingCarousel key={placement} placement={placement} ads={ads[placement]}/>:null;
  const sections:ReactNode[]=[];
- let previousWasAd=false;
- const appendContent=(node:ReactNode)=>{sections.push(node);previousWasAd=false;};
- const appendAd=()=>{
-  if(previousWasAd||!adPlacements.length)return;
-  sections.push(nextAd('home-ad'));
-  previousWasAd=true;
- };
  const appendCategory=()=>{
   const block=editorialBlocks.shift();
-  if(block)appendContent(<CategoryNewsCarousel key={'cat-'+categorySlug(block.name)} title={block.name} sectionId={'cat-'+categorySlug(block.name)} items={block.items.slice(0,4)} moreHref={categoryHref(block.name)}/>);
+  if(block)sections.push(<CategoryNewsCarousel key={'cat-'+categorySlug(block.name)} title={block.name} sectionId={'cat-'+categorySlug(block.name)} items={block.items.slice(0,4)} moreHref={categoryHref(block.name)}/>);
  };
- appendAd();
- // Chaque format vidéo est inséré dans le flux de l’accueil, entre les rubriques et les pubs.
  let videoIndex=0;
  while(editorialBlocks.length||videos.length){
-  if(editorialBlocks.length){
-   appendCategory();
-   appendAd();
-  }
+  if(editorialBlocks.length)appendCategory();
   if(videos.length){
    const strip=videos.shift()!;
    const anchor=videoIndex===0?'espace-video':'video'+strip.href.replace('/','-');
-   if(strip.redLine){
-    appendContent(<RedLineStrip key={strip.href} id={anchor} title={strip.title} href={strip.href} items={strip.redLineItems??[]} emptyMessage={strip.emptyMessage}/>);
-   }else{
-    const {redLine:_redLine,redLineItems:_items,...props}=strip;
-    appendContent(<HomeMediaStrip key={strip.href} {...props} id={anchor}/>);
-   }
+   if(strip.redLine)sections.push(<RedLineStrip key={strip.href} id={anchor} title={strip.title} href={strip.href} items={strip.redLineItems??[]} emptyMessage={strip.emptyMessage}/>);
+   else{const {redLine:_redLine,redLineItems:_items,...props}=strip;sections.push(<HomeMediaStrip key={strip.href} {...props} id={anchor}/>);}
    videoIndex+=1;
-   appendAd();
   }
  }
- if(selection.length){
-  appendContent(<CategoryNewsCarousel key="selection" title="Sélection de la rédaction" sectionId="selection-title" items={selection} moreHref="/actualites" selection/>);
- }
- // Only publish ads with a real campaign and an editorial separator.
- appendAd();
+ const [firstMid,secondMid]=middleAdPositions(sections.length);
+ const spaced=sections.flatMap((node,index)=>[node,...(index+1===firstMid?[renderAd('after-feed')]:index+1===secondMid?[renderAd('after-live')]:[])]);
+ if(selection.length)spaced.push(<CategoryNewsCarousel key="selection" title="Sélection de la rédaction" sectionId="selection-title" items={selection} moreHref="/actualites" selection/>);
  const whatsappNumber=(process.env.WHATSAPP_CONTACT_NUMBER?.trim()||process.env.NEXT_PUBLIC_WHATSAPP_CONTACT_NUMBER?.trim()||'24177507950').trim().replace(/[+\s().-]/g,'');
  const whatsappHref=/^[1-9]\d{7,14}$/.test(whatsappNumber)?'https://wa.me/'+whatsappNumber+'?text='+encodeURIComponent('Bonjour TV+ Afrique, je souhaite contacter la rédaction.'):null;
  const base=await getSiteUrl();
@@ -125,10 +99,13 @@ export default async function Home(){
   </div>
   <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense></aside>
  </div>
- <div className="home-category-stack">{sections}</div>
+ {renderAd('after-hero')}
+ <div className="home-category-stack">{spaced}</div>
+ {selection.length?renderAd('after-selection'):null}
  <section className="category-block" aria-label="Grille des programmes"><SectionHeading title="Grille des programmes" moreHref="/programme-tv" moreLabel="Voir les horaires"/><p>Retrouvez les émissions et les rendez-vous à l’antenne de TV+ Afrique.</p><div className="rubrique-chips"><Link href="/programme-tv">Consulter la grille TV</Link><Link href="/replay-emissions">Toutes les émissions et leurs replays</Link></div></section>
  <section className="category-block" aria-label="Explorer les contenus"><SectionHeading title="Toutes les actualités" moreHref="/actualites" moreLabel="Voir tous les articles"/><div className="rubrique-chips">{categories.map(c=><Link key={c} href={categoryHref(c)}>{c}</Link>)}</div><div className="rubrique-chips">{[['Articles vidéo','/articles-video'],['Reels','/reels'],['Reportages','/videos'],['Ligne Rouge','/ligne-rouge'],['Podcasts','/podcasts'],['Émissions et replays','/replay-emissions'],['Grille des programmes','/programme-tv']].map(([name,url])=><Link key={url} href={url}>{name}</Link>)}</div></section>
  <section className="home-question-section" aria-label="Questions du public"><QuestionSection/></section>
+ {renderAd('before-newsletter')}
  <section className="newsletter" aria-label="Contacter TV+ Afrique sur WhatsApp">
   <div><h3>Écrivez à TV+ Afrique</h3><p>{whatsappHref?'Une information, un témoignage ou une question ? Ouvrez WhatsApp pour échanger avec la rédaction.':'Une information, un témoignage ou une question ? Contactez la rédaction ou suivez notre chaîne WhatsApp officielle.'}</p></div>
   {whatsappHref?<a className="newsletter-btn" href={whatsappHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} aria-hidden="true"/> Envoyer un message WhatsApp</a>:<div className="rubrique-chips"><Link href="/contacts">Contacter la rédaction</Link><a href="https://l.tvplusafrique.com/xw7b" target="_blank" rel="noopener noreferrer"><MessageCircle size={18} aria-hidden="true"/> Suivre sur WhatsApp</a></div>}
