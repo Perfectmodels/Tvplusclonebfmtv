@@ -1,3 +1,5 @@
+import {cache} from 'react';
+import {unstable_cache} from 'next/cache';
 import { getExternalMediaUrl } from '../media-url';
 import { createClient } from '@supabase/supabase-js';
 import type { Story } from '../data';
@@ -74,11 +76,11 @@ function imageUrl(media: V2Media | undefined) {
   return client().storage.from(media.bucket).getPublicUrl(media.path).data.publicUrl;
 }
 
-async function categoryIndex(): Promise<V2Category[]> {
+const categoryIndex=cache(unstable_cache(async ():Promise<V2Category[]>=>{
   const {data,error}=await client().from('categories').select('id,slug,name').order('position');
   if(error)throw Error(error.message);
   return (data??[]) as V2Category[];
-}
+},['v2-category-index-v3'],{revalidate:600,tags:['public-categories']}));
 
 async function lookups(mediaIds: (string | null)[]) {
   const db = client();
@@ -141,7 +143,7 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
   };
 }
 
-export async function listV2Articles({
+async function fetchV2Articles({
   category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12,
 }: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) {
   const db = client();
@@ -168,6 +170,15 @@ export async function listV2Articles({
   return { items: articles.map((a) => mapStory(a, index)), total: count ?? articles.length, page, pageSize, source: 'supabase' as const };
 }
 
+type ArticleOptions=NonNullable<Parameters<typeof fetchV2Articles>[0]>;
+const cachedArticleList=unstable_cache(fetchV2Articles,['v2-public-article-list-v3'],{revalidate:60,tags:['public-articles','public-categories','public-article-visibility']});
+export async function listV2Articles(options:ArticleOptions={}){
+ const integer=(value:number|undefined,fallback:number,max:number)=>Number.isFinite(value)?Math.max(1,Math.min(max,Math.floor(value!))):fallback;
+ const normalized:ArticleOptions={page:integer(options.page,1,10000),pageSize:integer(options.pageSize,12,120),category:options.category?categorySlug(options.category).slice(0,80):undefined,country:options.country?.toUpperCase().slice(0,2),province:options.province?.slice(0,100),videoOnly:!!options.videoOnly,excludeSlugs:[...new Set(options.excludeSlugs??[])].filter(s=>/^[a-zA-Z0-9_-]{1,120}$/.test(s)).slice(0,2).sort(),search:options.search?.trim().slice(0,120)};
+ // Avoid unbounded cache cardinality for arbitrary searches and exclusions.
+ const result=normalized.search||normalized.excludeSlugs?.length||normalized.page!>100?await fetchV2Articles(normalized):await cachedArticleList(normalized);
+ return {...result,items:result.items.map(s=>({...s,time:relativeTime(s.publishedAt??s.updatedAt??null)}))};
+}
 async function readPublicVersion(kind:'slug'|'code',key:string):Promise<{id:string;updated_at:string;published_at:string}|null>{
   const db=client();
   const query=()=>db.from('articles').select('id,updated_at,published_at').eq('status','published').lte('published_at',new Date().toISOString());
@@ -182,10 +193,9 @@ async function readPublicVersion(kind:'slug'|'code',key:string):Promise<{id:stri
   return null;
 }
 
-async function publicDetail(kind:'slug'|'code',key:string){
+const publicDetail=cache(async(kind:'slug'|'code',key:string)=>{
   const empty={item:null as PublicArticle|null,source:'supabase' as const};
-  let v=await readPublicVersion(kind,key);
-  if(!v)v=await readPublicVersion(kind,key);
+  const v=await readPublicVersion(kind,key);
   if(!v)return empty;
   const load=async(version:{id:string;updated_at:string;published_at:string})=>{
    const {data,error}=await client().from('articles').select(SELECT_ARTICLE_DETAIL).eq('id',version.id).eq('updated_at',version.updated_at).eq('status','published').lte('published_at',new Date().toISOString()).maybeSingle();
@@ -193,9 +203,8 @@ async function publicDetail(kind:'slug'|'code',key:string){
    const article=data as V2Article;const index=await lookups([article.cover_media_id]);
    return {item:mapFull(article,index),source:'supabase' as const};
   };
-  const old=Date.parse(v.published_at)<Date.now()-7*86400000;
   return await load(v);
-}
+});
 
 export async function getV2ArticleBySlug(slug:string){return publicDetail('slug',slug);}
 export async function getV2ArticleByShortCode(code:string){return /^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const});}
@@ -235,7 +244,7 @@ const officialProgramCovers: Readonly<Record<string,string>> = {
   "conference-de-rentree-2026-2027": "/show-covers/conference-de-rentree-2026-2027.webp"
 };
 
-export async function getV2Programs() {
+export const getV2Programs=unstable_cache(async()=>{
   const { data, error } = await client().from('shows')
     .select('id,slug,title,description,tagline,schedule_label,host_name,category_id,cover_media_id,intro_video_url')
     .eq('is_active', true).order('position');
@@ -248,8 +257,7 @@ export async function getV2Programs() {
       image: imageUrl(index.media.get(p.cover_media_id)) || officialProgramCovers[p.slug] || '', description: p.description || p.tagline,introVideoUrl:p.intro_video_url??null,
     })),
     source: 'supabase' as const,
-  };
-}
+  };},['v2-programs-v3'],{revalidate:300,tags:['public-programs','public-categories']});
 
 function playUrl(platform: string | null, externalId: string | null) {
   if (!externalId || !platform) return '';
@@ -258,7 +266,7 @@ function playUrl(platform: string | null, externalId: string | null) {
   return '';
 }
 
-export async function getV2Episodes(limit = 24, showId?: string, offset = 0): Promise<{data: PublicEpisode[];source:'supabase'}> {
+export const getV2Episodes=unstable_cache(async(limit=24,showId?:string,offset=0):Promise<{data:PublicEpisode[];source:'supabase'}>=>{
   let query = client().from('episodes')
     .select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at')
     .eq('status', 'published').eq('is_paid', false);
@@ -271,8 +279,7 @@ export async function getV2Episodes(limit = 24, showId?: string, offset = 0): Pr
     videoUrl: videoWatchUrl(e.platform, e.external_id, e.source_url), thumbnail: e.thumbnail_url || (e.platform==='youtube' && /^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'') ? 'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg' : ''),
     duration: e.duration_seconds != null ? Math.ceil(e.duration_seconds / 60) + ' min' : '',
     publishedAt: e.aired_at ?? e.created_at,
-  })), source: 'supabase' };
-}
+  })), source: 'supabase' };},['v2-episodes-v3'],{revalidate:120,tags:['public-episodes']});
 
 export async function getV2Schedule() {
   const { data, error } = await client().from('program_slots')

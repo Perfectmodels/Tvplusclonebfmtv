@@ -20,21 +20,15 @@ export const GET=handleRoute(async(request:NextRequest)=>{
   const {data,error}=await db.from('categories').select('id,slug,name,description,position,parent_id,hue').order('position').order('name');
   if(error)throw new ApiError('Rubriques indisponibles.',503,'UNAVAILABLE');
   if(compact)return ok({items:data??[]});
-  // Une seule requête PostgREST : select la colonne 'category_id' avec count:'exact'
-  // retourne le décompte par catégorie (fonctionne comme un GROUP BY).
-  const {data: countData, error: countError} = await db.from('articles').select('category_id', {count: 'exact'});
-  if (countError) throw new ApiError('Impossible de charger les compteurs de rubriques.',503,'UNAVAILABLE');
-  // Construire un map category_id -> count
-  const countMap: Record<string, number> = {};
-  if (countData && Array.isArray(countData)) {
-    ;(countData as any[]).forEach((item: any) => {
-      if (item.category_id) countMap[item.category_id] = item.count ?? 0;
-    });
+  const rows=data??[];
+  const countMap:Record<string,number>={};
+  for(let i=0;i<rows.length;i+=3){
+    const batch=rows.slice(i,i+3);
+    const results=await Promise.all(batch.map(c=>db.from('articles').select('id',{head:true,count:'exact'}).eq('category_id',c.id)));
+    if(results.some(r=>r.error))throw new ApiError('Impossible de charger les compteurs de rubriques.',503,'UNAVAILABLE');
+    batch.forEach((c,j)=>countMap[c.id]=results[j].count??0);
   }
-  return ok({items:(data??[]).map((c)=>({
-    ...c,
-    article_count: countMap[c.id] ?? 0
-  }))});
+  return ok({items:rows.map(c=>({...c,article_count:countMap[c.id]??0}))});
 });
 export const POST=handleRoute(async(request:NextRequest)=>{
   const {actor,db}=await requireV2Api('categories.manage');

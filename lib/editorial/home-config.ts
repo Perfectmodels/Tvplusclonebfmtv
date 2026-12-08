@@ -1,12 +1,13 @@
 import 'server-only';
 import {unstable_cache} from 'next/cache';
-import {readLwsResource} from '../db/lws-public';
+import {getTvplusV2PublicClient} from '../db/v2-public';
 export const defaultHomeOrder=['replays','ligne-rouge','reels','reportages','podcasts'] as const;
 export type HomeBlock=typeof defaultHomeOrder[number];
 export const readHomeConfig=unstable_cache(async()=>{
- try{const data=await readLwsResource<{order:unknown;hidden:unknown}>('home_layout',{},['home-editorial-settings']);
- const order=(Array.isArray(data.order)?data.order:[]).filter((v:unknown):v is HomeBlock=>defaultHomeOrder.includes(v as HomeBlock));
- const hidden=(Array.isArray(data.hidden)?data.hidden:[]).filter((v:unknown):v is HomeBlock=>defaultHomeOrder.includes(v as HomeBlock));
+ const {data,error}=await getTvplusV2PublicClient().from('homepage_editorial_settings').select('block_order,hidden_blocks').eq('id',1).maybeSingle();
+ if(error)throw error;
+ if(!data)return {order:[...defaultHomeOrder],hidden:[] as HomeBlock[]};
+ const order=(Array.isArray(data.block_order)?data.order:[]).filter((v:unknown):v is HomeBlock=>defaultHomeOrder.includes(v as HomeBlock));
+ const hidden=(Array.isArray(data.hidden_blocks)?data.hidden:[]).filter((v:unknown):v is HomeBlock=>defaultHomeOrder.includes(v as HomeBlock));
  return {order:[...new Set<HomeBlock>([...order,...defaultHomeOrder])],hidden};
- }catch{return {order:[...defaultHomeOrder],hidden:[] as HomeBlock[]};}
 },['home-editorial-settings'],{revalidate:300,tags:['home-editorial-settings']});

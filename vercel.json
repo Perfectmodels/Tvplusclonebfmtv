@@ -5,7 +5,11 @@
       "fix/article-views-per-click": false,
       "fix/espace-videos-v2": false,
       "fix/editorial-media-imgbb": false,
-      "fix/studio-article-generation": false
+      "fix/studio-article-generation": false,
+      "fix/performance-scale": false
     }
-  }
+  },
+  "regions": [
+    "dub1"
+  ]
 }

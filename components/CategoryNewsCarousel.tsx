@@ -34,7 +34,7 @@ export default function CategoryNewsCarousel({
    const url='/api/articles?'+new URLSearchParams({
     category:categorySlug(title),page:String(next),pageSize:String(PAGE_SIZE),
    }).toString();
-   const res=await fetch(url,{cache:'no-store'});
+   const res=await fetch(url,{signal:AbortSignal.timeout(10000)});
    const json=await res.json();
    if(!res.ok||!json?.success)throw new Error('Impossible de charger les articles');
    const pageData=json.data?.items as Story[]|undefined;

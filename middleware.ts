@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 const RATE_LIMIT_WINDOW = 60_000;
-const RATE_LIMIT_MAX = 100;
-const API_RATE_LIMIT_MAX = 30;
+const MAX_BUCKETS=12000;
+let lastSweep=0;
+const CACHEABLE_PUBLIC_APIS=new Set(['/api/public/fil-actu','/api/articles','/api/news-24-7']);
 
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 
@@ -38,10 +39,11 @@ function getClientIp(request: NextRequest): string {
   return 'unknown';
 }
 
-function checkRateLimit(ip: string, isApi: boolean): { allowed: boolean; retryAfter?: number } {
+function checkRateLimit(ip: string, bucket:string, limit:number): { allowed: boolean; retryAfter?: number } {
   const now = Date.now();
-  const key = `${ip}:${isApi ? 'api' : 'web'}`;
-  const limit = isApi ? API_RATE_LIMIT_MAX : RATE_LIMIT_MAX;
+  const key = `${ip}:${bucket}`;
+  if(now-lastSweep>RATE_LIMIT_WINDOW||rateLimitMap.size>=MAX_BUCKETS){for(const [k,v] of rateLimitMap)if(v.resetAt<=now)rateLimitMap.delete(k);lastSweep=now;}
+  if(rateLimitMap.size>=MAX_BUCKETS&&!rateLimitMap.has(key))return {allowed:false,retryAfter:60};
 
   const record = rateLimitMap.get(key);
   if (!record || now > record.resetAt) {
@@ -98,11 +100,21 @@ export async function middleware(request: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // 2. Rate limiting
-  if (!isTrusted) {
-    const { allowed, retryAfter } = checkRateLimit(ip, isApi);
+  const path=request.nextUrl.pathname;
+  const method=request.method.toUpperCase();
+  const read=method==='GET'||method==='HEAD';
+  const publicCache=read&&CACHEABLE_PUBLIC_APIS.has(path);
+  // Preserve old search URLs without making the homepage dynamic.
+  if(path==='/'&&request.nextUrl.searchParams.has('q')){const dest=new URL('/recherche',request.url);dest.search=request.nextUrl.search;return addSecurityHeaders(NextResponse.redirect(dest,307));}
+  // Static assets never consume a visitor's request budget.
+  const asset=!isApi&&!/^\/admin(?:-v2)?(?:\/|$)/.test(path)&&/\.(?:webp|avif|svg|ico|woff2?|ttf|jpeg|jpg|png|css|js|mp4|mp3)$/i.test(path);
+  const limits=path==='/api/article-reads'?['views',90] as const:path==='/api/search'?['search',25] as const:path==='/api/admin-v2/articles/generate'||path==='/api/admin-v2/articles/assist'?['ai',12] as const:path==='/api/admin-v2/media'&&!read?['uploads',20] as const:isApi&&!read?['api-write',60] as const:isApi?['api-read',120] as const:['web',180] as const;
+  // Instance-local safety net. Edge WAF provides regional throttling ahead of functions.
+  if (!isTrusted&&!asset) {
+    const { allowed, retryAfter } = checkRateLimit(ip,limits[0],limits[1]);
     if (!allowed) {
-      const response = new NextResponse('Trop de requêtes', { status: 429 });
+      const response = isApi?NextResponse.json({success:false,error:{message:'Trop de requêtes. Réessayez dans un instant.',code:'RATE_LIMITED'}},{status:429}):new NextResponse('Trop de requêtes',{status:429});
+      response.headers.set('Cache-Control','private, no-store');
       response.headers.set('Retry-After', String(retryAfter || 60));
       return addSecurityHeaders(response, isApi);
     }
@@ -117,7 +129,7 @@ export async function middleware(request: NextRequest) {
   }
 
   let response = NextResponse.next({ request });
-  return addSecurityHeaders(response, isApi);
+  return addSecurityHeaders(response, isApi&&!publicCache);
 }
 
 export const config = {

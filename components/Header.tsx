@@ -57,10 +57,10 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
             <span>Menu</span>
           </button>
 
-          <Link href="/" className="brand" aria-label="Accueil de TV+ Afrique" onClick={close}><TvPlusLogo /></Link>
+          <Link prefetch={false} href="/" className="brand" aria-label="Accueil de TV+ Afrique" onClick={close}><TvPlusLogo /></Link>
           <div className="header-actions">
-            <Link href="/replays" className="header-text-link" aria-current={active('/replays')} onClick={close}>Replays</Link>
-            <Link href="/direct" className="direct-btn" aria-current={active('/direct')} onClick={close}>
+            <Link prefetch={false} href="/replays" className="header-text-link" aria-current={active('/replays')} onClick={close}>Replays</Link>
+            <Link prefetch={false} href="/direct" className="direct-btn" aria-current={active('/direct')} onClick={close}>
               <span className="direct-dot" /> Direct
             </Link>
             <button hidden className="header-search-btn" type="button"
@@ -80,10 +80,10 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
               Gabon <ChevronDown size={14} aria-hidden="true" />
             </button>
             {categories.slice(0, 5).map((category) => (
-              <Link key={category} href={categoryHref(category)} className="nav-editorial-category"
+              <Link prefetch={false} key={category} href={categoryHref(category)} className="nav-editorial-category"
                 aria-current={active(categoryHref(category))} onClick={close}>{category}</Link>
             ))}
-            <Link href="/rubriques" aria-current={active('/rubriques')} onClick={close}>Toutes les rubriques</Link>
+            <Link prefetch={false} href="/rubriques" aria-current={active('/rubriques')} onClick={close}>Toutes les rubriques</Link>
           </div>
         </div>
       </nav>
@@ -95,7 +95,7 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
             <div className="country-navigation-grid">
               {EDITORIAL_COUNTRIES.map((country) => {
                 const href = '/pays/' + country.code.toLowerCase();
-                return <Link href={href} prefetch={false} key={country.code} aria-current={active(href)} onClick={close}>
+                return <Link prefetch={false} href={href} key={country.code} aria-current={active(href)} onClick={close}>
                   {country.name}<ChevronRight size={14} aria-hidden="true" />
                 </Link>;
               })}
@@ -118,17 +118,17 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
             <section className="mega-col">
               <h2 className="mega-label">Rubriques</h2>
               {categories.map((category) => (
-                <Link href={categoryHref(category)} key={category} aria-current={active(categoryHref(category))} onClick={close}>
+                <Link prefetch={false} href={categoryHref(category)} key={category} aria-current={active(categoryHref(category))} onClick={close}>
                   {category} <ChevronRight size={15} aria-hidden="true" />
                 </Link>
               ))}
-              <Link href="/rubriques" aria-current={active('/rubriques')} onClick={close}>Toutes les rubriques <ChevronRight size={15} aria-hidden="true" /></Link>
+              <Link prefetch={false} href="/rubriques" aria-current={active('/rubriques')} onClick={close}>Toutes les rubriques <ChevronRight size={15} aria-hidden="true" /></Link>
             </section>
             {menuGroups.map((group) => (
               <section className="mega-col" key={group.label}>
                 <h2 className="mega-label">{group.label}</h2>
                 {group.links.map(([label, href]) => (
-                  <Link key={href} href={href} aria-current={active(href)} onClick={close}>
+                  <Link prefetch={false} key={href} href={href} aria-current={active(href)} onClick={close}>
                     {label} <ChevronRight size={15} aria-hidden="true" />
                   </Link>
                 ))}

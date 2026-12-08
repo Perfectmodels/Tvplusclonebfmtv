@@ -24,15 +24,15 @@ const createSchema = z.object({
 
 export const GET = handleRoute(async (request: NextRequest) => {
   const params = request.nextUrl.searchParams;
-  const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
-  const pageSize = Math.min(48, Math.max(1, Number(params.get('pageSize') ?? 12) || 12));
+  const page = Math.min(10000,Math.max(1,Math.floor(Number(params.get('page'))||1)));
+  const pageSize = Math.min(48, Math.max(1,Math.floor(Number(params.get('pageSize'))||12)));
   const result = await listArticles({
     category: params.get('category') ?? undefined,
     search: params.get('q') ?? undefined,
     page,
     pageSize,
   });
-  return ok(result);
+  return ok(result,200,{headers:{'Cache-Control':params.get('q')?'private, no-store':'public, s-maxage=60, stale-while-revalidate=120'}});
 });
 
 export const POST = handleRoute(async (request: NextRequest) => {

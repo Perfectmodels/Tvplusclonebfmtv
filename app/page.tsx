@@ -28,23 +28,14 @@ async function HomeWireTicker(){
 }
 
 export const revalidate=60;
-export async function generateMetadata({searchParams}:{searchParams:Promise<{q?:string}>}):Promise<Metadata>{
- const {q}=await searchParams;return q?.trim()?{title:'Recherche — TV+ Afrique',robots:{index:false,follow:true}}:{alternates:{canonical:await getSiteUrl(),types:{'application/rss+xml':'/rss.xml'}}};
-}
-export default async function Home({searchParams}:{searchParams:Promise<{q?:string}>}){
- const {q}=await searchParams;
- // Do not turn a temporary database timeout into an empty homepage.
- const articlePromise=listArticles(q?{search:q,pageSize:120}:{pageSize:120}).catch(async(error)=>{
-  console.warn('[home] article list temporarily unavailable',error instanceof Error?error.message:'unknown');
-  if(q)throw error;
-  return listArticles({page:1,pageSize:10}).catch(()=>null);
- });
- if(q){const articles=(await articlePromise)?.items??[];return <main className="shell"><section className="search-results"><SectionHeading title={'Résultats pour « '+q+' »'}/>{articles.length?<div className="selection-grid">{articles.map(s=><StoryCard story={s} key={s.slug}/>)}</div>:<p className="empty-state">Aucune actualité disponible pour cette recherche.</p>}</section></main>;}
+export async function generateMetadata():Promise<Metadata>{return {alternates:{canonical:await getSiteUrl(),types:{'application/rss+xml':'/rss.xml'}}};}
+export default async function Home(){
+ const articlePromise=listArticles({pageSize:80});
  const [result,cats,ads,media,programs,layout,redLine]=await Promise.all([
   articlePromise,
   getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0}))
  ]);
- const articles=result?.items??[];
+ const articles=result.items;
  const categories=cats.data.length?cats.data:Array.from(new Set(articles.map(a=>a.category)));
  const {alert,hero,selection,feed,blocks,videoArticles}=distributeHomepageStories(articles,categories);
  const excluded=[alert?.slug,hero?.slug].filter((s):s is string=>!!s);
@@ -91,7 +82,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  };
  const appendCategory=()=>{
   const block=editorialBlocks.shift();
-  if(block)appendContent(<CategoryNewsCarousel key={'cat-'+categorySlug(block.name)} title={block.name} sectionId={'cat-'+categorySlug(block.name)} items={block.items} moreHref={categoryHref(block.name)}/>);
+  if(block)appendContent(<CategoryNewsCarousel key={'cat-'+categorySlug(block.name)} title={block.name} sectionId={'cat-'+categorySlug(block.name)} items={block.items.slice(0,4)} moreHref={categoryHref(block.name)}/>);
  };
  appendAd();
  // Chaque format vidéo est inséré dans le flux de l’accueil, entre les rubriques et les pubs.
@@ -130,7 +121,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{q?:stri
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">
    {hero?<StoryCard story={hero} variant="hero" eager/>:<p className="empty-state">Les actualités sont temporairement indisponibles. Veuillez actualiser la page.</p>}
-   <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/>{result?<FilActuFeed items={feed} total={Math.max(0,result.total-excluded.length)} excludeSlugs={excluded}/>:<p role="status">Le fil d’actualité est temporairement indisponible.</p>}</section>
+   <section className="tvplus-home-feed" id="fil-info"><SectionHeading title="Fil actu"/><FilActuFeed items={feed} total={Math.max(0,result.total-excluded.length)} excludeSlugs={excluded}/></section>
   </div>
   <aside className="tvplus-home-aside"><Suspense fallback={<p className="tvplus-home-ticker-loading" role="status">Chargement du fil…</p>}><HomeWireTicker/></Suspense></aside>
  </div>
