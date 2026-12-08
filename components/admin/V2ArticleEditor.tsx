@@ -199,7 +199,8 @@ export default function V2ArticleEditor({
           video_url: typeof article.content_json?.tvplusVideoUrl === 'string' ? article.content_json.tvplusVideoUrl : '',
         });
         setKeywords((article.tags ?? []).join(', '));
-        setStudio(studioStateSchema.safeParse(article.content_json?.tvplusStudio).data??defaultStudio);
+        const previousStudio=studioStateSchema.safeParse(article.content_json?.tvplusStudio).data;
+        setStudio(previousStudio?{...previousStudio,format:'pastille',caption:'lire'}:defaultStudio);
         // La couverture existante peut ne plus figurer parmi les 60 médias récents.
         if (article.cover_media_id) {
           fetch('/api/admin-v2/media?id=' + encodeURIComponent(article.cover_media_id), {cache:'no-store'})
@@ -303,7 +304,7 @@ export default function V2ArticleEditor({
   async function copyPublicLink() {
     if (!articleLink || status !== 'published') return;
     try {
-      await navigator.clipboard.writeText(window.location.origin + articleLink);
+      await navigator.clipboard.writeText('https://www.tvplusafrique.com' + articleLink);
       setSuccess('Lien public copié.');
     } catch { setError('Impossible de copier le lien automatiquement.'); }
   }
@@ -427,8 +428,9 @@ export default function V2ArticleEditor({
       <nav className="v2-compose-jumpnav" aria-label="Étapes de rédaction">
         <a href="#article-identite"><span>01</span> Informations</a>
         <a href="#article-contenu"><span>02</span> Rédaction</a>
-        <a href="#article-seo"><span>03</span> SEO et partage</a>
-        <a href="#article-publication"><span>04</span> Publication</a>
+        <a href="#article-seo"><span>03</span> SEO</a>
+        {canEdit&&<a href="#article-partage"><span>04</span> Pastille et légende</a>}
+        <a href="#article-publication"><span>{canEdit?'05':'04'}</span> Publication</a>
       </nav>
 
       {error && <div className="v2-error v2-compose-feedback" role="alert">{error}</div>}
@@ -488,7 +490,6 @@ export default function V2ArticleEditor({
                 {validVideo && <div style={{maxWidth:'100%',marginTop:12}}><p>Plateforme : {validVideo.platform === 'youtube' ? 'YouTube' : 'Facebook'}</p><ReplayEmbed key={validVideo.url} title={form.title || 'Reportage vidéo'} url={validVideo.url} thumbnail={cover?.url}/></div>}
                 {form.video_url && canEdit && <button type="button" className="v2-compose-button secondary" onClick={()=>setField('video_url','')}>Retirer la vidéo</button>}
               </div>
-              {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} text={content.text} keywords={keywords} link={status==='published'&&shortCode?(process.env.NEXT_PUBLIC_SITE_URL||'https://www.tvplusafrique.com')+'/a/'+shortCode:''} disabled={saving||uploading} onApply={applyStudioProposal}/>}
               {canEdit && <div className="v2-card" style={{marginBottom:16}}>
                 <strong>Assistant rédactionnel Groq</strong>
                 <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>
@@ -505,8 +506,8 @@ export default function V2ArticleEditor({
             <section className="v2-card v2-compose-card" id="article-seo" aria-labelledby="article-seo-title">
               <div className="v2-compose-card-header">
                 <div><span className="v2-compose-number">03 · VISIBILITÉ EN LIGNE</span>
-                  <h2 id="article-seo-title">SEO et partage</h2>
-                  <p>Optimisez la visibilité de votre article dans les moteurs et sur les réseaux sociaux.</p></div>
+                  <h2 id="article-seo-title">Référencement SEO</h2>
+                  <p>Optimisez la visibilité de votre article dans les moteurs de recherche.</p></div>
               </div>
               <ArticleSeoTools title={form.title} text={content.text}
                 score={seoScore({
@@ -549,12 +550,13 @@ export default function V2ArticleEditor({
               <div className="v2-compose-shortlink">
                 <Link2 size={16} aria-hidden="true" />
                 <span className="v2-compose-shortlink-label">Adresse courte de partage</span>
-                <code>{articleLink ? 'tvplusv2.vercel.app' + articleLink : 'Générée lors de la première sauvegarde'}</code>
+                <code>{articleLink ? 'www.tvplusafrique.com' + articleLink : 'Générée lors de la première sauvegarde'}</code>
                 {status === 'published' && articleLink &&
                   <button type="button" className="v2-compose-link-button" onClick={() => void copyPublicLink()}>
                     <Copy size={14} /> Copier</button>}
               </div>
             </section>
+            {canEdit&&<StudioArticleGenerator state={studio} onChange={s=>{setStudio(s);setDirty(true);}} title={form.title} text={content.text} keywords={keywords} category={categoryName} coverId={form.cover_media_id} link={status==='published'&&shortCode?'https://www.tvplusafrique.com/a/'+shortCode:''} disabled={saving||uploading} onApply={applyStudioProposal}/>}
           </div>
 
           <aside className="v2-compose-rail" aria-label="Paramètres et suivi de publication">

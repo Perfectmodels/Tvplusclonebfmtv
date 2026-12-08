@@ -6,7 +6,8 @@
       "fix/espace-videos-v2": false,
       "fix/editorial-media-imgbb": false,
       "fix/studio-article-generation": false,
-      "fix/performance-scale": false
+      "fix/performance-scale": false,
+      "fix/article-studio-final-step": false
     }
   },
   "regions": [
