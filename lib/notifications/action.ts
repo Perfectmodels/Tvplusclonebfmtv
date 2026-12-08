@@ -69,8 +69,14 @@ export function buildAdminActionNotice(input:{requestId:string;method:string;pat
   if(body.publish_now===true||result.status==='published'){title='Article publié';message='L’article a été publié sur le site TV+ Afrique.';action='publish';}
   else if(body.submit_for_review===true||result.status==='in_review'){title='Article envoyé en validation';message='L’article a été transmis à la rédaction en chef.';action='submit';}
   else{title='Brouillon enregistré';message='Le brouillon a bien été créé dans la rédaction.';action='create_draft';}
+ }else if(key==='articles'&&method==='POST'&&parts.includes('generate')){
+  title='Brouillon généré';message='Le brouillon généré par le serveur est prêt à être relu.';action='article_generated';
  }else if(key==='articles'&&method==='POST'){
-  title='Assistance rédactionnelle terminée';message='La demande de rédaction assistée a été traitée par le serveur.';action='article_assist';
+  title='Assistance rédactionnelle terminée';message='Les suggestions de rédaction sont prêtes à être relues.';action='article_assist';
+ }else if(key==='sprout'&&parts.includes('poster')){
+  title='Vignette mise à jour';message='La vignette de la vidéo a été mise à jour dans SproutVideo.';action='video_poster_update';
+ }else if(key==='seo'&&parts.includes('suggestions')){
+  title='Suggestions SEO générées';message='Les propositions SEO ont été préparées par le serveur.';action='seo_suggestions';
  }else if(key==='studio'&&body.action==='transition'){
   const target=typeof body.target==='string'?body.target:'';
   title=target==='published'?'Contenu publié':target==='scheduled'?'Contenu programmé':target==='archived'?'Contenu archivé':'Statut du contenu mis à jour';

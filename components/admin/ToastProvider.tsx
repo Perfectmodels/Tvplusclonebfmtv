@@ -90,7 +90,7 @@ export default function ToastProvider({children}:{children:ReactNode}){
  },[]);
  useEffect(()=>{
   void poll(false);
-  const interval=window.setInterval(()=>void poll(true),10000);
+  const interval=window.setInterval(()=>void poll(true),5000);
   const onVisibility=()=>{if(document.visibilityState==='visible')void poll(true);};
   document.addEventListener('visibilitychange',onVisibility);
   return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',onVisibility);timers.current.forEach(timer=>window.clearTimeout(timer));timers.current.clear();confirmRef.current?.resolve(false);confirmRef.current=null;};

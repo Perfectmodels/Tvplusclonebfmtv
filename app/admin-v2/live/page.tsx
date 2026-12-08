@@ -71,7 +71,7 @@ export default function RegieDirect() {
  useEffect(() => {
   setCallback(window.location.origin+callbackPath);
   const feedback = new URLSearchParams(window.location.search).get('restream');
-  if (feedback === 'connected') setSuccess('Compte Restream connecté avec succès.');
+  if (feedback === 'connected') setSuccess('');
   if (feedback === 'setup') setError('La connexion Restream doit être activée dans les paramètres serveur.');
   if (feedback === 'cancelled') setError('Connexion Restream annulée ou session expirée.');
   if (feedback === 'storage-error') setError('Impossible de sauvegarder la connexion Restream.');
