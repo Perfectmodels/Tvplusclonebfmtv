@@ -393,7 +393,7 @@ export default function SproutVideoLibrary({
         const warning = usage
           ? 'Cette vidéo est utilisée par ' + usage + ' contenu(s) du site. Leur lecteur ne fonctionnera plus.'
           : 'La vérification des contenus liés a échoué : cette vidéo peut être utilisée par le site.';
-        if (window.confirm(warning + '\n\nSupprimer quand même ?')) await remove(video, true);
+        if (await confirm(warning + '\n\nSupprimer quand même ?', {title:'Vidéo utilisée par le site',confirmLabel:'Supprimer quand même',danger:true})) await remove(video, true);
         return;
       }
       if (!response.ok || !body?.success) throw new Error(body?.error?.message || 'Suppression impossible.');
