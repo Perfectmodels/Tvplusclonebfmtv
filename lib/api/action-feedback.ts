@@ -4,6 +4,13 @@ type RequestLike={method:string;url:string};
 const MUTATIONS=new Set(['POST','PUT','PATCH','DELETE']);
 function label(path:string,method:string):{success:string;pending:string;title:string}{
  const p=path.toLowerCase();
+ if(p.endsWith('/articles/generate'))return {success:'Contenu généré. Relisez-le avant de l’enregistrer.',pending:'Génération du contenu…',title:'Rédaction'};
+ if(p.endsWith('/articles/assist'))return {success:'Suggestions éditoriales prêtes.',pending:'Préparation des suggestions…',title:'Assistance éditoriale'};
+ if(p.endsWith('/veille/remix'))return {success:'Proposition de remix générée.',pending:'Génération du remix…',title:'Veille éditoriale'};
+ if(p.endsWith('/contact'))return {success:'Votre message a bien été transmis à TV+ Afrique.',pending:'Envoi de votre message…',title:'Contact'};
+ if(p.endsWith('/newsletter'))return {success:'Votre inscription à la newsletter est enregistrée.',pending:'Enregistrement de votre inscription…',title:'Newsletter'};
+ if(p.endsWith('/questions'))return {success:'Votre question a bien été transmise.',pending:'Envoi de votre question…',title:'Question'};
+ if(p.endsWith('/premium/payment'))return {success:'Votre demande de paiement a été prise en compte. Le statut sera confirmé après vérification.',pending:'Vérification de votre demande de paiement…',title:'Paiement'};
  if(/\/articles(?:\/|$)/.test(p))return {success:method==='POST'?'Article créé et enregistré.':method==='DELETE'?'Article supprimé.':'Modifications de l’article enregistrées.',pending:method==='POST'?'Création de l’article…':'Enregistrement de l’article…',title:'Articles'};
  if(/\/episodes?(?:\/|$)|\/replays?(?:\/|$)/.test(p))return {success:method==='DELETE'?'Replay supprimé.':'Replay enregistré.',pending:'Mise à jour du replay…',title:'Replays'};
  if(/\/media(?:\/|$)/.test(p))return {success:method==='DELETE'?'Média supprimé.':'Média ajouté à la médiathèque.',pending:'Traitement du média…',title:'Médiathèque'};
