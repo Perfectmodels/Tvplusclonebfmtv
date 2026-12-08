@@ -14,7 +14,7 @@ export default function CategoriesV2(){
  const {confirm}=useToast();
  const [items,setItems]=useState<Cat[]>([]),[form,setForm]=useState(blank);
  const [editing,setEditing]=useState<string|null>(null),[search,setSearch]=useState('');
- const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const load=useCallback(async()=>{
   const r=await fetch('/api/admin-v2/categories',{cache:'no-store'});const j=await r.json();
   if(!r.ok)throw Error(j.error?.message||'Rubriques indisponibles');setItems(j.data?.items||[]);
@@ -23,18 +23,18 @@ export default function CategoriesV2(){
  function reset(){setEditing(null);setForm(blank)}
  function edit(c:Cat){setEditing(c.id);setForm({name:c.name,slug:c.slug,description:c.description||'',position:c.position,parent_id:c.parent_id,hue:c.hue})}
  const field=<K extends keyof Form>(key:K,value:Form[K])=>setForm(f=>({...f,[key]:value}));
- async function save(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');setMessage('');
+ async function save(e:React.FormEvent){e.preventDefault();setBusy(true);
   try{const r=await fetch(editing?'/api/admin-v2/categories/'+editing:'/api/admin-v2/categories',{
    method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify(editing?{name:form.name,description:form.description,parent_id:form.parent_id,position:form.position,hue:form.hue}:form)});
    const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Enregistrement impossible');
-   reset();await load();setMessage('Rubrique mise à jour.');
+   reset();await load();
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
  async function remove(c:Cat){if(!await confirm('Supprimer la rubrique « '+c.name+' » ? Cette action est impossible si elle est utilisée.',{title:'Supprimer cette rubrique ?',confirmLabel:'Supprimer',danger:true}))return;
   setBusy(true);setError('');try{const r=await fetch('/api/admin-v2/categories/'+c.id,{method:'DELETE'});
    const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Suppression refusée');
-   if(editing===c.id)reset();await load();setMessage('Rubrique supprimée.');
+   if(editing===c.id)reset();await load();
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
  const visible=items.filter(c=>(c.name+' '+c.description+' '+c.slug).toLowerCase().includes(search.toLowerCase()));
@@ -49,7 +49,7 @@ export default function CategoriesV2(){
    <div className="v2-card"><BookOpen size={22}/><p>Articles classés</p><strong>{items.reduce((sum,c)=>sum+c.article_count,0)}</strong></div>
    <div className="v2-card"><ArrowDownUp size={22}/><p>Sous-rubriques</p><strong>{items.filter(c=>c.parent_id).length}</strong></div>
   </div>
-  {error&&<p className="v2-error" role="alert">{error}</p>}{message&&<p className="v2-success" role="status">{message}</p>}
+  {error&&<p className="v2-error" role="alert">{error}</p>}
   <div className="v2-edit-grid">
    <section className="v2-card"><div className="v2-regie-section-head"><h2 className="v2-panel-title">Plan éditorial</h2><span>{visible.length} résultat(s)</span></div>
     <label className="v2-regie-search"><Search size={17}/><input type="search" placeholder="Rechercher une rubrique…" aria-label="Rechercher une rubrique" value={search} onChange={e=>setSearch(e.target.value)}/></label>

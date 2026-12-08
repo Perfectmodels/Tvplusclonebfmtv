@@ -101,7 +101,7 @@ export default function RegieDirect() {
     const field = Object.values(body.error?.details?.fieldErrors || {}).flat().find(Boolean);
     throw new Error(field || body.error?.message || 'Enregistrement impossible.');
    }
-   setSettings(body.data); setSuccess(playerEnabled?'Lecteur enregistré et autorisé sur la page Direct publique.':'Lecteur désactivé.');
+   setSettings(body.data);
   } catch(e) { setError(e instanceof Error ? e.message : 'Erreur de réseau.'); }
   finally { setSaving(false); }
  }
@@ -116,7 +116,7 @@ export default function RegieDirect() {
    const body=await response.json() as ApiResponse<{enabled:boolean}>;
    if(!response.ok)throw new Error(body.error?.message || 'Impossible d’activer le lecteur.');
    await reload();
-   setSuccess('Le lecteur est maintenant publié sur TV+ Afrique. Le signal est produit dans Restream.');
+   setSuccess('');
   } catch(e) {setError(e instanceof Error?e.message:'Erreur de réseau.');}
   finally {setSaving(false);}
  }
@@ -128,7 +128,7 @@ export default function RegieDirect() {
    const response = await fetch(api, { method:'DELETE', headers:{ 'Content-Type':'application/json' } });
    const body = await response.json() as ApiResponse<{disconnected:boolean}>;
    if (!response.ok) throw new Error(body.error?.message || 'Déconnexion impossible.');
-   await reload(); setSuccess('Compte Restream déconnecté.'); 
+   await reload(); 
   } catch(e) { setError(e instanceof Error ? e.message : 'Erreur réseau.'); }
   finally { setSaving(false); }
  }

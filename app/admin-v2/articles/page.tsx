@@ -144,12 +144,7 @@ export default function AdminV2Articles() {
       });
       const data=await res.json();
       if(!res.ok)throw new Error(data.error?.message??'Action impossible');
-      const messages:Record<Action,string>={
-        publish:'Article mis en ligne.',deactivate:'Article retiré du site public.',
-        activate:'Article remis en ligne.',archive:'Article archivé.',restore:'Article restauré.',
-        revert:'Programmation annulée.',schedule:'Publication programmée.',
-      };
-      setNotice(messages[action]);setScheduling(null);refresh();
+      setScheduling(null);refresh();
     }catch(e){setError(e instanceof Error?e.message:'Action impossible.');}
     finally{setBusyId(null)}
   }

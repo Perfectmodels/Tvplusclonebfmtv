@@ -46,7 +46,7 @@ export default function ReplaysV2(){
    if(mode==='scheduled'&&(!when||!utc(when)||Date.parse(utc(when)!)<Date.now()+60_000))throw Error('Choisissez une date future, heure de Libreville.');
    const r=await fetch('/api/admin-v2/episodes',{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(editing?{...p,id:editing}:p)});
    const v=await r.json();if(!r.ok)throw Error(v.error?.message||'Enregistrement impossible');
-   reset();await load();setMessage(mode==='scheduled'?'Replay programmé.':'Replay enregistré.');
+   reset();await load();
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
  async function remove(id:string){
@@ -54,7 +54,7 @@ export default function ReplaysV2(){
   setBusy(true);setError('');try{
    const r=await fetch('/api/admin-v2/episodes',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
    const v=await r.json();if(!r.ok)throw Error(v.error?.message||'Suppression impossible');
-   await load();if(editing===id)reset();setMessage('Replay supprimé.');
+   await load();if(editing===id)reset();
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
  const source=parseVideoUrl(form.source_url);

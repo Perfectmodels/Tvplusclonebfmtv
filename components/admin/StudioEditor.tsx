@@ -29,7 +29,7 @@ export default function StudioEditor({kind,initial,reviewer,canUpload,categories
   if(target==='archived'&&!['published','scheduled'].includes(current)&&!await confirm('Archiver ce contenu sans le supprimer ?', {title:'Archiver ce contenu ?',confirmLabel:'Archiver',danger:true}))return;
   setBusy(true);setError('');setMessage('');
   try{let publish_at:string|undefined;if(target==='scheduled'){if(!when)throw Error('Choisissez une date et une heure de Libreville.');const date=new Date(when+':00+01:00');if(!Number.isFinite(date.valueOf())||date.valueOf()<=Date.now()+60000)throw Error('Choisissez une date future.');publish_at=date.toISOString();}
-   const result=await call({action:'transition',kind,id:item.id,revision:item.revision,target,...(publish_at?{publish_at}:{})});accept(result);setMessage('Statut mis à jour : '+stateLabels[result.state]+'.');
+   const result=await call({action:'transition',kind,id:item.id,revision:item.revision,target,...(publish_at?{publish_at}:{})});accept(result);
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau');}finally{setBusy(false);}
  }
  async function loadLibrary(page=1){setLibraryOpen(true);setLibraryLoading(true);setError('');try{const r=await fetch('/api/admin-v2/media?pageSize=12&page='+page,{cache:'no-store'}),b=await r.json();if(!r.ok||!b.success)throw Error(b.error?.message||'Médiathèque indisponible.');setLibrary((b.data.items||[]).filter((m:{url?:string})=>m.url?.startsWith('https://')));setLibraryTotal(Number(b.data.total)||0);setLibraryPage(page);}catch(e){setError(e instanceof Error?e.message:'Médiathèque indisponible.');}finally{setLibraryLoading(false);}}

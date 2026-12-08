@@ -16,7 +16,7 @@ const [items,setItems]=useState<Show[]>([]),[cats,setCats]=useState<{id:string;n
 const [media,setMedia]=useState<Medium[]>([]),[episodeCounts,setEpisodeCounts]=useState<Record<string,number>>({});
 const [form,setForm]=useState<Form>(blank),[editing,setEditing]=useState<string|null>(null);
 const [query,setQuery]=useState(''),[status,setStatus]=useState('all');
-const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[message,setMessage]=useState('');
+const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
 const [coverFile,setCoverFile]=useState<File|null>(null),[coverUploading,setCoverUploading]=useState(false),[coverError,setCoverError]=useState(''),[coverMessage,setCoverMessage]=useState('');
  const load=useCallback(async()=>{
   const urls=['/api/admin-v2/shows','/api/admin-v2/categories','/api/admin-v2/episodes','/api/admin-v2/media?pageSize=60'];
@@ -29,17 +29,17 @@ const [coverFile,setCoverFile]=useState<File|null>(null),[coverUploading,setCove
  useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false))},[load]);
  function reset(){setForm(blank);setEditing(null)}
  const field=<K extends keyof Form>(k:K,v:Form[K])=>setForm(f=>({...f,[k]:v}));
- function edit(s:Show){const {id,...fields}=s;setEditing(id);setForm(fields);setMessage('')}
- async function save(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');setMessage('');
+ function edit(s:Show){const {id,...fields}=s;setEditing(id);setForm(fields)}
+ async function save(e:React.FormEvent){e.preventDefault();setBusy(true);
   try{const r=await fetch('/api/admin-v2/shows',{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(editing?{...form,id:editing}:form)});
    const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Enregistrement refusé');
-   reset();await load();setMessage('Émission enregistrée.');
+   reset();await load();
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
   async function remove(s:Show){if(!await confirm('Supprimer définitivement « '+s.title+' » ?', {title:'Supprimer cette émission ?',confirmLabel:'Supprimer',danger:true}))return;
    setBusy(true);setError('');try{const r=await fetch('/api/admin-v2/shows',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id})});
     const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Suppression impossible');
-    if(editing===s.id)reset();await load();setMessage('Émission supprimée.');
+    if(editing===s.id)reset();await load();
    }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
   }
 
@@ -54,7 +54,7 @@ const [coverFile,setCoverFile]=useState<File|null>(null),[coverUploading,setCove
     if(!mediaId)throw Error('Aucun ID média retourné.');
     const rr=await fetch('/api/admin-v2/shows',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,id:editing,cover_media_id:mediaId})});
     const jj=await rr.json();if(!rr.ok)throw Error(jj.error?.message||'Lien couverture émission refusé');
-    setCoverFile(null);setForm(f=>({...f,cover_media_id:mediaId}));await load();setCoverMessage('Couverture uploadée et liée à l’émission.');
+    setCoverFile(null);setForm(f=>({...f,cover_media_id:mediaId}));await load();
    }catch(e){setCoverError(e instanceof Error?e.message:'Erreur réseau')}finally{setCoverUploading(false)}
   }
  const visible=items.filter(s=>(status==='all'||(status==='online'?s.is_active:!s.is_active))&&(s.title+' '+s.host_name+' '+s.description).toLowerCase().includes(query.toLowerCase()));
@@ -66,7 +66,7 @@ const [coverFile,setCoverFile]=useState<File|null>(null),[coverUploading,setCove
   <div className="v2-regie-summary"><div className="v2-card"><Tv size={22}/><p>Émissions</p><strong>{items.length}</strong></div>
    <div className="v2-card"><Tv size={22}/><p>Affichées sur le site</p><strong>{items.filter(x=>x.is_active).length}</strong></div>
    <div className="v2-card"><CalendarDays size={22}/><p>Épisodes associés</p><strong>{Object.values(episodeCounts).reduce((a,b)=>a+b,0)}</strong></div></div>
-  {error&&<p className="v2-error" role="alert">{error}</p>}{message&&<p className="v2-success" role="status">{message}</p>}
+  {error&&<p className="v2-error" role="alert">{error}</p>}
   <div className="v2-edit-grid">
    <section className="v2-card"><h2 className="v2-panel-title">Catalogue des programmes</h2>
     <div className="v2-regie-filter-row"><label><Search size={17}/><input type="search" aria-label="Rechercher une émission" value={query} placeholder="Rechercher…" onChange={e=>setQuery(e.target.value)}/></label>
