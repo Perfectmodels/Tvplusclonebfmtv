@@ -219,16 +219,19 @@ export default function SproutVideoLibrary({
         const video = body.data as SproutVideo;
         if (!aliveRef.current) return;
         if (video.state === 'failed') {
+          void fetch('/api/admin-v2/sproutvideo/' + encodeURIComponent(id) + '/status', {method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(kind?{kind,expectedState:'failed'}:{expectedState:'failed'})}).catch(()=>{});
           setProcessing(null);
           setError('SproutVideo n’a pas pu traiter « ' + title + ' ». Vérifiez le format puis réessayez.');
           refresh();
           return;
         }
         if (video.state === 'deployed') {
+          const verification=await fetch('/api/admin-v2/sproutvideo/' + encodeURIComponent(id) + '/status', {method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(kind?{kind,expectedState:'deployed'}:{expectedState:'deployed'})});
+          const verifiedBody=await verification.json().catch(()=>null);
+          if(!verification.ok||!verifiedBody?.success)throw new Error(verifiedBody?.error?.message||'La vérification finale de la vidéo a échoué.');
           setProcessing(null);
           refresh();
           if (sproutSelectable(video)) {
-            setMessage('« ' + video.title + ' » est prête et disponible dans la vidéothèque.');
             onSelectRef.current?.(video);
           } else {
             setError('La vidéo est prête mais ne peut pas être intégrée. Activez la lecture publique et désactivez les embeds signés dans SproutVideo.');
@@ -287,7 +290,6 @@ export default function SproutVideoLibrary({
       setFile(null);
       setUploadTitle('');
       setUploadOpen(false);
-      setMessage('Vidéo reçue par SproutVideo. Traitement en cours…');
       void trackProcessing(uploaded.id, title);
     } catch (err) {
       if (aliveRef.current) setError(err instanceof Error ? err.message : 'Téléversement impossible.');
@@ -335,7 +337,6 @@ export default function SproutVideoLibrary({
         items: current.items.map(video => video.id === updated.id ? updated : video),
       } : current);
       setEditing(null);
-      setMessage('Titre mis à jour dans SproutVideo.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Renommage impossible.');
     } finally {
@@ -365,7 +366,6 @@ export default function SproutVideoLibrary({
         items: current.items.map(item => item.id === updated.id ? updated : item),
       } : current);
       setPosterFor('');
-      setMessage('Vignette mise à jour dans SproutVideo.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Vignette impossible à modifier.');
     } finally {
@@ -404,7 +404,6 @@ export default function SproutVideoLibrary({
       } : current);
       if (editing?.id === video.id) setEditing(null);
       if ((data?.items.length ?? 0) <= 1 && page > 1) setPage(current => current - 1);
-      setMessage('Vidéo supprimée de SproutVideo.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Suppression impossible.');
     } finally {
