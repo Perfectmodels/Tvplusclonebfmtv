@@ -5,7 +5,7 @@ export default function RedLineCard({ item }: { item: RedLineItem }) {
   // Les visuels historiques sont déjà des affiches complètes : on ne rajoute aucun texte.
   if (item.legacy) {
     return (
-      <Link href={item.href} className="redline-card is-legacy" aria-label={item.quote || 'Ligne Rouge'}>
+      <Link id={item.id} href={item.href} prefetch={false} className="redline-card is-legacy" aria-label={item.quote || 'Ligne Rouge'}>
         {item.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="redline-card__photo" src={item.image} alt={item.quote || ''} loading="lazy" decoding="async" />
@@ -14,7 +14,7 @@ export default function RedLineCard({ item }: { item: RedLineItem }) {
     );
   }
   return (
-    <Link href={item.href} className="redline-card" aria-label={[item.person, item.role].filter(Boolean).join(' — ') || 'Ligne Rouge'}>
+    <Link id={item.id} href={item.href} prefetch={false} className="redline-card" aria-label={[item.person, item.role].filter(Boolean).join(' — ') || 'Ligne Rouge'}>
       {item.image && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="redline-card__photo" src={item.image} alt="" loading="lazy" decoding="async" />
