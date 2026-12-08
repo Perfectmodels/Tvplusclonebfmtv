@@ -18,3 +18,11 @@ tvplus-v3-private.php
 # API locale de test (contient un secret)
 .local-api
 
+
+# OpenNext
+.open-next
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
