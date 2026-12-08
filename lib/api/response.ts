@@ -38,7 +38,8 @@ function actionContext(args:unknown[]):ActionContext|null{
  const path=request.nextUrl?.pathname||new URL(request.url).pathname;
  if(!path.startsWith('/api/admin-v2/')||path==='/api/admin-v2/notifications'||path.startsWith('/api/admin-v2/restream/callback'))return null;
  const contentType=request.headers.get('content-type')||'',length=Number(request.headers.get('content-length')||'0');
- const body=contentType.includes('application/json')&&(!length||length<=65536)?request.clone().json().catch(()=>null):Promise.resolve(null);
+ const needsBody=path.endsWith('/workflow')||path==='/api/admin-v2/studio';
+ const body=needsBody&&contentType.includes('application/json')&&(!length||length<=65536)?request.clone().json().catch(()=>null):Promise.resolve(null);
  return {method,path,requestId:crypto.randomUUID(),body};
 }
 async function persistAction(context:ActionContext,status:number,responseBody:unknown){

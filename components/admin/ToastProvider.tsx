@@ -1,7 +1,7 @@
 'use client';
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
-import {AlertTriangle,Bell,CheckCircle2,ChevronRight,CircleAlert,Info,LoaderCircle,X} from 'lucide-react';
+import {AlertTriangle,Bell,CheckCircle2,ChevronRight,CircleAlert,Info,X} from 'lucide-react';
 import styles from './ToastProvider.module.css';
 
 type Kind='success'|'error'|'warning'|'info';
@@ -9,6 +9,7 @@ type ServerNotice={id:string;kind:Kind;title:string;message:string;action:string
 type Toast={id:string;kind:Kind;title:string;message:string;href?:string};
 type ConfirmOptions={title?:string;confirmLabel?:string;cancelLabel?:string;danger?:boolean};
 type ConfirmRequest={message:string;options:ConfirmOptions;resolve:(value:boolean)=>void};
+const kindClasses:Record<Kind,string>={success:'success',error:'error',warning:'warning',info:'info'};
 type ContextValue={
  success:(message:string)=>void;error:(message:string)=>void;info:(message:string)=>void;warning:(message:string)=>void;
  confirm:(message:string,options?:ConfirmOptions)=>Promise<boolean>;
@@ -33,7 +34,7 @@ export function NotificationBell(){
       const content=<><span className={styles.noticeTitle}>{item.title}</span><span className={styles.noticeMessage}>{item.message}</span><span className={styles.noticeDate}>{formatDate(item.created_at)}</span></>;
       return <div key={item.id} className={styles.noticeItem+(item.read_at?'':' '+styles.unread)}>
        {item.href?<Link href={item.href} onClick={()=>{void markRead([item.id]);setOpen(false);}}>{content}<ChevronRight size={15}/></Link>:<button type="button" onClick={()=>void markRead([item.id])}>{content}</button>}
-       <span className={styles.kindMark+' '+styles[item.kind]} aria-hidden="true"/>
+       <span className={styles.kindMark+' '+styles[kindClasses[item.kind]]} aria-hidden="true"/>
       </div>;
     })}
    </div>
@@ -105,7 +106,7 @@ export default function ToastProvider({children}:{children:ReactNode}){
  return <Context.Provider value={value}>
   {children}
   <div className={styles.toastStack} aria-live="polite" aria-relevant="additions">
-   {toasts.map(toast=><article key={toast.id} className={styles.toast+' '+styles[toast.kind]} role={toast.kind==='error'?'alert':'status'}>
+   {toasts.map(toast=><article key={toast.id} className={styles.toast+' '+styles[kindClasses[toast.kind]]} role={toast.kind==='error'?'alert':'status'}>
     <span className={styles.toastIcon}>{toast.kind==='success'?<CheckCircle2 size={19}/>:toast.kind==='error'?<CircleAlert size={19}/>:toast.kind==='warning'?<AlertTriangle size={19}/>:<Info size={19}/>}</span>
     <span className={styles.toastCopy}><strong>{toast.title}</strong><span>{toast.message}</span>{toast.href&&<Link href={toast.href}>Ouvrir</Link>}</span>
     <button type="button" onClick={()=>{const timer=timers.current.get(toast.id);if(timer)window.clearTimeout(timer);timers.current.delete(toast.id);setToasts(list=>list.filter(item=>item.id!==toast.id));}} aria-label="Fermer"><X size={16}/></button>

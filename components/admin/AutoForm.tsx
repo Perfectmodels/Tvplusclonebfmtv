@@ -33,7 +33,7 @@ export default function AutoForm({
 }) {
   const [values, setValues] = useState<Record<string, unknown>>(initialValues);
   const [pending, setPending] = useState(false);
-  const { success, error } = useToast();
+  const { error } = useToast();
 
   function set(name: string, value: unknown) {
     setValues((v) => ({ ...v, [name]: value }));
@@ -61,10 +61,9 @@ export default function AutoForm({
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body?.error?.message ?? 'Enregistrement impossible.');
-      success('Enregistrement confirmé.');
       onSuccess(body.data);
-    } catch (err) {
-      error(err instanceof Error ? err.message : 'Une erreur est survenue.');
+    } catch {
+      error('La connexion au serveur a été interrompue. Vérifiez votre connexion puis réessayez.');
     } finally {
       setPending(false);
     }
