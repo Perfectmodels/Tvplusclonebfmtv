@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import {HomepageAssistantBrief} from '../components/AssistantBriefContext';
+import {selectBrief} from '../lib/editorial/public-assistant';
 import type {Metadata} from 'next';
 import {Suspense,type ReactNode} from 'react';
 import {MessageCircle} from 'lucide-react';
@@ -117,6 +119,7 @@ export default async function Home(){
  const website={'@context':'https://schema.org','@type':'WebSite','name':'TV+ Afrique','alternateName':'TV Plus Afrique','url':base};
  return <><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify([organization,website]).replace(/</g,'\\u003c')}}/>{alert&&<AlertBar title={alert.title} href={articlePath(alert)} time={alert.time}/>}
  <main className="shell">
+ <HomepageAssistantBrief stories={selectBrief(articles).map(s=>({title:s.title,href:articlePath(s),summary:(s.summary||'').slice(0,300),category:s.category,publishedAt:s.publishedAt||null,slug:s.slug,countryCode:s.countryCode}))}/>
  <SectionHeading id="home-top-stories-title" title="À la une" moreHref="/actualites" moreLabel="Toutes les actualités"/>
  <div className="tvplus-home-lead">
   <div className="tvplus-home-main">

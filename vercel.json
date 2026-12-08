@@ -14,7 +14,8 @@
       "fix/facebook-caption-groq": false,
       "fix/sprout-replay-uploads": false,
       "fix/external-live-player": false,
-      "fix/editorial-watch-remix": false
+      "fix/editorial-watch-remix": false,
+      "fix/public-news-companion": false
     }
   },
   "regions": [
