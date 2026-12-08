@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "fix/replays-par-emission": false,
-      "fix/article-views-per-click": false
+      "fix/article-views-per-click": false,
+      "fix/espace-videos-v2": false
     }
   }
 }

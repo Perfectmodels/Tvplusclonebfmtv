@@ -65,6 +65,7 @@ function addSecurityHeaders(response: NextResponse, isApi = false) {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: https: blob:",
     "connect-src 'self' https://www.google-analytics.com https://analytics.google.com",
+    "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://videos.sproutvideo.com https://player.vimeo.com https://www.facebook.com https://www.tiktok.com https://geo.dailymotion.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
