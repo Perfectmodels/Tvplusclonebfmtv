@@ -174,9 +174,11 @@ type ArticleOptions=NonNullable<Parameters<typeof fetchV2Articles>[0]>;
 const cachedArticleList=unstable_cache(fetchV2Articles,['v2-public-article-list-v3'],{revalidate:60,tags:['public-articles','public-categories','public-article-visibility']});
 export async function listV2Articles(options:ArticleOptions={}){
  const integer=(value:number|undefined,fallback:number,max:number)=>Number.isFinite(value)?Math.max(1,Math.min(max,Math.floor(value!))):fallback;
- const normalized:ArticleOptions={page:integer(options.page,1,10000),pageSize:integer(options.pageSize,12,120),category:options.category?categorySlug(options.category).slice(0,80):undefined,country:options.country?.toUpperCase().slice(0,2),province:options.province?.slice(0,100),videoOnly:!!options.videoOnly,excludeSlugs:[...new Set(options.excludeSlugs??[])].filter(s=>/^[a-zA-Z0-9_-]{1,120}$/.test(s)).slice(0,2).sort(),search:options.search?.trim().slice(0,120)};
+ const normalized:ArticleOptions={page:integer(options.page,1,10000),pageSize:integer(options.pageSize,12,120),category:options.category?categorySlug(options.category).slice(0,80):undefined,country:options.country&&/^[A-Za-z]{2}$/.test(options.country)?options.country.toUpperCase():undefined,province:options.province?.slice(0,100),videoOnly:!!options.videoOnly,excludeSlugs:[...new Set(options.excludeSlugs??[])].filter(s=>/^[a-zA-Z0-9_-]{1,120}$/.test(s)).slice(0,2).sort(),search:options.search?.trim().slice(0,120)};
  // Avoid unbounded cache cardinality for arbitrary searches and exclusions.
- const result=normalized.search||normalized.excludeSlugs?.length||normalized.page!>100?await fetchV2Articles(normalized):await cachedArticleList(normalized);
+ const categoryKnown=!normalized.category||(await categoryIndex()).some(c=>c.slug===normalized.category);
+ const cacheable=categoryKnown&&!normalized.search&&!normalized.excludeSlugs?.length&&!normalized.province&&normalized.page!<=100;
+ const result=cacheable?await cachedArticleList(normalized):await fetchV2Articles(normalized);
  return {...result,items:result.items.map(s=>({...s,time:relativeTime(s.publishedAt??s.updatedAt??null)}))};
 }
 async function readPublicVersion(kind:'slug'|'code',key:string):Promise<{id:string;updated_at:string;published_at:string}|null>{

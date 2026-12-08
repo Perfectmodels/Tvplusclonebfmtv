@@ -3,6 +3,8 @@ import { ApiError } from './response';
 
 type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();
+const MAX_BUCKETS=12000;
+let lastSweep=0;
 
 /**
  * Limiteur en mémoire, adapté à une instance unique.
@@ -15,6 +17,8 @@ export function rateLimit(request: NextRequest, { limit = 5, windowMs = 60_000, 
     'unknown';
   const key = `${prefix}:${ip}`;
   const now = Date.now();
+  if(now-lastSweep>60_000||buckets.size>=MAX_BUCKETS){for(const [k,v] of buckets)if(v.resetAt<=now)buckets.delete(k);lastSweep=now;}
+  if(buckets.size>=MAX_BUCKETS&&!buckets.has(key))throw new ApiError('Service occupé. Réessayez dans un instant.',429,'RATE_LIMITED');
   const bucket = buckets.get(key);
 
   if (!bucket || now > bucket.resetAt) {
@@ -26,7 +30,4 @@ export function rateLimit(request: NextRequest, { limit = 5, windowMs = 60_000, 
   }
   bucket.count += 1;
 
-  if (buckets.size > 5000) {
-    for (const [k, v] of buckets) if (now > v.resetAt) buckets.delete(k);
-  }
 }

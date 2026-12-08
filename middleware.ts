@@ -93,7 +93,7 @@ function addSecurityHeaders(response: NextResponse, isApi = false) {
 export async function middleware(request: NextRequest) {
   const ip = getClientIp(request);
   const isApi = request.nextUrl.pathname.startsWith('/api/');
-  const isTrusted = TRUSTED_PATHS.some(p => request.nextUrl.pathname.startsWith(p));
+  const isTrusted = TRUSTED_PATHS.includes(request.nextUrl.pathname);
 
   // 1. Block sensitive paths
   if (isSensitivePath(request)) {
