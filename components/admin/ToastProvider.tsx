@@ -1,45 +1,24 @@
 'use client';
-
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { Check, X } from 'lucide-react';
-
-type Toast = { id: number; type: 'success' | 'error'; message: string };
-type ToastContextValue = {
-  success: (message: string) => void;
-  error: (message: string) => void;
-};
-
-const ToastContext = createContext<ToastContextValue | null>(null);
-
-export function useToast() {
-  const value = useContext(ToastContext);
-  if (!value) throw new Error('useToast doit être utilisé dans ToastProvider.');
-  return value;
-}
-
-export default function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-
-  const push = useCallback((type: 'success' | 'error', message: string) => {
-    const id = Date.now() + Math.random();
-    setToasts((list) => [...list, { id, type, message }]);
-    window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 4500);
-  }, []);
-
-  return (
-    <ToastContext.Provider value={{ success: (m) => push('success', m), error: (m) => push('error', m) }}>
-      {children}
-      <div className="toast-stack" aria-live="polite">
-        {toasts.map((toast) => (
-          <div className={'toast toast-' + toast.type} key={toast.id} role={toast.type === 'error' ? 'alert' : 'status'}>
-            {toast.type === 'success' ? <Check size={16} /> : <X size={16} />}
-            <span>{toast.message}</span>
-            <button type="button" onClick={() => setToasts((l) => l.filter((t) => t.id !== toast.id))} aria-label="Fermer">
-              <X size={14} />
-            </button>
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
-  );
+import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {CheckCircle2,AlertTriangle,Info,AlertCircle,X,LoaderCircle} from 'lucide-react';
+type Kind='success'|'error'|'info'|'warning';
+type Notice={id:string;kind:Kind;title:string;message:string;createdAt:number;requestId?:string};
+type ConfirmOptions={title?:string;label?:string;danger?:boolean};
+type Api={success:(message:string)=>void;error:(message:string)=>void;info:(message:string)=>void;warning:(message:string)=>void;confirm:(message:string,options?:ConfirmOptions)=>Promise<boolean>;fromResponse:(response:Response)=>Promise<boolean>;runAction:(action:()=>Promise<Response>,pendingMessage?:string)=>Promise<Response|null>;};
+const Context=createContext<Api|null>(null);
+export function useToast(){const value=useContext(Context);if(!value)throw Error('useToast doit être utilisé dans ToastProvider.');return value;}
+const icons={success:CheckCircle2,error:AlertTriangle,info:Info,warning:AlertCircle};
+export default function ToastProvider({children}:{children:ReactNode}){
+ const [items,setItems]=useState<Notice[]>([]),[request,setRequest]=useState<{message:string;options:ConfirmOptions;resolve:(v:boolean)=>void}|null>(null),active=useRef<typeof request>(null),dialog=useRef<HTMLDialogElement>(null),timers=useRef(new Map<string,ReturnType<typeof setTimeout>>()),counter=useRef(0);
+ const push=useCallback((kind:Kind,message:string,title?:string,requestId?:string)=>{const id=String(++counter.current);const n={id,kind,title:title||(kind==='success'?'Opération réussie':kind==='error'?'Une erreur est survenue':kind==='warning'?'Attention':'Information'),message:message.slice(0,450),createdAt:Date.now(),requestId};setItems(old=>[...old.slice(-3),n]);const timer=setTimeout(()=>{setItems(old=>old.filter(x=>x.id!==id));timers.current.delete(id);},kind==='error'?10000:6000);timers.current.set(id,timer);},[]);
+ const close=useCallback((id:string)=>{const timer=timers.current.get(id);if(timer)clearTimeout(timer);timers.current.delete(id);setItems(old=>old.filter(x=>x.id!==id));},[]);
+ const finish=useCallback((value:boolean)=>{const current=active.current;active.current=null;setRequest(null);if(dialog.current?.open)dialog.current.close();current?.resolve(value);},[]);
+ const confirm=useCallback((message:string,options:ConfirmOptions={})=>new Promise<boolean>(resolve=>{if(active.current){resolve(false);return;}const next={message,options,resolve};active.current=next;setRequest(next);}),[]);
+ useEffect(()=>{if(request&&!dialog.current?.open)dialog.current?.showModal();},[request]);
+ useEffect(()=>()=>{timers.current.forEach(clearTimeout);active.current?.resolve(false);},[]);
+ const fromResponse=useCallback(async(response:Response)=>{const state=response.headers.get('X-TVPlus-Action-State');const message=response.headers.get('X-TVPlus-Action-Message');const title=response.headers.get('X-TVPlus-Action-Title');const id=response.headers.get('X-TVPlus-Action-Id')||undefined;if(state){push(state==='success'&&response.ok?'success':'error',message|| (response.ok?'Opération terminée.':'La demande a échoué.'),title||undefined,id);return response.ok&&state==='success';}const body=await response.clone().json().catch(()=>null);if(!response.ok||body?.success===false){push('error',body?.error?.message||'La demande n’a pas abouti.');return false;}push('success','Opération terminée.');return true;},[push]);
+ const runAction=useCallback(async(action:()=>Promise<Response>,pendingMessage='Traitement de votre demande…')=>{push('info',pendingMessage,'En cours');try{const response=await action();await fromResponse(response);return response;}catch{push('error','Connexion interrompue. Vérifiez votre connexion puis réessayez.');return null;}},[push,fromResponse]);
+ const api=useMemo<Api>(()=>({success:m=>push('success',m),error:m=>push('error',m),info:m=>push('info',m),warning:m=>push('warning',m),confirm,fromResponse,runAction}),[push,confirm,fromResponse,runAction]);
+ return <Context.Provider value={api}>{children}<div className="toast-stack" aria-live="polite" aria-relevant="additions">{items.map(n=>{const Icon=icons[n.kind];return <section key={n.id} className={'toast toast-'+n.kind} role={n.kind==='error'?'alert':'status'}><Icon size={19}/><div className="toast-copy"><strong>{n.title}</strong><span>{n.message}</span>{n.requestId&&<small>Référence {n.requestId.slice(0,8)}</small>}</div><button type="button" onClick={()=>close(n.id)} aria-label="Fermer"><X size={15}/></button></section>})}</div>
+ <dialog ref={dialog} className="tv-confirm" onCancel={e=>{e.preventDefault();finish(false);}} onClose={()=>{if(active.current)finish(false);}} aria-labelledby="tv-action-confirm-title" aria-describedby="tv-action-confirm-message"><div className="tv-confirm-inner"><div className="tv-confirm-symbol"><AlertTriangle size={26}/></div><h2 id="tv-action-confirm-title">{request?.options.title||'Confirmer cette action'}</h2><p id="tv-action-confirm-message">{request?.message}</p><div className="tv-confirm-actions"><button type="button" autoFocus onClick={()=>finish(false)}>Annuler</button><button type="button" className={request?.options.danger?'tv-confirm-danger':'tv-confirm-primary'} onClick={()=>finish(true)}>{request?.options.label||'Confirmer'}</button></div></div></dialog></Context.Provider>;
 }
