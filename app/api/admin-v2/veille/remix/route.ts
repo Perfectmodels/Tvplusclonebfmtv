@@ -17,7 +17,7 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  const origin=req.headers.get('origin');if(origin&&origin!==req.nextUrl.origin||req.headers.get('sec-fetch-site')==='cross-site')throw new ApiError('Requête refusée.',403,'UNAUTHORIZED');
  const p=input.safeParse(await req.json().catch(()=>null));if(!p.success)throw new ApiError('Sujet ou angle invalide.',400);
  const {id,region,angle,notes}=p.data;
- const key=requireGroqKey();rateLimit(req,{prefix:'watch-remix',limit:4,windowMs:60000});
+ const key=requireGroqKey();
  const snapshot=await getEditorialWatch(region).catch(()=>{throw new ApiError('Veille momentanément indisponible.',503,'UNAVAILABLE');});
  const item=snapshot.find(x=>x.id===id);if(!item)throw new ApiError('Ce sujet a quitté la veille. Actualisez.',404,'NOT_FOUND');
  const article=await readWatchArticle(item);
@@ -27,6 +27,8 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  const evidence=verifiedNotes&&(article||rss)?'combined':article?'article':rss?'rss':'notes';
  const material=[article||rss,verifiedNotes].filter(Boolean).join('\n');
  const short=wordCount(material)<150;
+ // Authenticated editorial users have a separate budget; invalid sources do not consume it.
+ rateLimit(req,{prefix:'watch-remix',identity:actor.id,limit:12,windowMs:60000});
  const raw=await completeGroq(key,[{role:'system',content:[
  'Tu es secrétaire de rédaction du média TV+ Afrique. Rédige en français journalistique naturel, neutre, précis, sans diffamation, sans répétition ni plagiat. Priorité aux faits gabonais puis africains lorsque pertinent.',
  'Utilise exclusivement les informations documentées dans le corps source ou les notes fournies. Le titre RSS et l’angle sont des pistes, pas des preuves. N’invente jamais nom, date, lieu, chiffre, citation, cause, conséquence, réaction ou bilan. Respecte les nuances, le conditionnel et la présomption d’innocence. Distingue annonce, projet, décision et réalisation.',
@@ -34,7 +36,7 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  'JSON uniquement, clés title, socialTitle, excerpt, paragraphs, keywords, issues. title: titre journalistique pertinent, sans deux-points, max 200 caractères. socialTitle: titre réseaux sociaux distinct, sans deux-points, max 75 caractères et 12 mots. excerpt: exactement 25 mots séparés par des espaces, max 400 caractères. paragraphs: tableau d’objets {heading,text}, texte brut, premier heading vide, autres intertitres courts lorsque la matière le justifie. keywords: exactement 5 expressions distinctes. issues: points précis qui restent à vérifier, jamais intégrés dans le corps de l’article.',
  short?'Matière limitée : brève de 1 à 3 paragraphes, sans remplissage, sans intertitre artificiel.':'Matière suffisante : 3 à 8 paragraphes, attaque factuelle, intertitres adaptés, contexte uniquement attesté et chute utile. Pas de conclusion générique.',
  'Vérifie le compte de 25 mots du chapeau avant de répondre. Aucune publication automatique.'
- ].join('\n')},{role:'user',content:JSON.stringify({titreSource:item.title,media:item.source,datePublication:item.publishedAt,zone:region,angle,articleSource:article||rss,notesVerifiees:verifiedNotes})}],5000,true);
+ ].join('\n')},{role:'user',content:JSON.stringify({titreSource:item.title,media:item.source,datePublication:item.publishedAt,zone:region,angle,articleSource:article||rss,notesVerifiees:verifiedNotes})}],short?1800:3200,true);
  let json:unknown;try{json=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''));}catch{throw new ApiError('Réponse Groq illisible. Relancez la génération.',502,'UNAVAILABLE');}
  const result=remixSchema.safeParse(json);if(!result.success){console.warn('[watch-remix] invalid output',result.error.issues.map(i=>i.path.join('.')));throw new ApiError('La proposition ne respecte pas le format TV+ (chapeau de 25 mots, cinq mots-clés ou structure). Relancez après vérification de la source.',502,'UNAVAILABLE');}
  const draft=watchDraftSchema.parse({...result.data,region,source:item.source.slice(0,180),href:item.href,evidence,desk:analyzeWatchItem(item).desk});
