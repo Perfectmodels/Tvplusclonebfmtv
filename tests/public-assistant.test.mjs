@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {selectBrief,safeAssistantLink,normalizeAssistant} from '../lib/editorial/public-assistant.ts';
+test('recent Gabon articles first, no future dates or old headlines',()=>{const now=Date.parse('2026-12-08T12:00:00Z');const items=[{title:'Old',publishedAt:'2026-12-01T12:00:00Z',countryCode:'GA'},{title:'Africa',publishedAt:'2026-12-08T11:00:00Z',countryCode:'CM'},{title:'Gabon',publishedAt:'2026-12-08T10:00:00Z',countryCode:'GA'},{title:'Future',publishedAt:'2026-12-09T12:00:00Z',countryCode:'GA'},{title:'GABON',publishedAt:'2026-12-08T09:00:00Z',countryCode:'GA'}];assert.deepEqual(selectBrief(items,now).map(s=>s.title),['Gabon','Africa']);});
+test('only allowed internal destinations',()=>{assert.ok(safeAssistantLink('/a/Ab12cd34'));assert.ok(safeAssistantLink('/direct'));assert.ok(!safeAssistantLink('//example.com'));assert.ok(!safeAssistantLink('/admin-v2'));assert.equal(normalizeAssistant('Économie du Gabon'), 'economie du gabon');});

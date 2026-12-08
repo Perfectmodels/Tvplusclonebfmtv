@@ -12,7 +12,7 @@ import type {Story} from '../../../lib/data';
 export const dynamic='force-dynamic';
 export const maxDuration=90;
 const slug=z.string().regex(/^[A-Za-z0-9_-]{1,120}$/);
-const input=z.object({question:z.string().trim().min(2).max(360),previous:z.array(z.string().trim().max(360)).max(2).default([]),references:z.array(slug).max(3).default([])});
+const input=z.object({question:z.string().trim().min(2).max(360),previous:z.array(z.string().trim().max(360)).max(2).default([]),references:z.array(slug).max(3).default([]),focusSlug:slug.optional()});
 const output=z.object({answer:z.string().trim().min(1).max(1800),articles:z.array(z.number().int().min(1).max(5)).max(5),suggestions:z.array(z.string().trim().min(3).max(100)).max(3)});
 const stop=new Set('bonjour salut merci explique expliquer resume resumer raconte dire dis parle parler donne donnez veux voudrais savoir peux peut quoi quel quels quelle quelles que qui quand comment pourquoi avec pour dans plus sur des les une est sont ete derniers dernieres recentes recent actualite actualites info infos information informations concernant relatif jour jours semaine tv afrique moi vous nous jai cest sujet article articles details cela cette ceci lui son ses leur suite encore developpe'.split(' '));
 function terms(s:string){return [...new Set(norm(s).split(' ').filter(w=>w.length>=3&&!stop.has(w)))].slice(0,6);}
@@ -24,22 +24,22 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  if(req.headers.get('sec-fetch-site')==='cross-site')throw new ApiError('Requête refusée.',403,'UNAUTHORIZED');
  rateLimit(req,{prefix:'public-news-companion',limit:6,windowMs:60000});
  const p=input.safeParse(await req.json().catch(()=>null));if(!p.success)throw new ApiError('Question invalide.',400);
- const {question,previous,references}=p.data;const q=norm(question);
+ const {question,previous,references,focusSlug}=p.data;const q=norm(question);
  if(/^(bonjour|salut|bonsoir|hello|merci|merci beaucoup|ca va)$/.test(q))return reply({answer:/merci/.test(q)?'Avec plaisir. Souhaitez-vous approfondir une actualité ?':'Bonjour ! Je suis TV+ Assistant. Je peux vous résumer les informations, expliquer un sujet couvert par TV+ Afrique ou vous orienter vers nos émissions.',links:[],suggestions:['Que faut-il retenir de l’actualité ?','Quelles sont les dernières infos du Gabon ?','Que regarder sur TV+ ?'],mode:'navigation'});
  if(/^(?:(?:ou|comment) )?(?:(?:puis je|peux tu|je peux) )?(?:(?:voir|regarder|acceder au|ouvrir le) )?(?:le )?direct(?: tv)?$/.test(q))return reply({answer:'Retrouvez le signal public de TV+ Afrique sur la page Direct. Le lecteur vous indique si une diffusion est disponible.',links:[{title:'Ouvrir le direct',href:'/direct'}],suggestions:['Que regarder sur TV+ ?'],mode:'navigation'});
  if(/^(?:les )?replays?$|que regarder sur tv|^(?:les )?emissions(?: et replays)?$|^(?:voir|regarder) (?:les )?replays?$/.test(q))return reply({answer:'Vous pouvez retrouver nos émissions par programme, consulter les horaires ou regarder les replays déjà publiés.',links:[{title:'Émissions et replays',href:'/replay-emissions'},{title:'Grille des programmes',href:'/programme-tv'},{title:'Le direct',href:'/direct'}],suggestions:['Les dernières actualités'],mode:'navigation'});
  const t=terms(question);
  const recent=/^(?:les )?(?:dernieres? (?:actualites?|infos?)|actualites? du jour|quoi de neuf)$|que faut il retenir de l actualite|(?:dernieres? (?:infos?|actualites?) (?:du|au|sur le) gabon)/.test(q);
  const latest=await listArticles({pageSize:80}).catch(()=>null);
- if(recent){
+ if(recent&&!focusSlug){
   if(!latest)throw new ApiError('Les actualités sont momentanément indisponibles.',503,'UNAVAILABLE');
   let stories=selectBrief(latest.items);
   if(q.includes('gabon'))stories=selectBrief(latest.items.filter(s=>s.countryCode==='GA'||s.countryCodes?.includes('GA')));
-  return reply({answer:stories.length?'Voici les publications récentes à retenir sur TV+ Afrique (ces dernières 48 heures).\n\n'+stories.slice(0,3).map((s,i)=>(i+1)+'. '+s.title+(s.summary?' — '+s.summary.slice(0,220):'')).join('\n\n'):'Je n’ai pas de publication récente à vous présenter pour cette demande. Retrouvez l’ensemble des articles sur le site.',links:stories.length?linksFor(stories):[{title:'Toutes les actualités',href:'/actualites'}],suggestions:stories.length?['Explique-moi le premier sujet','Que sait-on de plus sur ce sujet ?','Que regarder sur TV+ ?']:['Que regarder sur TV+ ?'],mode:'brief'});
+  return reply({answer:stories.length?'Voici les publications récentes à retenir sur TV+ Afrique (ces dernières 48 heures).\n\n'+stories.slice(0,3).map((s,i)=>(i+1)+'. '+s.title+(s.summary?' — '+s.summary.slice(0,220):'')).join('\n\n'):'Je n’ai pas de publication récente à vous présenter pour cette demande. Retrouvez l’ensemble des articles sur le site.',links:stories.length?linksFor(stories.slice(0,3)):[{title:'Toutes les actualités',href:'/actualites'}],suggestions:stories.length?['Explique-moi le premier sujet','Que sait-on de plus sur ce sujet ?','Que regarder sur TV+ ?']:['Que regarder sur TV+ ?'],mode:'brief'});
  }
- const follow=references.length>0&&(/^(?:et |mais |alors )|\b(?:ce sujet|cette affaire|cette information|cette actualite|premier sujet|deuxieme sujet|troisieme sujet|en savoir plus|plus de details|explique moi|resume moi|pourquoi|et ensuite)\b/.test(q)||t.length===0);
+ const follow=references.length>0&&(/^(?:et |mais |alors )|\b(?:ce sujet|cette affaire|cette information|cette actualite|premier sujet|deuxieme sujet|troisieme sujet|en savoir plus|plus de details|et ensuite)\b/.test(q)||t.length===0);
  const position=/deuxieme|second/.test(q)?1:/troisieme/.test(q)?2:0;
- const focus=follow?[...new Set([references[position],...references])].filter(Boolean).slice(0,2):[];
+ const focus=focusSlug?[focusSlug]:follow?[...new Set([references[position],...references])].filter(Boolean).slice(0,2):[];
  const historyTerms=follow?terms(previous[previous.length-1]||''):[];
  const combined=t.length?t:historyTerms;
  const candidates=new Map<string,Story>();
