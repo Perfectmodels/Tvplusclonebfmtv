@@ -1,4 +1,3 @@
-import {newsroom} from '../../../../lib/admin-v2/lws';
 import { type NextRequest } from 'next/server';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { decryptTokens, getRestreamApp, getSavedConnection, getValidToken } from '../../../../lib/restream/oauth';
@@ -31,7 +30,7 @@ export const GET = handleRoute(async () => {
 });
 
 export const DELETE = handleRoute(async (request: NextRequest) => {
-  const { actor } = await requireV2Api('schedule.manage');
+  const { actor,db } = await requireV2Api('schedule.manage');
   const origin = request.headers.get('origin');
   if (!origin || origin !== request.nextUrl.origin) throw new ApiError('Origine non autorisée.',403,'UNAUTHORIZED');
   const connection = await getSavedConnection(actor);
@@ -49,6 +48,6 @@ export const DELETE = handleRoute(async (request: NextRequest) => {
       throw new ApiError('Impossible de révoquer le jeton Restream. Réessayez.',502,'UNAVAILABLE');
     }
   }
-  await newsroom(actor,'restream.delete');
+  const {error}=await db.from('restream_connections').delete().eq('id',1).eq('token_ciphertext',connection.token_ciphertext);if(error)throw new ApiError('Déconnexion non enregistrée.',503,'UNAVAILABLE');
   return ok({ disconnected:true });
 });

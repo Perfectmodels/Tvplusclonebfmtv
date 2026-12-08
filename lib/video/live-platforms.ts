@@ -5,7 +5,8 @@
  * OBS ou une passerelle de multidiffusion reste responsable de l'envoi.
  */
 export const STREAM_PROVIDERS = [
-  { id:'restream',label:'Restream',help:'Ingestion RTMPS, SRT ou WHIP ; lecteur Restream séparé',docs:'https://support.restream.io/en/articles/111656-connect-obs-to-restream' },
+  { id:'sproutvideo',label:'SproutVideo Live',help:'Destination RTMP depuis Restream, lecteur externe SproutVideo',docs:'https://sproutvideo.com/help/articles/184-how-to-live-stream-with-sproutvideo' },
+ { id:'restream',label:'Restream',help:'Ingestion RTMPS, SRT ou WHIP ; lecteur Restream séparé',docs:'https://support.restream.io/en/articles/111656-connect-obs-to-restream' },
   { id:'youtube',label:'YouTube Live',help:'Adresse RTMPS + clé de la salle de contrôle',docs:'https://support.google.com/youtube/answer/2907883' },
   { id:'facebook',label:'Facebook Live',help:'URL RTMPS et clé de Live Producer',docs:'https://www.facebook.com/live/producer/' },
   { id:'instagram',label:'Instagram Live',help:'Accès Live Producer et clé selon éligibilité du compte',docs:'https://www.instagram.com/' },
@@ -31,6 +32,7 @@ export const STREAM_PROVIDERS = [
 export const LIVE_PLAYER_PLATFORMS = [
  ['hls','Flux HLS HTTPS (.m3u8)'],
  ['restream','Lecteur web Restream (iframe)'],
+ ['sproutvideo','Lecteur SproutVideo Live (iframe)'],
  ['youtube','YouTube Live (page vidéo)'],
  ['facebook','Facebook Live (page vidéo)'],
  ['twitch','Twitch (chaîne)'],
@@ -58,7 +60,8 @@ const empty = (): LivePlayback => ({ playbackUrl:'',hlsUrl:'',embedUrl:'',extern
 export function extractLiveUrl(input:string):string {
  const trimmed=input.trim();
  const match=trimmed.match(/<iframe\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i);
- return (match ? match[1] : trimmed).replace(/&amp;/g,'&').trim();
+ const source=(match ? match[1] : trimmed).replace(/&amp;/g,'&').trim();
+ return source.startsWith('//')?'https:'+source:source;
 }
 
 function parsedHttps(input:string):URL|null {
@@ -99,7 +102,7 @@ export function isVercelOrSitePlaybackUrl(input:string,siteHostname='tvplusv2.ve
  if(!url)return false;
  const host=url.hostname.toLowerCase().replace(/\.$/,'');
  const site=siteHostname.toLowerCase().replace(/\.$/,'');
- return host===site || host==='vercel.app' || host.endsWith('.vercel.app');
+ return host===site || host==='tvplusafrique.com' || host.endsWith('.tvplusafrique.com') || host==='vercel.app' || host.endsWith('.vercel.app');
 }
 
 export function resolveLivePlayback(platform:string,input:string,siteHostname='tvplusv2.vercel.app'):LivePlayback {
@@ -112,8 +115,11 @@ export function resolveLivePlayback(platform:string,input:string,siteHostname='t
  if(platform==='hls' || isHls){
   return isHls ? {...base,hlsUrl:externalUrl} : empty();
  }
+ if(platform==='sproutvideo'){
+  return host==='videos.sproutvideo.com'&&!url.port&&/^\/embed\/[a-f0-9]+\/[a-f0-9]+\/?$/i.test(url.pathname)?{...base,playbackUrl:url.origin+url.pathname,embedUrl:url.origin+url.pathname,externalUrl:url.origin+url.pathname}:empty();
+ }
  if(platform==='restream'){
-  return restreamPlayer(host) ? {...base,embedUrl:externalUrl} : {...base,supported:false};
+  return restreamPlayer(host)&&!url.port ? {...base,embedUrl:externalUrl} : {...base,supported:false};
  }
  if(platform==='youtube'){
   const id=youtubeId(url);
