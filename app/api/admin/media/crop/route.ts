@@ -24,7 +24,7 @@ const schema = z.object({
 });
 
 export const POST = handleRoute(async (request: NextRequest) => {
-  const actor = await requireV2Api('media.upload');
+  const { actor } = await requireV2Api('media.upload');
   const { mediaId, sourceUrl, crop, rotation, name } = parseJson(schema, await request.json());
 
   if (!sourceUrl && !mediaId) throw new ApiError('Média source ou URL requis.', 400, 'BAD_REQUEST');

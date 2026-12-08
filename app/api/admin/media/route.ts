@@ -33,7 +33,7 @@ export const GET = handleRoute(async (request: NextRequest) => {
 });
 
 export const POST = handleRoute(async (request: NextRequest) => {
-  const actor = await requireV2Api('media.upload');
+  const { actor } = await requireV2Api('media.upload');
   const form = await request.formData();
   const file = form.get('file');
 
