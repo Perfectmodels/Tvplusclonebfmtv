@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import {replayPath} from '../../lib/video/replay-urls';
 import MediaBrowser from '../MediaBrowser';
 import { getEpisodes } from '../../lib/db/repository';
 import type { Program } from '../../lib/extra';
@@ -40,7 +41,7 @@ export default async function ReplayCatalog({
       image: episode.thumbnail || program?.image || '/logo.png',
       meta: new Date(episode.publishedAt).toLocaleDateString('fr-FR', { timeZone: 'Africa/Libreville' }),
       description: episode.legacyPage ? 'Archive TV+ Afrique' : episode.description,
-      href: '/replays/' + encodeURIComponent(episode.id),
+      href: replayPath(episode),
       playable: Boolean(parseVideoUrl(episode.videoUrl)),
     };
   });

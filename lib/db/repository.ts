@@ -36,7 +36,7 @@ export type PublicArticle = Story & {
 };
 
 
-export type PublicEpisode={id:string;programId:string|null;title:string;description:string;videoUrl:string;thumbnail:string;duration:string;publishedAt:string;legacyPage?:string};
+export type PublicEpisode={id:string;shortCode?:string;programId:string|null;title:string;description:string;videoUrl:string;thumbnail:string;duration:string;publishedAt:string;legacyPage?:string};
 export const listArticles=(options:Parameters<typeof v2.listV2Articles>[0]={}):Promise<Paginated<Story>>=>v2.listV2Articles(options);
 export const getArticleBySlug=v2.getV2ArticleBySlug;
 export const getArticleByShortId=v2.getV2ArticleByShortCode;
@@ -63,3 +63,5 @@ type Summary={published:number;drafts:number;review:number;scheduled:number;medi
 export async function getAdminStats(){const r=await newsroom<Summary>(await admin(),'dashboard');return {articles:r.published+r.drafts+r.review+r.scheduled,categories:r.categories,media:r.media,videos:-1,podcasts:-1,newsletter_subscriptions:-1,contacts:-1,programs:-1};}
 export async function getDashboardStats(){const r=await newsroom<Summary>(await admin(),'dashboard');return {...r,archived:0,recent:r.recent.map(a=>({...a,category:'',date:a.updated_at}))};}
 export {topics,topicLinks};
+
+export async function getEpisodeByShortCode(code:string):Promise<PublicEpisode|null>{return /^[0-9a-f]{8}$/.test(code)?v2.getV2EpisodeByShortCode(code):null;}

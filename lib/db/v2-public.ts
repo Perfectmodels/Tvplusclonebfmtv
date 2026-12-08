@@ -270,18 +270,18 @@ function playUrl(platform: string | null, externalId: string | null) {
 
 export const getV2Episodes=unstable_cache(async(limit=24,showId?:string,offset=0):Promise<{data:PublicEpisode[];source:'supabase'}>=>{
   let query = client().from('episodes')
-    .select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at')
+    .select('id,short_code,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at')
     .eq('status', 'published').eq('is_paid', false);
   if (showId) query = query.eq('show_id', showId);
   const { data, error } = await query.order('aired_at', { ascending: false, nullsFirst: false })
     .order('id', { ascending: false }).range(offset, offset + limit - 1);
   if (error) throw new Error(error.message);
   return { data: (data ?? []).map((e) => ({
-    id: e.id, programId: e.show_id, title: e.title, description: e.description ?? '',
+    id: e.id, shortCode:e.short_code, programId: e.show_id, title: e.title, description: e.description ?? '',
     videoUrl: videoWatchUrl(e.platform, e.external_id, e.source_url), thumbnail: e.thumbnail_url || (e.platform==='youtube' && /^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'') ? 'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg' : ''),
     duration: e.duration_seconds != null ? Math.ceil(e.duration_seconds / 60) + ' min' : '',
     publishedAt: e.aired_at ?? e.created_at,
-  })), source: 'supabase' };},['v2-episodes-v3'],{revalidate:120,tags:['public-episodes']});
+  })), source: 'supabase' };},['v2-episodes-v4-short-links'],{revalidate:120,tags:['public-episodes']});
 
 export async function getV2Schedule() {
   const { data, error } = await client().from('program_slots')
@@ -315,9 +315,12 @@ export async function getV2ArticleReadCount(articleId:string):Promise<number> {
   return Math.max(0,Number(data?.reads)||0);
 }
 
-export async function getV2EpisodeById(id:string):Promise<PublicEpisode|null> {
-  const {data:e,error}=await client().from('episodes').select('id,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at').eq('status','published').eq('is_paid',false).eq('id',id).maybeSingle();
+async function getV2Episode(field:'id'|'short_code',value:string):Promise<PublicEpisode|null> {
+  const {data:e,error}=await client().from('episodes').select('id,short_code,show_id,title,description,platform,external_id,source_url,thumbnail_url,duration_seconds,aired_at,created_at').eq('status','published').eq('is_paid',false).eq(field,value).maybeSingle();
   if(error) throw new Error(error.message);
   if(!e)return null;
-  return {id:e.id,programId:e.show_id,title:e.title,description:e.description??'',videoUrl:videoWatchUrl(e.platform,e.external_id,e.source_url),thumbnail:e.thumbnail_url||(e.platform==='youtube'&&/^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'')?'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg':''),duration:e.duration_seconds!=null?Math.ceil(e.duration_seconds/60)+' min':'',publishedAt:e.aired_at??e.created_at};
+  return {id:e.id,shortCode:e.short_code,programId:e.show_id,title:e.title,description:e.description??'',videoUrl:videoWatchUrl(e.platform,e.external_id,e.source_url),thumbnail:e.thumbnail_url||(e.platform==='youtube'&&/^[a-zA-Z0-9_-]{11}$/.test(e.external_id||'')?'https://i.ytimg.com/vi/'+e.external_id+'/hqdefault.jpg':''),duration:e.duration_seconds!=null?Math.ceil(e.duration_seconds/60)+' min':'',publishedAt:e.aired_at??e.created_at};
 }
+
+export const getV2EpisodeById=(id:string)=>getV2Episode('id',id);
+export const getV2EpisodeByShortCode=(code:string)=>getV2Episode('short_code',code);

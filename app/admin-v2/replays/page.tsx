@@ -4,11 +4,12 @@ import SproutVideoPicker from '../../../components/admin/SproutVideoPicker';
 import PaginatedList from '../../../components/admin/PaginatedList';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, ExternalLink, Film, Plus, Search, Trash2 } from 'lucide-react';
+import {replayPath} from '../../../lib/video/replay-urls';
+import { CalendarClock, Copy, ExternalLink, Film, Plus, Search, Trash2 } from 'lucide-react';
 import { parseVideoUrl, videoEmbedUrl } from '../../../lib/video/providers';
 
-type Replay={id:string;show_id:string;title:string;description:string;aired_at:string;duration_seconds:number|null;platform:string|null;external_id:string|null;source_url:string;thumbnail_url:string;publish_at:string|null;status:'draft'|'published'};
-type ReplayForm=Omit<Replay,'id'|'platform'|'external_id'>;
+type Replay={id:string;short_code?:string;is_paid?:boolean;show_id:string;title:string;description:string;aired_at:string;duration_seconds:number|null;platform:string|null;external_id:string|null;source_url:string;thumbnail_url:string;publish_at:string|null;status:'draft'|'published'};
+type ReplayForm=Omit<Replay,'id'|'platform'|'external_id'|'short_code'|'is_paid'>;
 const empty:ReplayForm={show_id:'',title:'',description:'',aired_at:new Date().toISOString(),duration_seconds:null,source_url:'',thumbnail_url:'',publish_at:null,status:'draft'};
 const display=(iso:string|null)=>iso?new Date(iso).toLocaleString('fr-GA',{timeZone:'Africa/Libreville',dateStyle:'medium',timeStyle:'short'}):'—';
 const local=(iso:string|null)=>iso?new Date(iso).toLocaleString('sv-SE',{timeZone:'Africa/Libreville'}).replace(' ','T').slice(0,16):'';
@@ -28,7 +29,7 @@ export default function ReplaysV2(){
   setItems(e.data.items||[]);setShows(s.data.items||[]);
  },[]);
  useEffect(()=>{const show=new URLSearchParams(window.location.search).get('show');if(show){setShowFilter(show);setForm(f=>({...f,show_id:show}));}load().catch(e=>setError(e.message)).finally(()=>setLoading(false))},[load]);
- function edit(item:Replay){setEditing(item.id);const {id,platform,external_id,...fields}=item;setForm(fields);setWhen(local(item.publish_at));setMode(item.status==='published'?'published':item.publish_at?'scheduled':'draft');setMessage('')}
+ function edit(item:Replay){setEditing(item.id);const {id,platform,external_id,short_code,is_paid,...fields}=item;setForm(fields);setWhen(local(item.publish_at));setMode(item.status==='published'?'published':item.publish_at?'scheduled':'draft');setMessage('')}
  const change=<K extends keyof ReplayForm>(key:K,value:ReplayForm[K])=>setForm(f=>({...f,[key]:value}));
  function reset(){setForm({...empty,show_id:showFilter,aired_at:new Date().toISOString()});setMode('draft');setWhen('');setEditing(null)}
  async function save(event:React.FormEvent){
@@ -70,7 +71,7 @@ export default function ReplaysV2(){
      <PaginatedList key={showFilter + filter + query} items={filtered} pageSize={6}>{(entries) => entries.map(item => <div className="v2-regie-channel" key={item.id}><div>
       <strong>{item.title}</strong><span>{shows.find(s=>s.id===item.show_id)?.title||'Émission'} · {item.platform||parseVideoUrl(item.source_url)?.platform||'Sans vidéo'} · {item.status==='published'?'En ligne':item.publish_at?'Programmé le '+display(item.publish_at):'Brouillon'}</span>
       {item.source_url&&<a href={item.source_url} target="_blank" rel="noopener noreferrer">Voir la vidéo source <ExternalLink size={13}/></a>}</div>
-      <div className="v2-actions"><button type="button" className="admin-btn admin-btn-ghost" onClick={()=>edit(item)}>Modifier</button>
+      <div className="v2-actions">{item.status==='published'&&!item.is_paid&&item.short_code&&<button type="button" className="admin-btn admin-btn-ghost" onClick={async()=>{try{await navigator.clipboard.writeText('https://www.tvplusafrique.com'+replayPath(item));setMessage('Lien court copié.');}catch{setError('Impossible de copier le lien.');}}}><Copy size={15}/> Copier le lien</button>}<button type="button" className="admin-btn admin-btn-ghost" onClick={()=>edit(item)}>Modifier</button>
        <button type="button" className="admin-btn admin-btn-ghost" disabled={busy} onClick={()=>void remove(item.id)} aria-label={'Supprimer '+item.title}><Trash2 size={16}/></button></div>
      </div>)}</PaginatedList></div>}
    </section>

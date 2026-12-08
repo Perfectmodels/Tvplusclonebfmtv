@@ -7,6 +7,7 @@ import { durationLabel } from '../../components/AvCatalog';
 import { listCatalog, type CatalogItem } from '../../lib/media/catalog';
 import { getEpisodes, getPrograms, listArticles } from '../../lib/db/repository';
 import { listRedLine } from '../../lib/media/red-line';
+import {replayPath} from '../../lib/video/replay-urls';
 import { articlePath } from '../../lib/articles/urls';
 import './videos-hub.css';
 
@@ -32,7 +33,7 @@ export default async function VideosPage(){
  const reels=(reelCatalog?.items??[]).filter(m=>m.kind==='reel'&&m.source_url).slice(0,8);
  const podcasts=(podcastCatalog?.items??[]).filter(m=>m.kind==='podcast'&&m.source_url).slice(0,8);
  const covers=(programs?.data??[]).filter(p=>p.slug&&p.slug!=='ligne-rouge').map(p=>({id:p.id,title:p.name,image:p.image,href:'/replays?emission='+encodeURIComponent(p.slug!)}));
- const replays=(episodes?.data??[]).filter(e=>Boolean(e.videoUrl)).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:'/replays/'+encodeURIComponent(e.id),meta:[e.duration,e.publishedAt&&Number.isFinite(Date.parse(e.publishedAt))?new Date(e.publishedAt).toLocaleDateString('fr-FR',{timeZone:'Africa/Libreville'}):''].filter(Boolean).join(' · ')}));
+ const replays=(episodes?.data??[]).filter(e=>Boolean(e.videoUrl)).map(e=>({id:e.id,title:e.title,image:e.thumbnail,href:replayPath(e),meta:[e.duration,e.publishedAt&&Number.isFinite(Date.parse(e.publishedAt))?new Date(e.publishedAt).toLocaleDateString('fr-FR',{timeZone:'Africa/Libreville'}):''].filter(Boolean).join(' · ')}));
  const articleVideos=(articles?.items??[]).map(a=>({id:a.slug,title:a.title,image:a.image,href:articlePath(a),meta:a.category}));
  const featured=reports[0];
  return <main className="shell listing-page av-public tv-video-hub">

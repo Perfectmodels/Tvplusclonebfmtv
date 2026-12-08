@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
 import { ApiError, handleRoute,ok,created } from '../../../../lib/api/response';
 import { parseVideoUrl } from '../../../../lib/video/providers';
-import { revalidateTag } from 'next/cache';
+import { revalidatePath,revalidateTag } from 'next/cache';
 import { newsroom, usesLwsCatalog } from '../../../../lib/admin-v2/lws';
 export const dynamic='force-dynamic';
 const payload=z.object({
@@ -28,7 +28,7 @@ function clean(input:unknown){
   return {...v,is_paid:false,price_xaf:0,platform:parsed?.platform==='sproutvideo'?null:parsed?.platform??null,external_id:parsed?.platform==='sproutvideo'?null:parsed?.externalId??null,
     status:v.publish_at&&Date.parse(v.publish_at)>Date.now()?'draft':v.status};
 }
-const select='id,show_id,title,description,aired_at,duration_seconds,platform,external_id,source_url,thumbnail_url,publish_at,status,updated_at';
+const select='id,short_code,is_paid,show_id,title,description,aired_at,duration_seconds,platform,external_id,source_url,thumbnail_url,publish_at,status,updated_at';
 export const GET=handleRoute(async()=>{
  const {actor,db}=await requireV2Api('shows.manage');
  if(usesLwsCatalog())return ok(await newsroom(actor,'episodes.list'));
@@ -40,9 +40,9 @@ export const POST=handleRoute(async(request:NextRequest)=>{
  const {actor,db}=await requireV2Api('shows.manage');
  const values=clean(await request.json());
  if(usesLwsCatalog()){const data=await newsroom(actor,'episodes.create',{data:values});revalidateTag('public-episodes');return created(data);}
- const {data,error}=await db.from('episodes').insert(values).select('id,title').single();
+ const {data,error}=await db.from('episodes').insert(values).select('id,short_code,title').single();
  if(error)throw new ApiError('Création du replay refusée.',403,'UNAUTHORIZED');
- revalidateTag('public-episodes');return created(data);
+ revalidateTag('public-episodes');revalidatePath('/replays');revalidatePath('/videos');return created(data);
 });
 export const PATCH=handleRoute(async(request:NextRequest)=>{
  const {actor,db}=await requireV2Api('shows.manage');
@@ -51,9 +51,9 @@ export const PATCH=handleRoute(async(request:NextRequest)=>{
  if(!id.success)throw new ApiError('Identifiant du replay invalide.',400);
  const values=clean(input);
  if(usesLwsCatalog()){const data=await newsroom(actor,'episodes.edit',{id:id.data,data:values});revalidateTag('public-episodes');return ok(data);}
- const {data,error}=await db.from('episodes').update(values).eq('id',id.data).select('id,title').maybeSingle();
+ const {data,error}=await db.from('episodes').update(values).eq('id',id.data).select('id,short_code,title').maybeSingle();
  if(error||!data)throw new ApiError('Modification du replay refusée.',403,'UNAUTHORIZED');
- revalidateTag('public-episodes');return ok(data);
+ revalidateTag('public-episodes');revalidatePath('/r/'+data.short_code);revalidatePath('/replays/'+id.data);revalidatePath('/replays');revalidatePath('/videos');return ok(data);
 });
 
 export const DELETE=handleRoute(async(request:NextRequest)=>{
@@ -61,7 +61,7 @@ export const DELETE=handleRoute(async(request:NextRequest)=>{
  const p=z.object({id:z.string().uuid()}).safeParse(await request.json());
  if(!p.success)throw new ApiError('Identifiant invalide.',400);
  if(usesLwsCatalog()){const data=await newsroom(actor,'episodes.delete',{id:p.data.id});revalidateTag('public-episodes');return ok(data);}
- const {error}=await db.from('episodes').delete().eq('id',p.data.id);
+ const {data,error}=await db.from('episodes').delete().eq('id',p.data.id).select('short_code').maybeSingle();
  if(error)throw new ApiError('Suppression du replay refusée.',403,'UNAUTHORIZED');
- revalidateTag('public-episodes');return ok({deleted:true});
+ revalidateTag('public-episodes');if(data?.short_code)revalidatePath('/r/'+data.short_code);revalidatePath('/replays/'+p.data.id);revalidatePath('/replays');revalidatePath('/videos');return ok({deleted:true});
 });
