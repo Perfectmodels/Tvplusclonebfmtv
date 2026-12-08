@@ -7,6 +7,7 @@ import Link from 'next/link';
 import {replayPath} from '../../../lib/video/replay-urls';
 import { CalendarClock, Copy, ExternalLink, Film, Plus, Search, Trash2 } from 'lucide-react';
 import { parseVideoUrl, videoEmbedUrl } from '../../../lib/video/providers';
+import {useToast} from '../../../components/admin/ToastProvider';
 
 type Replay={id:string;short_code?:string;is_paid?:boolean;show_id:string;title:string;description:string;aired_at:string;duration_seconds:number|null;platform:string|null;external_id:string|null;source_url:string;thumbnail_url:string;publish_at:string|null;status:'draft'|'published'};
 type ReplayForm=Omit<Replay,'id'|'platform'|'external_id'|'short_code'|'is_paid'>;
@@ -16,6 +17,7 @@ const local=(iso:string|null)=>iso?new Date(iso).toLocaleString('sv-SE',{timeZon
 const utc=(value:string)=>value?new Date(value+':00+01:00').toISOString():null;
 
 export default function ReplaysV2(){
+ const {confirm}=useToast();
  const [items,setItems]=useState<Replay[]>([]),[shows,setShows]=useState<{id:string;title:string}[]>([]);
  const [editing,setEditing]=useState<string|null>(null),[form,setForm]=useState<ReplayForm>(empty);
  const [mode,setMode]=useState<'draft'|'published'|'scheduled'>('draft');
@@ -48,7 +50,7 @@ export default function ReplaysV2(){
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
  async function remove(id:string){
-  if(!window.confirm('Supprimer ce replay de la bibliothèque et du site public ?'))return;
+  if(!await confirm('Supprimer ce replay de la bibliothèque et du site public ?', {title:'Supprimer ce replay ?',confirmLabel:'Supprimer',danger:true}))return;
   setBusy(true);setError('');try{
    const r=await fetch('/api/admin-v2/episodes',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
    const v=await r.json();if(!r.ok)throw Error(v.error?.message||'Suppression impossible');

@@ -10,6 +10,7 @@ import {
   type SproutVideoPage,
 } from '../../lib/video/sproutvideo-types';
 import styles from './SproutVideoLibrary.module.css';
+import {useToast} from './ToastProvider';
 
 const PAGE_SIZE = 24;
 
@@ -86,6 +87,7 @@ export default function SproutVideoLibrary({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [posterFor, setPosterFor] = useState('');
   const [busyId, setBusyId] = useState('');
+  const {confirm}=useToast();
 
   const xhrRef = useRef<XMLHttpRequest | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -373,7 +375,7 @@ export default function SproutVideoLibrary({
 
   async function remove(video: SproutVideo, force = false) {
     if (disabled || busyId) return;
-    if (!force && !window.confirm('Supprimer définitivement « ' + video.title + ' » de SproutVideo ? Cette action est irréversible.')) return;
+    if (!force && !await confirm('Supprimer définitivement « ' + video.title + ' » de SproutVideo ? Cette action est irréversible.',{title:'Suppression définitive',confirmLabel:'Supprimer',danger:true})) return;
     setBusyId(video.id);
     setError('');
     try {

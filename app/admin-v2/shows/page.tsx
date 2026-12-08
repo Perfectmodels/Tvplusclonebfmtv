@@ -3,6 +3,7 @@
 import PaginatedList from '../../../components/admin/PaginatedList';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import {useToast} from '../../../components/admin/ToastProvider';
 import { CalendarDays, ExternalLink, Images, Plus, Search, Trash2, Tv } from 'lucide-react';
 type Show={id:string;slug:string;title:string;tagline:string;description:string;schedule_label:string;host_name:string;frequency:string;category_id:string|null;cover_media_id:string|null;intro_video_url:string|null;is_active:boolean;position:number};
 type Form=Omit<Show,'id'>;
@@ -10,6 +11,7 @@ type Medium={id:string;url:string;alt:string};
 const blank:Form={slug:'',title:'',tagline:'',description:'',schedule_label:'',host_name:'',frequency:'',category_id:null,cover_media_id:null,intro_video_url:null,is_active:false,position:0};
 function slugify(v:string){return v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100)}
 export default function ShowsV2(){
+const {confirm}=useToast();
 const [items,setItems]=useState<Show[]>([]),[cats,setCats]=useState<{id:string;name:string}[]>([]);
 const [media,setMedia]=useState<Medium[]>([]),[episodeCounts,setEpisodeCounts]=useState<Record<string,number>>({});
 const [form,setForm]=useState<Form>(blank),[editing,setEditing]=useState<string|null>(null);
@@ -34,7 +36,7 @@ const [coverFile,setCoverFile]=useState<File|null>(null),[coverUploading,setCove
    reset();await load();setMessage('Émission enregistrée.');
   }catch(e){setError(e instanceof Error?e.message:'Erreur réseau')}finally{setBusy(false)}
  }
-  async function remove(s:Show){if(!window.confirm('Supprimer définitivement « '+s.title+' » ?'))return;
+  async function remove(s:Show){if(!await confirm('Supprimer définitivement « '+s.title+' » ?', {title:'Supprimer cette émission ?',confirmLabel:'Supprimer',danger:true}))return;
    setBusy(true);setError('');try{const r=await fetch('/api/admin-v2/shows',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id})});
     const j=await r.json();if(!r.ok)throw Error(j.error?.message||'Suppression impossible');
     if(editing===s.id)reset();await load();setMessage('Émission supprimée.');

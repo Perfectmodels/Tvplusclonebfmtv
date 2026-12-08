@@ -8,6 +8,7 @@ import {
   RectangleHorizontal, MessageCircle, Menu, X, LogOut, ExternalLink, Plus, ChevronRight, Rss, ShieldCheck, Shield, Film, Mic, Video, Wallet, Settings, CalendarDays, Clapperboard, UserRound, Bell,
 } from 'lucide-react';
 import TvPlusLogo from '../TvPlusLogo';
+import {NotificationBell} from './ToastProvider';
 
 const GROUPS=[
   { label:'Espace personnel', links:[{href:'/admin-v2/profil',label:'Mon profil',icon:UserRound,permission:''}] },
@@ -123,7 +124,7 @@ export default function V2AdminShell({children,role,email,permissions,profile}:{
           <div><span className="v2-topbar-eyebrow">Rédaction TV+ Afrique</span>
             <span className="v2-topbar-title">{currentPage(pathname)}</span></div>
         </div>
-        <div className="v2-user">
+        <div className="v2-user">\n          <NotificationBell />
           {permissions.includes('articles.create') && pathname!=='/admin-v2/articles/new' &&
             <Link href="/admin-v2/articles/new" className="v2-topbar-new-article">
               <Plus size={16}/> <span>Rédiger</span></Link>}

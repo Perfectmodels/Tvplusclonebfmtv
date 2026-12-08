@@ -9,6 +9,7 @@ import {
  MonitorPlay, Radio, RefreshCw, ShieldCheck, Unplug, Users, Video,
 } from 'lucide-react';
 import { resolveLivePlayback } from '../../../lib/video/live-platforms';
+import {useToast} from '../../../components/admin/ToastProvider';
 
 type Channel = { id: number; name: string; url: string };
 type Account = {
@@ -28,6 +29,7 @@ const api = '/api/admin-v2/restream';
 const callbackPath = '/api/admin-v2/restream/callback';
 
 export default function RegieDirect() {
+ const {confirm}=useToast();
  const [callback,setCallback]=useState(callbackPath);
  const [account, setAccount] = useState<Account | null>(null);
  const [settings, setSettings] = useState<Settings | null>(null);
@@ -120,7 +122,7 @@ export default function RegieDirect() {
  }
 
  async function disconnect() {
-  if (!window.confirm('Déconnecter Restream de la régie TV+ Afrique ? Le flux public déjà enregistré ne sera pas modifié.')) return;
+  if (!await confirm('Déconnecter Restream de la régie TV+ Afrique ? Le flux public déjà enregistré ne sera pas modifié.',{title:'Déconnecter Restream ?',confirmLabel:'Déconnecter',danger:true})) return;
   setSaving(true); setError(''); setSuccess('');
   try {
    const response = await fetch(api, { method:'DELETE', headers:{ 'Content-Type':'application/json' } });
