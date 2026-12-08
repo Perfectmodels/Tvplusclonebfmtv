@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "fix/replays-par-emission": false
+      "fix/replays-par-emission": false,
+      "fix/article-views-per-click": false
     }
   }
 }
