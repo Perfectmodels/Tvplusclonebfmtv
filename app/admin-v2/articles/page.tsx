@@ -17,9 +17,12 @@ type Article = {
   status: string; category_id: string; category_name: string; author_id: string; author_name: string;
   publisher_name: string | null; cover_url: string | null; cover_alt: string;
   featured: boolean; is_alert: boolean; updated_at: string; created_at: string;
-  published_at: string | null;
+  published_at: string | null; source_post_id?:number|null;
 };
 type ArticleStats = { total: number; counts: Record<string,number> };
+type Productivity = {full_name:string;day_count:number;week_count:number;month_count:number;total:number;published:number;drafts:number;reviewing:number;historical:number};
+type Activity = {day:string;n:number};
+type Scope = 'mine'|'team'|'archive';
 type Category = {id: string; name:string};
 type Action = 'publish'|'deactivate'|'activate'|'archive'|'restore'|'schedule'|'revert';
 const labels:Record<string,string> = {
@@ -54,6 +57,13 @@ export default function AdminV2Articles() {
   const params = useSearchParams();
   const authorsView = params.get('vue') === 'redacteurs';
   const [canManageUsers, setCanManageUsers] = useState(false);
+  const [scope,setScope]=useState<Scope>('mine');
+  const [original,setOriginal]=useState('');
+  const [personal,setPersonal]=useState<Productivity|null>(null);
+  const [daily,setDaily]=useState<Activity[]>([]);
+  const [personalError,setPersonalError]=useState('');
+  const [statsError,setStatsError]=useState('');
+  const [ready,setReady]=useState(false);
   const [items,setItems]=useState<Article[]>([]);
   const [stats,setStats]=useState<ArticleStats>({total:0,counts:{}});
   const [categories,setCategories]=useState<Category[]>([]);
@@ -80,19 +90,22 @@ export default function AdminV2Articles() {
   useEffect(()=>{
     const initial = params.get('status');
     setFilter(initial && filters.some(tab => tab.key === initial) ? initial : '');
+    const requested=params.get('scope');
+    setScope(requested==='archive'?'archive':requested==='team'||params.get('auteur')?'team':'mine');
+    setOriginal(params.get('original')??'');
     setAuthor(params.get('auteur') ?? '');
-    setPage(1);
+    setPage(1);setReady(true);
   },[params]);
   useEffect(()=>{
     let live=true;
     Promise.all([
-      fetch('/api/admin-v2/articles/stats',{cache:'no-store'}).then(r=>r.json()),
+      fetch('/api/admin-v2/stats/authors',{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok||!j.data?.mine)throw Error(j.error?.message??'Indicateurs personnels indisponibles');return j;}).catch(()=>null),
       fetch('/api/admin-v2/categories',{cache:'no-store'}).then(r=>r.json()),
       fetch('/api/admin-v2/me',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),
       fetch('/api/admin-v2/articles/authors',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),
     ]).then(([summary,cats,me,authorsResult])=>{
       if(!live)return;
-      if(summary.data)setStats(summary.data);
+      if(summary?.data){setPersonal(summary.data.mine);setDaily(summary.data.daily??[]);setPersonalError('');}else setPersonalError('Les indicateurs personnels sont momentanément indisponibles.');
       if(cats.data?.items)setCategories(cats.data.items);
       if(me?.data?.permissions){
         setCanManageUsers(me.data.permissions.includes('users.manage'));
@@ -106,11 +119,21 @@ export default function AdminV2Articles() {
   },[version]);
 
   useEffect(()=>{
+    if(!ready)return;
+    const controller=new AbortController();
+    setStatsError('');setStats({total:0,counts:{}});
+    const p=new URLSearchParams({scope,author,original});
+    fetch('/api/admin-v2/articles/stats?'+p,{cache:'no-store',signal:controller.signal}).then(async r=>{const j=await r.json();if(!r.ok||!j.data)throw Error(j.error?.message??'Indicateurs indisponibles');if(!controller.signal.aborted)setStats(j.data);}).catch(()=>{if(!controller.signal.aborted)setStatsError('Indicateurs de la liste indisponibles.');});
+    return ()=>controller.abort();
+  },[ready,scope,author,original,version]);
+
+  useEffect(()=>{
+    if(!ready)return;
     const controller=new AbortController();
     const timer=window.setTimeout(async()=>{
       try{
         setLoading(true);setError('');
-        const params=new URLSearchParams({page:String(page),status:filter,q,category,author,sort});
+        const params=new URLSearchParams({page:String(page),status:filter,q,category,author,sort,scope,original});
         const res=await fetch('/api/admin-v2/articles?'+params.toString(),{
           signal:controller.signal,cache:'no-store',
         });
@@ -122,7 +145,7 @@ export default function AdminV2Articles() {
       }finally{if(!controller.signal.aborted)setLoading(false)}
     },q?280:0);
     return ()=>{controller.abort();clearTimeout(timer)};
-  },[page,q,filter,category,author,sort,version]);
+  },[ready,page,q,filter,category,author,sort,version,scope,original]);
 
   async function act(article:Article,action:Action,scheduled_at?:string) {
     const prompts:Partial<Record<Action,string>>={
@@ -177,22 +200,31 @@ export default function AdminV2Articles() {
       <header className="v2-newsroom-page-header">
         <div>
           <p className="v2-newsroom-eyebrow">ESPACE RÉDACTION · PILOTAGE ÉDITORIAL</p>
-          <h1>Gestion des articles</h1>
-          <p>Suivez les publications, validez les contenus et organisez les prochaines mises en ligne.</p>
+          <h1>{authorsView?'Équipe rédactionnelle':'Mon espace rédaction'}</h1>
+          <p>{authorsView?'Production réelle, signatures et archives à rattacher.':'Votre activité, vos brouillons et le suivi de la rédaction.'}</p>
         </div>
         {canCreate&&<Link className="v2-newsroom-primary" href="/admin-v2/articles/new"><Plus size={18}/> Nouvel article</Link>}
       </header>
 
       <nav className="v2-section-nav" aria-label="Rédaction">
-        <Link href="/admin-v2/articles" aria-current={!authorsView ? 'page' : undefined}>Articles</Link>
-        <Link href="/admin-v2/articles?vue=redacteurs" aria-current={authorsView ? 'page' : undefined}>Rédacteurs</Link>
+        <Link href="/admin-v2/articles" aria-current={!authorsView ? 'page' : undefined}>Mon espace & articles</Link>
+        <Link href="/admin-v2/articles?vue=redacteurs" aria-current={authorsView ? 'page' : undefined}>Équipe & signatures</Link>
       </nav>
       {authorsView ? <AuthorDirectory actorId={actorId} canOpenProfiles={canReview || canManageUsers} /> : <>
 
+      <section className="nr-personal" aria-label="Ma productivité">
+        <div className="nr-personal-heading"><div><p className="nr-kicker">MON ACTIVITÉ · LIBREVILLE</p><h2>{personal?.full_name?'Bonjour, '+personal.full_name.split(' ')[0]:'Ma productivité'}</h2><p>Articles créés sur le nouveau site, hors import historique.</p></div><div className="nr-history"><span>Archives signées</span><strong>{personal?personal.historical.toLocaleString('fr-FR'):'—'}</strong><small>Hors productivité</small></div></div>
+        {personalError&&<p className="v2-error" role="alert">{personalError}</p>}
+        <div className="nr-metrics">{[{label:'Aujourd’hui',value:personal?.day_count},{label:'Cette semaine',value:personal?.week_count},{label:'Ce mois',value:personal?.month_count},{label:'Total rédigé',value:personal?.total}].map(m=><div className="nr-metric" key={m.label}><span>{m.label}</span><strong>{m.value==null?'—':m.value.toLocaleString('fr-FR')}</strong><small>Articles</small></div>)}</div>
+        <div className="nr-activity"><div><h3>Activité des 7 derniers jours</h3><p>Créations quotidiennes · heure du Gabon</p></div>{daily.length>0?<div className="nr-bars" role="list" aria-label="Articles créés par jour">{daily.map(d=><div key={d.day} role="listitem" className="nr-bar-item"><strong>{d.n}</strong><div className="nr-bar-track"><div style={{height:Math.max(3,Number(d.n)/Math.max(1,...daily.map(x=>Number(x.n)))*100)+'%'}}/></div><small>{d.day.slice(8,10)}/{d.day.slice(5,7)}</small></div>)}</div>:<p className="v2-note">Activité non chargée.</p>}</div>
+      </section>
+      <div className="nr-scope" role="group" aria-label="Périmètre des articles">{([{id:'mine',label:'Mes articles'},{id:'team',label:'Toute la rédaction'},{id:'archive',label:'Archives importées'}] as const).map(t=><button type="button" key={t.id} className={scope===t.id?'is-active':''} aria-pressed={scope===t.id} onClick={()=>{setScope(t.id);setAuthor('');setOriginal('');setFilter('');setPage(1);}}>{t.label}</button>)}</div>
+      {scope==='archive'&&<p className="v2-note">Les archives conservent leur signature d’origine et ne sont pas comptabilisées dans votre productivité.{original?' Signature : '+original:''}</p>}
+      {statsError&&<p className="v2-error">{statsError}</p>}
       <div className="v2-newsroom-stats" aria-label="Indicateurs des articles">
         <button type="button" className="v2-newsroom-stat" aria-pressed={!filter}
           onClick={()=>{setFilter('');setPage(1)}}>
-          <span>Ensemble des articles</span><strong>{stats.total.toLocaleString('fr-FR')}</strong>
+          <span>{scope==='mine'?'Mes articles':scope==='archive'?'Archives':'Production de l’équipe'}</span><strong>{statsError?'—':stats.total.toLocaleString('fr-FR')}</strong>
           <small>Tous les contenus enregistrés</small>
         </button>
         {statsCards.map(card=>{const Icon=card.icon;return (
@@ -200,7 +232,7 @@ export default function AdminV2Articles() {
             aria-pressed={filter===card.key} className="v2-newsroom-stat"
             onClick={()=>{setFilter(card.key);setPage(1)}}>
             <span><Icon size={15}/>{card.label}</span>
-            <strong>{number(card.key).toLocaleString('fr-FR')}</strong>
+            <strong>{statsError?'—':number(card.key).toLocaleString('fr-FR')}</strong>
             <small>{card.key==='published'?'Visibles sur le site':'Dans cet état éditorial'}</small>
           </button>
         )})}
@@ -235,12 +267,12 @@ export default function AdminV2Articles() {
               <option value="">Toutes les rubriques</option>
               {categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          <label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
+          {scope!=='mine'&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
             <select aria-label="Filtrer par auteur" value={author}
               onChange={e=>{setAuthor(e.target.value);setPage(1)}}>
               <option value="">Tous les auteurs</option>
               {authors.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
-            </select></label>
+            </select></label>}
           <label className="v2-newsroom-select"><ArrowDownUp size={16} aria-hidden="true"/>
             <select aria-label="Trier les articles" value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}}>
               <option value="updated">Dernières modifications</option>
@@ -258,7 +290,7 @@ export default function AdminV2Articles() {
             <FileText size={36}/><h3>Aucun article trouvé</h3>
             <p>{canCreate?'Modifiez les filtres ou créez un nouvel article.':'Modifiez les filtres pour retrouver un contenu.'}</p>
             <button type="button" className="v2-newsroom-inline-link"
-              onClick={()=>{setQ('');setFilter('');setCategory('');setAuthor('');setPage(1)}}>Réinitialiser les filtres</button>
+              onClick={()=>{setQ('');setFilter('');setCategory('');setAuthor('');setOriginal('');setPage(1)}}>Réinitialiser les filtres</button>
           </div>:
           <div className="v2-newsroom-story-list">
             {items.map(a=>{
@@ -283,7 +315,7 @@ export default function AdminV2Articles() {
                     <h3><Link href={'/admin-v2/articles/'+a.id+'/edit'}>{a.title}</Link></h3>
                     <p>{a.excerpt||'Aucun chapeau rédigé.'}</p>
                     <div className="v2-newsroom-story-meta">
-                      <span>Par <strong>{a.author_name}</strong></span>
+                      <span>Par <strong>{a.author_name}</strong></span>{a.source_post_id!=null&&<span className="nr-archive-chip">Archive migrée</span>}
                       <span>{a.status==='scheduled'?'Prévu le ':online?'Publié le ':'Modifié le '}
                         {displayDate(a.status==='scheduled'||online?a.published_at:a.updated_at)}
                       </span>
