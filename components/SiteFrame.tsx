@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import PublicAssistant from './PublicAssistant';
 import {AssistantBriefProvider} from './AssistantBriefContext';
 import BackToTop from './BackToTop';
+import AnalyticsConsent from './AnalyticsConsent';
 import LiveOverlayProvider from './video/LiveOverlayProvider';
 import PodcastPlaybackProvider from './video/PodcastPlaybackProvider';
 
@@ -31,6 +32,7 @@ export default function SiteFrame({ children, header, footer }: {
       {header}
       <div id="contenu">{children}</div>
       {footer}
+      <AnalyticsConsent />
       <BackToTop />
       <PublicAssistant />
     </AssistantBriefProvider></PodcastPlaybackProvider></LiveOverlayProvider>
