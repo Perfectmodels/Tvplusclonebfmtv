@@ -8,7 +8,7 @@ import { newsroom } from './lws';
 export type ArticleAdminRow = {
   id: string; slug: string; short_code: string; title: string; excerpt?: string;
   status: string; category_id: string; cover_media_id: string | null; author_id: string;
-  source_author_name?:string|null;source_cover_url?:string|null;
+  source_author_name?:string|null;source_cover_url?:string|null;source_post_id?:number|null;
   reviewed_by?: string | null; featured?: boolean; is_alert?: boolean;
   created_at: string; updated_at: string; published_at: string | null;
 };
