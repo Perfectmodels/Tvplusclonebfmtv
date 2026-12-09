@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Newspaper, Images, ListTree, Tv, PlayCircle, MonitorPlay,
-  RectangleHorizontal, MessageCircle, Menu, X, LogOut, ExternalLink, Plus, ChevronRight, Rss, ShieldCheck, Shield, Film, Mic, Video, Wallet, Settings, CalendarDays, Clapperboard, UserRound, Bell,
+  RectangleHorizontal, MessageCircle, Menu, X, LogOut, ExternalLink, Plus, ChevronRight, Rss, ShieldCheck, Shield, Film, Mic, Video, Wallet, Settings, CalendarDays, Clapperboard, UserRound, Bell, BarChart3,
 } from 'lucide-react';
 import TvPlusLogo from '../TvPlusLogo';
 import {NotificationBell} from './ToastProvider';
@@ -14,6 +14,7 @@ const GROUPS=[
   { label:'Espace personnel', links:[{href:'/admin-v2/profil',label:'Mon profil',icon:UserRound,permission:''}] },
   { label:'Pilotage', links:[
     {href:'/admin-v2',label:'Vue générale',icon:LayoutDashboard,permission:''},
+    {href:'/admin-v2/audience',label:'Audience & statistiques',icon:BarChart3,permission:'settings.manage',alternatePermission:'articles.review'},
     {href:'/admin-v2/controle',label:'Contrôle & rapports',icon:ShieldCheck,permission:'articles.review'},
     {href:'/admin-v2/utilisateurs',label:'Utilisateurs et rôles',icon:Shield,permission:'users.manage', alternatePermission:'roles.manage'},
   ] },
