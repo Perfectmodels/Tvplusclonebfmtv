@@ -19,17 +19,22 @@ export const GET = handleRoute(async (request: NextRequest) => {
   const category = p.get('category') ?? '';
   const author = p.get('author') ?? '';
   const order = p.get('sort') ?? 'published';
+  const scope = p.get('scope') ?? 'all';
+  const original = (p.get('original') ?? '').trim().slice(0,200);
   if (usesLwsCatalog()) {
     const result = await newsroom<{items:ArticleAdminRow[];total:number;page:number;pageSize:number}>(actor,'list',{data:{page,search,category,author,sort:order,status:allowedStatuses.includes(status)?status:''}});
     return ok({...result,items:await enrichArticleRowsFromMysql(actor,result.items)});
   }
   let query = db.from('articles').select(
-    'id,slug,short_code,title,excerpt,category_id,cover_media_id,status,featured,is_alert,updated_at,created_at,published_at,author_id,reviewed_by,source_author_name,source_cover_url',
+    'id,slug,short_code,title,excerpt,category_id,cover_media_id,status,featured,is_alert,updated_at,created_at,published_at,author_id,reviewed_by,source_author_name,source_cover_url,source_post_id',
     { count:'exact' },
   );
   if (allowedStatuses.includes(status)) query = query.eq('status',status);
   if (category && /^[\da-f-]{36}$/i.test(category)) query = query.eq('category_id',category);
-  if (author && /^[\da-f-]{36}$/i.test(author)) query = query.eq('author_id',author);
+  if (scope==='mine') query=query.eq('author_id',actor.id).is('source_post_id',null);
+  else if(scope==='team') query=query.is('source_post_id',null);
+  else if(scope==='archive') { query=query.not('source_post_id','is',null); if(original)query=query.eq('source_author_name',original); }
+  if (scope!=='mine' && author && /^[\da-f-]{36}$/i.test(author)) query = query.eq('author_id',author);
   if (search) query = query.ilike('title', '%' + search.replace(/[%_]/g,'') + '%');
   const sortColumn = order === 'published' ? 'published_at' : order === 'created' ? 'created_at' : 'updated_at';
   const {data,count,error} = await query.order(sortColumn,{ascending:false,nullsFirst:false})
