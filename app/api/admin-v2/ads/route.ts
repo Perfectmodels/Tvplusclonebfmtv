@@ -1,4 +1,3 @@
-import {newsroom} from '../../../../lib/admin-v2/lws';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireV2Api } from '../../../../lib/auth/v2-admin';
@@ -19,14 +18,19 @@ const schema=z.object({
   message:'La fin de diffusion doit être après le début.'
 });
 export const GET=handleRoute(async()=>{
-  const {actor}=await requireV2Api('settings.manage');
-  return ok(await newsroom(actor,'ads.list'));
+  const {db}=await requireV2Api('settings.manage');
+  const {data,error}=await db.from('homepage_ad_slots').select('banner,slot,advertiser,image_url,target_url,alt,active,starts_at,ends_at,updated_at').order('banner').order('slot');
+  if(error||!data)throw new ApiError('Impossible de charger les campagnes publicitaires.',503,'UNAVAILABLE');
+  return ok({items:data});
 });
 export const PATCH=handleRoute(async(request:NextRequest)=>{
-  const {actor}=await requireV2Api('settings.manage');
+  const {db}=await requireV2Api('settings.manage');
   const parsed=schema.safeParse(await request.json());
   if(!parsed.success)throw new ApiError('Données publicitaires invalides.',400,'BAD_REQUEST',parsed.error.flatten());
-  const data=await newsroom(actor,'ads.save',{data:parsed.data});
+  const {banner,slot,...fields}=parsed.data;
+  const {data,error}=await db.from('homepage_ad_slots').update({...fields,updated_at:new Date().toISOString()}).eq('banner',banner).eq('slot',slot).select('banner,slot').maybeSingle();
+  if(error)throw new ApiError('La campagne n’a pas pu être enregistrée. Vérifiez les dates et les droits d’accès.',503,'UNAVAILABLE');
+  if(!data)throw new ApiError('Emplacement publicitaire introuvable.',404,'NOT_FOUND');
   revalidateTag('homepage-ads');revalidatePath('/');
   return ok(data);
 });
