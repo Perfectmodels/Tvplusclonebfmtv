@@ -87,12 +87,12 @@ export default async function DashboardV2() {
       ).eq('status','scheduled').gte('published_at',now.toISOString())
         .order('published_at',{ascending:true}).limit(6),
       db.from('articles').select('id,author_id,category_id,published_at')
-        .eq('status','published').gte('published_at',startMonth.toISOString())
+        .eq('status','published').is('source_post_id',null).gte('published_at',startMonth.toISOString())
         .order('published_at',{ascending:false}).limit(2500),
       db.from('articles').select('id',{head:true,count:'exact'})
-        .eq('status','published').gte('published_at',startWeek.toISOString()),
+        .eq('status','published').is('source_post_id',null).gte('published_at',startWeek.toISOString()),
       db.from('articles').select('id',{head:true,count:'exact'})
-        .eq('status','published').gte('published_at',startToday.toISOString()),
+        .eq('status','published').is('source_post_id',null).gte('published_at',startToday.toISOString()),
       db.from('media').select('id',{head:true,count:'exact'}),
       db.from('categories').select('id,name').order('position'),
       actor.permissions.includes('audit.read')
