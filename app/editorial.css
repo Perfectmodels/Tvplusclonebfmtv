@@ -926,3 +926,30 @@ button.direct-player, button.direct-player-large {
   outline: 2px solid var(--red);
   outline-offset: 3px;
 }
+
+
+/* Public header contrast: keep the BFMTV-inspired white topics bar consistent. */
+.site-header .header-top { color: #fff; }
+.site-header .header-top .menu-toggle,
+.site-header .header-top .header-text-link,
+.site-header .header-top .header-search-btn { color: #fff; }
+.site-header .header-top .menu-toggle:hover,
+.site-header .header-top .header-search-btn:hover { color: #ffd800; }
+.site-header .brand { padding-left: 0; }
+.site-header .nav-primary { background: #fff; color: #101c34; border-bottom: 1px solid #dce2eb; }
+.site-header .nav-links a,
+.site-header .nav-links .nav-country-toggle { color: #101c34; background: transparent; font-family: var(--font-barlow); font-weight: 700; }
+.site-header .nav-links a:hover,
+.site-header .nav-links a:focus-visible,
+.site-header .nav-links .nav-country-toggle:hover,
+.site-header .nav-links .nav-country-toggle:focus-visible,
+.site-header .nav-links [aria-current="page"],
+.site-header .nav-links [aria-expanded="true"] { color: #0032a0; background: #edf3fc; }
+.site-header .header-top button:focus-visible,
+.site-header .header-top a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.site-header .nav-links a:focus-visible,
+.site-header .nav-links button:focus-visible { outline: 2px solid #0032a0; outline-offset: -3px; }
+@media (min-width: 761px) {
+  .site-header .nav-primary-inner { overflow: hidden; }
+  .site-header .nav-links { justify-content: safe center; overflow-x: auto; }
+}
