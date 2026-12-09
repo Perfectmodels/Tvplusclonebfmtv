@@ -2,85 +2,37 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CalendarDays, Globe2 } from 'lucide-react';
+import { Archive, Search, Users, ArrowUpRight } from 'lucide-react';
 import PaginatedList from './PaginatedList';
 
-import type { AuthorStats } from '../../lib/admin-v2/author-stats';
-
-type Day = { day: string; n: number };
-
-export default function AuthorDirectory({ actorId, canOpenProfiles }: { actorId: string; canOpenProfiles: boolean }) {
-  const [authors, setAuthors] = useState<AuthorStats[]>([]);
-  const [dailyWritten, setDailyWritten] = useState<Day[]>([]);
-  const [dailyPublished, setDailyPublished] = useState<Day[]>([]);
-  const [countries, setCountries] = useState<{ country_code: string; n: number }[]>([]);
-  const [message, setMessage] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/admin-v2/stats/authors', { cache: 'no-store', signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body?.error?.message ?? 'Statistiques indisponibles.');
-        setAuthors(body.data.authors);
-        setDailyWritten(body.data.dailyWritten);
-        setDailyPublished(body.data.dailyPublished);
-        setCountries(body.data.countries);
-      })
-      .catch((error: Error) => { if (!controller.signal.aborted) setMessage(error.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, []);
-
-  const publishedByDay = new Map(dailyPublished.map((d) => [d.day, Number(d.n)]));
-  const name = (author: AuthorStats) => author.full_name || [author.first_name, author.last_name].filter(Boolean).join(' ') || 'Sans nom';
-
-  const filtered = authors.filter((author) => name(author).toLowerCase().includes(query.trim().toLowerCase()));
-
-  return <div className="v2-newsroom-page">
-    {message && <p className="form-info" role="status">{message}</p>}
-    <section className="v2-dashboard-panel">
-      <header><h2>Rédacteurs et production</h2></header>
-      <label className="v2-field"><span>Rechercher un rédacteur</span>
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-      </label>
-      {loading ? <p role="status">Chargement des rédacteurs…</p> : filtered.length === 0 ? <p>Aucun rédacteur trouvé.</p> :
-        <PaginatedList key={query} items={filtered}>{(visible) => <div className="v2-directory">
-          {visible.map((author) => <article key={author.id} className="v2-directory-card">
-            <div className="v2-author-cell">
-              {author.photo_url && <img src={author.photo_url} alt="" width={28} height={28} />}
-              <strong>{name(author)}</strong>
-            </div>
-            <span>{author.total} articles · {author.published} publiés · {author.drafts} brouillons</span>
-            <div className="v2-actions">
-              {!author.aliasIds?.length && <Link className="admin-btn admin-btn-ghost" href={`/admin-v2/articles?auteur=${author.id}`}>Articles</Link>}
-              {(canOpenProfiles || author.id === actorId) &&
-                <Link className="admin-btn admin-btn-ghost" href={`/admin-v2/articles/redacteurs/${author.id}`}>Profil</Link>}
-            </div>
-          </article>)}
-        </div>}</PaginatedList>}
-    </section>
-
-    <div className="v2-dashboard-figures">
-      <section className="v2-dashboard-panel" aria-labelledby="daily-title">
-        <header><div><h2 id="daily-title">Articles par jour</h2><p>30 derniers jours, heure UTC.</p></div>
-          <CalendarDays size={21}/></header>
-        <PaginatedList items={dailyWritten} pageSize={7}>{(days) => <table className="v2-table">
-          <thead><tr><th>Date</th><th>Rédigés</th><th>Publiés</th></tr></thead>
-          <tbody>{days.map((day) => <tr key={day.day}>
-            <td data-label="Date">{day.day}</td><td data-label="Rédigés">{day.n}</td><td data-label="Publiés">{publishedByDay.get(day.day) ?? 0}</td>
-          </tr>)}</tbody>
-        </table>}</PaginatedList>
-      </section>
-      <section className="v2-dashboard-panel" aria-labelledby="countries-title">
-        <header><div><h2 id="countries-title">Articles par pays</h2></div><Globe2 size={21}/></header>
-        <PaginatedList items={countries}>{(visible) => <ul>{visible.map((country) => <li key={country.country_code}>
-          {country.country_code} — {country.n} articles
-        </li>)}</ul>}</PaginatedList>
-      </section>
-    </div>
-
-  </div>;
+type Writer = {id:string;full_name:string|null;photo_url:string|null;role:string;total:number;published:number;drafts:number;reviewing:number;day_count:number;week_count:number;month_count:number;historical:number};
+type ArchiveAuthor={name:string;n:number};
+type Data={authors:Writer[];archives:ArchiveAuthor[]};
+const n=(value:number)=>Number(value).toLocaleString('fr-FR');
+const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+export default function AuthorDirectory({actorId,canOpenProfiles}:{actorId:string;canOpenProfiles:boolean}){
+ const [data,setData]=useState<Data|null>(null),[message,setMessage]=useState(''),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[period,setPeriod]=useState<'day_count'|'week_count'|'month_count'|'total'>('week_count'),[version,setVersion]=useState(0);
+ useEffect(()=>{const controller=new AbortController();setLoading(true);setMessage('');
+ fetch('/api/admin-v2/stats/authors',{cache:'no-store',signal:controller.signal}).then(async r=>{const body=await r.json();if(!r.ok||!body.data)throw Error(body.error?.message??'Statistiques indisponibles.');if(!controller.signal.aborted)setData(body.data);}).catch(e=>{if(!controller.signal.aborted)setMessage(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[version]);
+ const writers=data?.authors??[],archives=data?.archives??[];
+ const visible=writers.filter(a=>normalize(a.full_name??'').includes(normalize(query))).sort((a,b)=>b[period]-a[period]||(a.full_name??'').localeCompare(b.full_name??'','fr'));
+ const matchingArchives=archives.filter(a=>normalize(a.name).includes(normalize(query)));
+ const sum=(key:keyof Pick<Writer,'day_count'|'week_count'|'month_count'|'total'>)=>writers.reduce((s,a)=>s+Number(a[key]??0),0);
+ return <div className="nr-directory">
+ <section className="nr-personal"><div className="nr-personal-heading"><div><p className="nr-kicker">PILOTAGE ÉDITORIAL · LIBREVILLE</p><h2>La rédaction en chiffres</h2><p>Production réelle sur le nouveau site. Les imports sont présentés séparément.</p></div><Users size={30}/></div>
+ <div className="nr-metrics">{[{label:'Aujourd’hui',value:sum('day_count')},{label:'Cette semaine',value:sum('week_count')},{label:'Ce mois',value:sum('month_count')},{label:'Total rédigé',value:sum('total')}].map(m=><div key={m.label} className="nr-metric"><span>{m.label}</span><strong>{data?n(m.value):'—'}</strong><small>Articles</small></div>)}</div></section>
+ {message&&<div className="v2-error" role="alert">{message} <button type="button" className="admin-btn admin-btn-ghost" onClick={()=>setVersion(v=>v+1)}>Réessayer</button></div>}
+ <section className="v2-dashboard-panel nr-author-panel"><header><div><h2>Équipe rédactionnelle</h2><p>Créations, articles publiés et historique signé.</p></div><span className="nr-archive-chip">{data?writers.length:'—'} comptes</span></header>
+ <div className="nr-filter-row"><label className="v2-newsroom-search"><Search size={17}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un rédacteur…" aria-label="Rechercher un rédacteur"/></label><label className="v2-field"><span>Trier par activité</span><select value={period} onChange={e=>setPeriod(e.target.value as typeof period)}><option value="day_count">Aujourd’hui</option><option value="week_count">Cette semaine</option><option value="month_count">Ce mois</option><option value="total">Total rédigé</option></select></label></div>
+ {loading?<p role="status">Chargement des rédacteurs…</p>:!visible.length?<p>Aucun rédacteur correspondant.</p>:<PaginatedList key={query+period} items={visible} pageSize={12}>{rows=><div className="nr-author-grid">{rows.map(a=><article className="nr-author-card" key={a.id}><div className="nr-author-identity"><div className="nr-avatar">{a.photo_url?<img src={a.photo_url} alt=""/>:initials(a.full_name??'TV+') }</div><div><h3>{a.full_name??'Sans nom'}</h3><small>{a.id===actorId?'Votre compte':a.role==='editor_in_chief'?'Rédaction en chef':a.role==='super_admin'||a.role==='admin'?'Administration':'Rédacteur'}</small></div></div>
+ <div className="nr-author-metrics">{[{label:'Jour',v:a.day_count},{label:'Semaine',v:a.week_count},{label:'Mois',v:a.month_count}].map(x=><div key={x.label}><strong>{n(x.v)}</strong><span>{x.label}</span></div>)}</div>
+ <div className="nr-author-details"><span>{n(a.total)} rédigés</span><span>{n(a.published)} publiés</span><span>{n(a.drafts)} brouillons</span></div>
+ <p className="nr-history-caption"><Archive size={15}/> {n(a.historical)} archives signées · hors productivité</p>
+ <div className="v2-actions"><Link href={'/admin-v2/articles?scope=team&auteur='+encodeURIComponent(a.id)} className="admin-btn admin-btn-ghost">Articles <ArrowUpRight size={14}/></Link>{(canOpenProfiles||a.id===actorId)&&<Link href={'/admin-v2/articles/redacteurs/'+encodeURIComponent(a.id)} className="admin-btn admin-btn-ghost">Profil</Link>}</div></article>)}</div>}</PaginatedList>}
+ </section>
+ <section className="v2-dashboard-panel nr-author-panel"><header><div><h2><Archive size={20}/> Archives à rattacher</h2><p>Les signatures originales sont conservées. Aucun rattachement automatique à un compte non confirmé.</p></div><strong>{data?n(archives.reduce((s,a)=>s+Number(a.n),0)):'—'}</strong></header>
+ {loading?<p>Chargement des archives…</p>:matchingArchives.length?<div className="nr-archive-list">{matchingArchives.map(a=><Link key={a.name} href={'/admin-v2/articles?scope=archive&original='+encodeURIComponent(a.name)}><span>{a.name}</span><strong>{n(a.n)} articles</strong><ArrowUpRight size={16}/></Link>)}</div>:<p>Aucune signature à rattacher dans cette recherche.</p>}
+ <Link className="admin-btn admin-btn-ghost" href="/admin-v2/articles?scope=archive">Consulter toutes les archives</Link></section>
+ </div>;
 }
