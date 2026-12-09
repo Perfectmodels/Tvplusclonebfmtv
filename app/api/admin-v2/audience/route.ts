@@ -6,7 +6,7 @@ export const runtime='nodejs';
 export const GET=handleRoute(async(request:Request)=>{
  const {db}=await requireV2AnyApi(['settings.manage','articles.review']);
  const p=new URL(request.url).searchParams.get('period');
- const period:Period=p==='today'||p==='30daysAgo'?p:'7daysAgo';
+ const period:Period=p==='today'||p==='29daysAgo'?p:'6daysAgo';
  const configured=ga4Configured();
  const [history,analytics]=await Promise.all([
  db.rpc('tvplus_audience_history'),
