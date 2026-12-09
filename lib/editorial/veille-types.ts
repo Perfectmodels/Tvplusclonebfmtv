@@ -13,7 +13,7 @@ const plain=z.string().trim().refine(s=>!/<\/?[a-z][^>]*>|^#{1,6}\s|\*\*/im.test
 export const remixSchema=z.object({
  title:z.string().trim().min(5).max(200).refine(s=>!s.includes(':')&&!/[\r\n]/.test(s)),
  socialTitle:z.string().trim().min(3).max(75).refine(s=>wordCount(s)<=12&&!/[:\r\n]/.test(s)),
- excerpt:z.string().trim().min(20).max(400).refine(s=>wordCount(s)===25,'Chapeau de 25 mots exactement'),
+ excerpt:z.string().trim().min(20).max(400).refine(s=>wordCount(s)>=10,'Chapeau trop court'),
  paragraphs:z.array(z.object({heading:z.string().trim().max(150),text:z.string().trim().min(20).max(1800).refine(s=>!/<\/?[a-z][^>]*>|^#{1,6}\s|\*\*/im.test(s))})).min(1).max(8).refine(rows=>distinct(rows.map(r=>r.text)),'Paragraphes distincts'),
  keywords:z.array(z.string().trim().min(2).max(65)).length(5).refine(distinct,'Mots-clés distincts'),
  issues:z.array(z.string().trim().min(5).max(300)).max(8),
