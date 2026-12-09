@@ -268,7 +268,7 @@ export default function AdminV2Articles() {
               <option value="">Toutes les rubriques</option>
               {categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          {(scope==='team'||scope==='all')&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
+          {scope==='team'&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
             <select aria-label="Filtrer par auteur" value={author}
               onChange={e=>{setAuthor(e.target.value);setPage(1)}}>
               <option value="">Tous les auteurs</option>
