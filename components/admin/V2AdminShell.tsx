@@ -18,7 +18,7 @@ const GROUPS=[
     {href:'/admin-v2/utilisateurs',label:'Utilisateurs et rôles',icon:Shield,permission:'users.manage', alternatePermission:'roles.manage'},
   ] },
   { label:'Rédaction', links:[
-    {href:'/admin-v2/articles',label:'Articles',icon:Newspaper,permission:'articles.read_all'},
+    {href:'/admin-v2/articles',label:'Mon espace rédaction',icon:Newspaper,permission:'articles.read_all'},
     {href:'/admin-v2/veille',label:'Veille éditoriale',icon:Rss,permission:'articles.read_all'},
     {href:'/admin-v2/media',label:'Médiathèque',icon:Images,permission:'media.upload'},
     {href:'/admin-v2/categories',label:'Rubriques',icon:ListTree,permission:'categories.manage'},
@@ -38,7 +38,7 @@ const GROUPS=[
   ] },
   { label:'Monétisation', links:[
     {href:'/admin-v2/premium',label:'Abonnements Premium',icon:Wallet,permission:'settings.manage'},
-    {href:'/admin-v2/advertising',label:'Publicités',icon:RectangleHorizontal,permission:'settings.manage'},
+    {href:'/admin-v2/advertising',label:'Régie publicitaire',icon:RectangleHorizontal,permission:'settings.manage'},
   ] },
   { label:'Administration', links:[{href:'/admin-v2/homepage',label:'Organisation accueil',icon:Settings,permission:'settings.manage'}] },
 ];
