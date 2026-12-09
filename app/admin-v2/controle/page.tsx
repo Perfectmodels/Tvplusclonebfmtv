@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import PaginatedList from '../../../components/admin/PaginatedList';
 import { ShieldCheck, ClipboardCheck, CalendarClock, ScrollText } from 'lucide-react';
 
@@ -11,7 +12,7 @@ type Control = {
   dailyPublished: { day: string; n: number }[];
   countries: { country_code: string; n: number }[];
   reviewQueue: { id: string; title: string; status: string; updated_at: string | null; author_name: string | null }[];
-  audit: { id: string; action: string; created_at: string | null; actor_email: string | null }[];
+  audit: { id: string; action: string; created_at: string | null; actor_name: string | null }[];
 };
 
 export default function ControlePage() {
@@ -26,7 +27,7 @@ export default function ControlePage() {
   }, []);
   useEffect(() => { load().catch((error) => setMessage(error.message)); }, [load]);
 
-  if (message) return <div className="v2-newsroom-page"><p className="form-error">{message}</p></div>;
+  if (message) return <div className="v2-newsroom-page"><h1>Contrôle & rapports</h1><div className="v2-error" role="alert">{message} <button type="button" className="admin-btn admin-btn-primary" onClick={()=>{setMessage('');load().catch(e=>setMessage(e.message));}}>Réessayer</button></div></div>;
   if (!data) return <div className="v2-newsroom-page"><p>Chargement…</p></div>;
 
   const publishedByDay = new Map(data.dailyPublished.map((d) => [d.day, d.n]));
@@ -34,8 +35,8 @@ export default function ControlePage() {
   return <div className="v2-newsroom-page">
     <header className="v2-newsroom-page-header">
       <div><p className="v2-newsroom-eyebrow">TV+ AFRIQUE · CONTRÔLE ÉDITORIAL</p>
-        <h1>Contrôle & rapports</h1><p>Vue globale de la production et des validations.</p></div>
-      <ShieldCheck size={28}/>
+        <h1>Contrôle & rapports</h1><p>Production sur le nouveau site, hors archives importées · heure de Libreville.</p></div>
+      <Link href="/admin-v2/articles?scope=team" className="v2-newsroom-secondary">Ouvrir la rédaction <ShieldCheck size={18}/></Link>
     </header>
 
     <section aria-label="Indicateurs" className="v2-dashboard-kpis">
@@ -57,14 +58,14 @@ export default function ControlePage() {
         <PaginatedList items={data.reviewQueue}>{(rows) => <table className="v2-table">
           <thead><tr><th>Titre</th><th>Rédacteur</th><th>Statut</th><th>Modifié</th></tr></thead>
           <tbody>{rows.map((item) => <tr key={item.id}>
-            <td data-label="Titre">{item.title}</td><td data-label="Rédacteur">{item.author_name ?? '—'}</td>
+            <td data-label="Titre"><Link href={'/admin-v2/articles/'+item.id+'/edit'}>{item.title}</Link></td><td data-label="Rédacteur">{item.author_name ?? '—'}</td>
             <td data-label="Statut">{item.status}</td><td data-label="Modifié">{item.updated_at ?? '—'}</td>
           </tr>)}</tbody>
         </table>}</PaginatedList>
       </section>
 
       <section className="v2-dashboard-panel" aria-labelledby="production-title">
-        <header><div><h2 id="production-title">Production par jour</h2><p>30 derniers jours.</p></div>
+        <header><div><h2 id="production-title">Production par jour</h2><p>30 derniers jours, hors migration.</p></div>
           <CalendarClock size={21}/></header>
         <PaginatedList items={data.dailyWritten}>{(rows) => <table className="v2-table">
           <thead><tr><th>Date</th><th>Rédigés</th><th>Publiés</th></tr></thead>
