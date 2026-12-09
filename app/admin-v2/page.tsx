@@ -175,12 +175,12 @@ export default async function DashboardV2() {
   });
 
   const kpis=[
-    {label:'Articles en ligne',value:counts.published,icon:CheckCircle2,help:'Consultables sur le site',href:'/admin-v2/articles?status=published',tone:'positive'},
-    {label:'Publications du jour',value:todayCount,icon:Activity,help:'Depuis minuit à Libreville',href:'/admin-v2/articles?status=published',tone:'blue'},
-    {label:'À valider',value:counts.in_review,icon:ShieldCheck,help:'À traiter par la rédaction',href:'/admin-v2/articles?status=in_review',tone:'amber'},
-    {label:'Programmés',value:counts.scheduled,icon:CalendarClock,help:'Mises en ligne à venir',href:'/admin-v2/articles?status=scheduled',tone:'violet'},
-    {label:'Brouillons',value:counts.draft,icon:FilePenLine,help:'En cours de rédaction',href:'/admin-v2/articles?status=draft',tone:'slate'},
-    {label:'Hors ligne / archives',value:counts.inactive+counts.archived,icon:Archive,help:'Non visibles des lecteurs',href:'/admin-v2/articles?status=inactive',tone:'slate'},
+    {label:'Articles en ligne',value:counts.published,icon:CheckCircle2,help:'Consultables sur le site',href:'/admin-v2/articles?scope=all&status=published',tone:'positive'},
+    {label:'Publications du jour',value:todayCount,icon:Activity,help:'Depuis minuit à Libreville',href:'/admin-v2/articles?scope=team&status=published',tone:'blue'},
+    {label:'À valider',value:counts.in_review,icon:ShieldCheck,help:'À traiter par la rédaction',href:'/admin-v2/articles?scope=all&status=in_review',tone:'amber'},
+    {label:'Programmés',value:counts.scheduled,icon:CalendarClock,help:'Mises en ligne à venir',href:'/admin-v2/articles?scope=all&status=scheduled',tone:'violet'},
+    {label:'Brouillons',value:counts.draft,icon:FilePenLine,help:'En cours de rédaction',href:'/admin-v2/articles?scope=all&status=draft',tone:'slate'},
+    {label:'Hors ligne / archives',value:counts.inactive+counts.archived,icon:Archive,help:'Non visibles des lecteurs',href:'/admin-v2/articles?scope=all&status=inactive',tone:'slate'},
   ];
   return <div className="v2-newsroom-dashboard">
     <header className="v2-newsroom-page-header">
@@ -206,7 +206,7 @@ export default async function DashboardV2() {
       <section className="v2-dashboard-panel v2-dashboard-activity" aria-labelledby="v2-week-title">
         <header><div><p className="v2-dashboard-eyebrow">PUBLICATION</p>
           <h2 id="v2-week-title">Activité des 7 derniers jours</h2>
-          <p>Articles mis en ligne, par jour, heure de Libreville.</p></div>
+          <p>Publications hors import historique, heure de Libreville.</p></div>
           <strong className="v2-dashboard-total">{number(weekCount)} <span>publications</span></strong>
         </header>
         <div className="v2-dashboard-chart" role="img" aria-label="Publications par jour sur les sept derniers jours">
@@ -227,7 +227,7 @@ export default async function DashboardV2() {
       <section className="v2-dashboard-panel" aria-labelledby="v2-categories-title">
         <header><div><p className="v2-dashboard-eyebrow">RUBRIQUES</p>
           <h2 id="v2-categories-title">Les plus actives</h2>
-          <p>Répartition des publications des 30 derniers jours.</p></div><Layers3 size={21}/></header>
+          <p>Publications hors import des 30 derniers jours.</p></div><Layers3 size={21}/></header>
         {topCategories.length?<div className="v2-dashboard-category-bars">
           {topCategories.map(([id,count])=><div key={id}>
             <div><span>{categoryNames.get(id)||'Autres actualités'}</span><strong>{count}</strong></div>
@@ -242,7 +242,7 @@ export default async function DashboardV2() {
         <header><div><p className="v2-dashboard-eyebrow">SUR LE SITE</p>
           <h2 id="v2-latest-title">Derniers articles publiés</h2>
           <p>Les informations actuellement accessibles aux lecteurs.</p></div>
-          <Link href="/admin-v2/articles?status=published" className="v2-dashboard-see-all">Tout voir <ArrowUpRight size={15}/></Link></header>
+          <Link href="/admin-v2/articles?scope=all&status=published" className="v2-dashboard-see-all">Tout voir <ArrowUpRight size={15}/></Link></header>
         {live.length?<div className="v2-dashboard-story-feed">
           {live.map(article=><div className="v2-dashboard-story" key={article.id}>
             <span className="v2-dashboard-story-thumb">
@@ -266,7 +266,7 @@ export default async function DashboardV2() {
               <CalendarClock size={17}/><span><strong>{a.title}</strong><small>{dateText(a.published_at)} · {a.author_name}</small></span>
             </Link>)}
           </div>:<div className="v2-dashboard-empty"><Clock3 size={24}/><span>Aucune publication programmée.</span></div>}
-          <Link className="v2-dashboard-panel-link" href="/admin-v2/articles?status=scheduled">Ouvrir le calendrier éditorial <ChevronRight size={14}/></Link>
+          <Link className="v2-dashboard-panel-link" href="/admin-v2/articles?scope=all&status=scheduled">Ouvrir le calendrier éditorial <ChevronRight size={14}/></Link>
         </section>
         <section className="v2-dashboard-panel" aria-labelledby="v2-authors-title">
           <header><div><p className="v2-dashboard-eyebrow">ÉQUIPE</p>
@@ -290,7 +290,7 @@ export default async function DashboardV2() {
       <header><div><p className="v2-dashboard-eyebrow">SUIVI DES CONTENUS</p>
         <h2 id="v2-recent-title">Dernières modifications</h2>
         <p>Articles récemment mis à jour, avec leurs responsables et statuts.</p></div>
-        <Link href="/admin-v2/articles" className="v2-dashboard-see-all">Bibliothèque <ArrowUpRight size={15}/></Link></header>
+        <Link href="/admin-v2/articles?scope=all" className="v2-dashboard-see-all">Bibliothèque <ArrowUpRight size={15}/></Link></header>
       {recent.length?<div className="v2-dashboard-recent-table">
         <div className="v2-dashboard-recent-header"><span>Article</span><span>Auteur</span><span>Statut</span><span>Modification</span><span>Ouvrir</span></div>
         {recent.map(a=><div className="v2-dashboard-recent-row" key={a.id}>
