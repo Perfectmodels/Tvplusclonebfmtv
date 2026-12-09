@@ -10,8 +10,8 @@ export const GET=handleRoute(async(_req:Request,{params}:Context)=>{
  if(id!==actor.id&&!hasV2Permission(actor,'articles.review')&&!hasV2Permission(actor,'users.manage'))throw new ApiError('Accès refusé.',403,'UNAUTHORIZED');
  const [profile,articles,totals]=await Promise.all([
   db.from('profiles').select('id,full_name,role,is_active,avatar_url').eq('id',id).maybeSingle(),
-  db.from('articles').select('id,title,status,country_code,published_at,created_at,categories(name)').eq('author_id',id).order('published_at',{ascending:false,nullsFirst:false}).limit(100),
-  Promise.all([db.from('articles').select('id',{count:'exact',head:true}).eq('author_id',id),...statuses.map(s=>db.from('articles').select('id',{count:'exact',head:true}).eq('author_id',id).eq('status',s))])
+  db.from('articles').select('id,title,status,country_code,published_at,created_at,categories(name)').eq('author_id',id).is('source_post_id',null).order('published_at',{ascending:false,nullsFirst:false}).limit(100),
+  Promise.all([db.from('articles').select('id',{count:'exact',head:true}).eq('author_id',id).is('source_post_id',null),...statuses.map(s=>db.from('articles').select('id',{count:'exact',head:true}).eq('author_id',id).is('source_post_id',null).eq('status',s))])
  ]);
  if(profile.error||articles.error||totals.some(t=>t.error))throw new ApiError('Espace rédacteur indisponible.',503,'UNAVAILABLE');
  if(!profile.data)throw new ApiError('Profil introuvable.',404,'NOT_FOUND');
