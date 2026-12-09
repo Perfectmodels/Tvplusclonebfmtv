@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, ExternalLink, ImageIcon, Megaphone, Save } from 'lucide-react';
 type Slot={banner:number;slot:number;advertiser:string;image_url:string;target_url:string;alt:string;active:boolean;starts_at:string|null;ends_at:string|null;updated_at?:string};
 type Media={id:string;url:string;alt:string};
-const labels=['Après les titres','Après le fil d’actu','Après le direct','Après la sélection','Avant la newsletter'];
+const labels=['Après les titres','Après le fil d’actu','Après le bloc médias','Après la sélection','Avant la newsletter'];
 const local=(iso:string|null)=>iso?new Date(iso).toLocaleString('sv-SE',{timeZone:'Africa/Libreville'}).replace(' ','T').slice(0,16):'';
 const utc=(v:string)=>v?new Date(v+':00+01:00').toISOString():null;
 function state(x:Slot){if(!x.active)return 'Désactivée';const now=Date.now();if(x.starts_at&&Date.parse(x.starts_at)>now)return 'Programmée';if(x.ends_at&&Date.parse(x.ends_at)<=now)return 'Terminée';return 'En diffusion'}
@@ -13,9 +13,9 @@ export default function AdvertisingV2(){
  const [items,setItems]=useState<Slot[]>([]),[banner,setBanner]=useState(1),[media,setMedia]=useState<Media[]>([]);
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[saving,setSaving]=useState<string|null>(null),[loading,setLoading]=useState(true);
  const load=useCallback(async()=>{
-  const [a,b]=await Promise.all([fetch('/api/admin-v2/ads',{cache:'no-store'}),fetch('/api/admin-v2/media?pageSize=60',{cache:'no-store'})]);
+  const [a,b]=await Promise.all([fetch('/api/admin-v2/ads',{cache:'no-store'}),fetch('/api/admin-v2/media?pageSize=60',{cache:'no-store'}).catch(()=>null)]);
   const j=await a.json();if(!a.ok)throw Error(j.error?.message||'Publicités indisponibles');setItems(j.data.items||[]);
-  if(b.ok){const m=await b.json();setMedia(m.data?.items||[])}
+  if(b?.ok){const m=await b.json().catch(()=>null);setMedia(m?.data?.items||[])}
  },[]);
  useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false))},[load]);
  const edit=(x:Slot,key:keyof Slot,value:string|boolean|number|null)=>{setItems(rows=>rows.map(r=>r.banner===x.banner&&r.slot===x.slot?{...r,[key]:value}:r));setMessage('')};
@@ -36,12 +36,12 @@ export default function AdvertisingV2(){
    <div className="v2-card"><ImageIcon size={21}/><p>Annonces diffusées</p><strong>{active}</strong></div>
    <div className="v2-card"><CalendarClock size={21}/><p>Campagnes futures</p><strong>{planned}</strong></div>
   </div>
-  {error&&<p className="v2-error" role="alert">{error}</p>}{message&&<p className="v2-success" role="status">{message}</p>}
+  {error&&<div className="v2-error" role="alert">{error} <button type="button" className="admin-btn admin-btn-ghost" onClick={()=>{setLoading(true);setError('');load().catch(e=>setError(e.message)).finally(()=>setLoading(false));}}>Réessayer</button></div>}{message&&<p className="v2-success" role="status">{message}</p>}
   <div className="v2-toolbar" role="group" aria-label="Choisir un bandeau">{labels.map((label,i)=><button key={i} type="button" aria-pressed={banner===i+1}
     className={'admin-btn '+(banner===i+1?'admin-btn-primary':'admin-btn-ghost')} onClick={()=>{setBanner(i+1);setMessage('')}}>Bandeau {i+1}</button>)}</div>
   <div className="v2-card"><h2 className="v2-panel-title">Bandeau {banner} · {labels[banner-1]}</h2>
    <p className="v2-note">Les modifications s'appliquent uniquement à l'emplacement enregistré. L'affichage public respecte les dates, l'activation et le cache du site.</p></div>
-  {loading?<p>Chargement des campagnes…</p>:<div className="v2-regie-ads">
+  {loading?<p role="status">Chargement des campagnes…</p>:items.length===0?<div className="v2-card">Aucun emplacement chargé.</div>:<div className="v2-regie-ads">
    <PaginatedList key={banner} items={items.filter(x=>x.banner===banner)} pageSize={2}>{(entries) => entries.map(x => <section key={x.slot} className="v2-card">
     <div className="v2-regie-section-head"><h3>Emplacement {x.slot}/5</h3><span>{state(x)}</span></div>
     <div className="v2-regie-ad-preview">{x.image_url?<img src={x.image_url} alt={x.alt||'Visuel publicitaire'}/>:<div><ImageIcon size={28}/><span>Choisir un visuel</span></div>}</div>
