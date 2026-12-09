@@ -23,7 +23,7 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  const article=await readWatchArticle(item);
  const rss=hasWatchFacts(item)?item.summary:'';
  const verifiedNotes=wordCount(notes)>=25&&normalizeWatchText(notes)!==normalizeWatchText(item.title)?notes:'';
- if(!article&&!rss&&!verifiedNotes)throw new ApiError('Source insuffisante : ouvrez l’article original et ajoutez au moins 25 mots de faits vérifiés. Un titre ou un extrait Google Actualités ne suffit pas.',422,'BAD_REQUEST');
+ if(!article&&!rss&&!verifiedNotes)throw new ApiError('Le média ne fournit pas de texte suffisamment exploitable. Ouvrez l’article source puis ajoutez au moins 25 mots de faits vérifiés dans les notes ; le remix pourra ensuite être généré.',422,'BAD_REQUEST');
  const evidence=verifiedNotes&&(article||rss)?'combined':article?'article':rss?'rss':'notes';
  const material=[article||rss,verifiedNotes].filter(Boolean).join('\n');
  const short=wordCount(material)<150;
@@ -38,8 +38,9 @@ export const POST=handleRoute(async(req:NextRequest)=>{
  'Vérifie le compte de 25 mots du chapeau avant de répondre. Aucune publication automatique.'
  ].join('\n')},{role:'user',content:JSON.stringify({titreSource:item.title,media:item.source,datePublication:item.publishedAt,zone:region,angle,articleSource:article||rss,notesVerifiees:verifiedNotes})}],short?1800:3200,true);
  let json:unknown;try{json=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,''));}catch{throw new ApiError('Réponse Groq illisible. Relancez la génération.',502,'UNAVAILABLE');}
- const result=remixSchema.safeParse(json);if(!result.success){console.warn('[watch-remix] invalid output',result.error.issues.map(i=>i.path.join('.')));throw new ApiError('La proposition ne respecte pas le format TV+ (chapeau de 25 mots, cinq mots-clés ou structure). Relancez après vérification de la source.',502,'UNAVAILABLE');}
- const draft=watchDraftSchema.parse({...result.data,region,source:item.source.slice(0,180),href:item.href,evidence,desk:analyzeWatchItem(item).desk});
+ const result=remixSchema.safeParse(json);if(!result.success){console.warn('[watch-remix] invalid output',result.error.issues.map(i=>i.path.join('.')));throw new ApiError('La réponse IA est incomplète ou mal structurée. Relancez la génération après vérification de la source.',502,'UNAVAILABLE');}
+ const draftIssues=wordCount(result.data.excerpt)===25?result.data.issues:[...result.data.issues.slice(0,7),`Chapeau de ${wordCount(result.data.excerpt)} mots : ajuster à 25 mots avant publication.`];
+ const draft=watchDraftSchema.parse({...result.data,issues:draftIssues,region,source:item.source.slice(0,180),href:item.href,evidence,desk:analyzeWatchItem(item).desk});
  // All fields validated and public editorial text only. Generic ok() redacts "keywords".
  return NextResponse.json({success:true,data:draft},{headers:{'Cache-Control':'private,no-store'}});
 });
