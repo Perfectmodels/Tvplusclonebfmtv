@@ -4,7 +4,7 @@ import {unstable_cache} from 'next/cache';
 
 type Row={dimensionValues?:{value:string}[];metricValues?:{value:string}[]};
 type Report={rows?:Row[]};
-export type Period='today'|'7daysAgo'|'30daysAgo';
+export type Period='today'|'6daysAgo'|'29daysAgo';
 const credentials=()=>{
  const property=process.env.GA4_PROPERTY_ID?.trim();
  const email=process.env.GA4_CLIENT_EMAIL?.trim();
@@ -42,6 +42,6 @@ async function collect(period:Period){
  request('runRealtimeReport',{metrics:metric('activeUsers')}).catch(()=>null)
  ]);
  const row=totals.rows?.[0],sessions=number(row,1);
- return {visitors:number(row),sessions,views:number(row,2),avgEngagement:sessions?number(row,3)/sessions:0,engagementRate:number(row,4),realtime:live?number(live.rows?.[0]):null,daily:(daily.rows??[]).map(r=>({day:r.dimensionValues?.[0]?.value??'',visitors:number(r),views:number(r,1)})),sources:pairs(sources),pages:pairs(pages),countries:pairs(countries),cities:pairs(cities),devices:pairs(devices),events:pairs(events),updated:new Date().toISOString()};
+ return {visitors:number(row),visits:sessions,views:number(row,2),avgEngagement:sessions?number(row,3)/sessions:0,engagementRate:number(row,4),realtime:live?number(live.rows?.[0]):null,daily:(daily.rows??[]).map(r=>({day:r.dimensionValues?.[0]?.value??'',visitors:number(r),views:number(r,1)})),sources:pairs(sources),pages:pairs(pages),countries:pairs(countries),cities:pairs(cities),devices:pairs(devices),events:pairs(events),updated:new Date().toISOString()};
 }
 export const getGa4Report=unstable_cache(collect,['tvplus-ga4-audience-v1'],{revalidate:60});
