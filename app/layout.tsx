@@ -12,6 +12,7 @@ import './replay-embeds.css';
 import './home-refresh.css';
 import './studio-public.css';
 import './chatbot.css';
+import './analytics-consent.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(canonicalSiteUrl()),
