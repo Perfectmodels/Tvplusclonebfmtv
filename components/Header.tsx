@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Menu, X, Search, ChevronRight, ChevronDown } from 'lucide-react';
+import { Menu, X, Search, ChevronRight, ChevronDown, Play } from 'lucide-react';
 import { EDITORIAL_COUNTRIES } from '../lib/editor/countries';
 import TvPlusLogo from './TvPlusLogo';
 import { categoryHref } from '../lib/categories';
@@ -58,8 +58,8 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
 
           <Link prefetch={false} href="/" className="brand" aria-label="Accueil de TV+ Afrique" onClick={close}><TvPlusLogo /></Link>
           <div className="header-actions">
-            <Link prefetch={false} href="/replays" className="header-text-link" aria-current={active('/replays')} onClick={close}>Replays</Link>
-            <button hidden className="header-search-btn" type="button"
+            <Link prefetch={false} href="/replays" className="header-text-link" aria-current={active('/replays')} onClick={close}><Play size={15} fill="currentColor" aria-hidden="true" /><span>Replays</span></Link>
+            <button className="header-search-btn" type="button"
               aria-label={panel === 'search' ? 'Fermer la recherche' : 'Rechercher'}
               aria-expanded={panel === 'search'} aria-controls="site-search-form" onClick={() => toggle('search')}>
               {panel === 'search' ? <X size={19} /> : <Search size={19} />}
@@ -71,6 +71,7 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
       <nav className="nav-primary" aria-label="Navigation principale">
         <div className="shell nav-primary-inner">
           <div className="nav-links">
+            <Link prefetch={false} href="/actualites" className="nav-editorial-category" aria-current={active('/actualites')} onClick={close}>Actualités</Link>
             <button type="button" className="nav-country-toggle" aria-expanded={panel === 'countries'}
               aria-controls="country-navigation" aria-label="Gabon et actualités par pays" onClick={() => toggle('countries')}>
               Gabon <ChevronDown size={14} aria-hidden="true" />
@@ -79,7 +80,8 @@ export default function Header({ categories = [] }: { categories?: string[] }) {
               <Link prefetch={false} key={category} href={categoryHref(category)} className="nav-editorial-category"
                 aria-current={active(categoryHref(category))} onClick={close}>{category}</Link>
             ))}
-            <Link prefetch={false} href="/rubriques" aria-current={active('/rubriques')} onClick={close}>Toutes les rubriques</Link>
+            <Link prefetch={false} href="/videos" className="nav-editorial-category" aria-current={active('/videos')} onClick={close}>Vidéos</Link>
+            <Link prefetch={false} href="/replays" className="nav-editorial-category" aria-current={active('/replays')} onClick={close}>Replays</Link>
           </div>
         </div>
       </nav>
