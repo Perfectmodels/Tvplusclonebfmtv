@@ -18,17 +18,17 @@ export default function AnalyticsConsent(){
  useEffect(()=>{if(!enabled)return;try{const v=localStorage.getItem(choiceKey);if(v==='yes'||v==='no')setChoice(v);else setOpen(true);}catch{setOpen(true);}setLoaded(true);},[enabled]);
  useEffect(()=>{
  if(!enabled||choice!=='yes')return;
- const w=window as AnalyticsWindow;w.tvplusGaAllowed=true;
+ const w=window as AnalyticsWindow;const permitted=safePath(pathname);w.tvplusGaAllowed=permitted;(window as unknown as Record<string,unknown>)['ga-disable-'+measurement]=!permitted;if(!permitted)return;
  if(!w.tvplusGaReady){
  w.dataLayer=w.dataLayer??[];
  w.gtag=function(){w.dataLayer?.push(arguments);};
  w.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
  w.gtag('js',new Date());
- w.gtag('config',measurement,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
+ w.gtag('config',measurement,{send_page_view:false,page_location:window.location.origin+pathname,page_referrer:'',allow_google_signals:false,allow_ad_personalization_signals:false});
  w.tvplusGaReady=true;
  const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(measurement);document.head.appendChild(script);
  }
- if(safePath(pathname)&&last.current!==pathname){const location=window.location.origin+pathname;let referrer='';try{referrer=last.current?window.location.origin+last.current:document.referrer?new URL(document.referrer).origin:'';}catch{}w.gtag?.('event','page_view',{page_location:location,page_referrer:referrer,page_title:document.title});last.current=pathname;}
+ if(safePath(pathname)&&last.current!==pathname){const location=window.location.origin+pathname;let referrer='';try{referrer=last.current?window.location.origin+last.current:document.referrer?new URL(document.referrer).origin:'';}catch{}w.gtag?.('set',{page_location:location,page_referrer:referrer});w.gtag?.('event','page_view',{page_location:location,page_referrer:referrer,page_title:document.title});last.current=pathname;}
  },[enabled,choice,pathname]);
  useEffect(()=>{
  if(choice!=='yes')return;
