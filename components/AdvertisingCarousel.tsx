@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import {audienceEvent} from './AnalyticsConsent';
 import placements from '../data/homepage-ads.json';
 import { useSwipeNavigation } from '../lib/client/use-swipe-navigation';
 
@@ -74,6 +75,9 @@ export default function AdvertisingCarousel({ placement, ads: suppliedAds }: { p
 
   const swipe = useSwipeNavigation({ onNext: () => move(1), onPrev: () => move(-1) });
 
+  const visibleAd=ads[active]??ads[0];
+  const seen=useRef('');
+  useEffect(()=>{if(!inView||!documentVisible||!visibleAd?.imageUrl){seen.current='';return;}if(seen.current===visibleAd.id)return;const timer=window.setTimeout(()=>{audienceEvent('tvplus_ad_impression',{ad_slot:visibleAd.id});seen.current=visibleAd.id;},1000);return()=>window.clearTimeout(timer);},[inView,documentVisible,visibleAd?.id,visibleAd?.imageUrl]);
   if (!ads.length) return null;
 
   const current = ads[active] ?? ads[0];
@@ -120,7 +124,7 @@ export default function AdvertisingCarousel({ placement, ads: suppliedAds }: { p
       <div className="advertising-carousel__creative" role="group" aria-roledescription="diapositive"
         aria-label={`Publicité ${active + 1} sur ${ads.length}`} {...swipe}>
         {validLink && current.imageUrl ? (
-          <a href={validLink} target="_blank" rel="noopener noreferrer sponsored" className="advertising-carousel__link"
+          <a href={validLink} target="_blank" rel="noopener noreferrer sponsored" className="advertising-carousel__link" data-tvplus-ad={current.id} onClick={()=>audienceEvent('tvplus_ad_click',{ad_slot:current.id})}
             aria-label={`Voir l'annonce${current.advertiser ? ` de ${current.advertiser}` : ''} (nouvel onglet)`}>
             {graphic}
           </a>
