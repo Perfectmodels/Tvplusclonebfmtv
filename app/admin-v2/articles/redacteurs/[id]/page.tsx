@@ -11,7 +11,7 @@ type Profile = {
   role: string; is_active: boolean; is_temporary: boolean; permissions: string[];
 };
 type Article = { id: string; title: string; status: string; country_code: string; category: string | null; published_at: string | null };
-type Workspace = { profile: Profile; articles: Article[]; counts: Record<string, number>; total: number; authorIds?: string[] };
+type Workspace = { profile: Profile; articles: Article[]; counts: Record<string, number>; total: number; productivity?:{day_count:number;week_count:number;month_count:number;historical:number}|null; authorIds?: string[] };
 
 export default function RedacteurWorkspace({ params }: { params: Promise<{ id: string }> }) {
   const [id, setId] = useState('');
@@ -60,19 +60,20 @@ export default function RedacteurWorkspace({ params }: { params: Promise<{ id: s
     <header className="v2-newsroom-page-header">
       <div><p className="v2-newsroom-eyebrow">ESPACE RÉDACTEUR</p>
         <h1>{profile?.full_name || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Profil'}</h1>
-        <p>{data?.total ?? 0} articles au total · {data?.counts?.published ?? 0} publiés</p></div>
+        <p>{data?data.total:'—'} articles créés hors import · {data?data.counts.published:'—'} publiés</p></div>
       <Link href="/admin-v2/articles?vue=redacteurs" className="v2-newsroom-secondary">Retour</Link>
     </header>
     {message && <p className="form-info" role="status">{message}</p>}
 
-    {profile && <section className="v2-dashboard-panel" aria-labelledby="acces-title">
+    {profile && <section className="nr-personal"><div className="nr-personal-heading"><div><p className="nr-kicker">ACTIVITÉ INDIVIDUELLE</p><h2>Productivité du rédacteur</h2><p>Créations sur le nouveau site · heure de Libreville.</p></div></div><div className="nr-metrics">{[{label:'Aujourd’hui',value:data?.productivity?.day_count},{label:'Cette semaine',value:data?.productivity?.week_count},{label:'Ce mois',value:data?.productivity?.month_count},{label:'Archives signées',value:data?.productivity?.historical}].map(m=><div className="nr-metric" key={m.label}><span>{m.label}</span><strong>{m.value==null?'—':Number(m.value).toLocaleString('fr-FR')}</strong></div>)}</div></section>}
+    {profile && <details className="v2-dashboard-panel v2-section-details" aria-labelledby="acces-title"><summary>Permissions et accès du rédacteur</summary>
       <header><div><h2 id="acces-title">Accès du rédacteur</h2>
         <p>Rôle : {profile.role==='writer'?'Rédacteur':profile.role} — {(profile.permissions ?? []).length} permission(s).</p></div></header>
       <ul className="v2-permission-list">{(profile.permissions ?? []).map((permission) =>
         <li key={permission}><code>{permission}</code></li>)}
         {!(profile.permissions ?? []).length && <li>Aucune permission particulière.</li>}
       </ul>
-    </section>}
+    </details>}
 
     {profile && editable && <details className="v2-dashboard-panel v2-section-details">
       <summary>Modifier le profil</summary>
@@ -89,11 +90,11 @@ export default function RedacteurWorkspace({ params }: { params: Promise<{ id: s
     </details>}
 
     <section className="v2-dashboard-panel" aria-labelledby="articles-title">
-      <header><div><h2 id="articles-title">Derniers articles du rédacteur</h2>{(data?.authorIds ?? [id]).map((authorId, index, authors) => <p key={authorId}><Link href={`/admin-v2/articles?auteur=${authorId}`}>{authors.length === 1 ? 'Voir la liste complète' : `Historique des articles · profil ${index + 1}`}</Link></p>)}</div></header>
+      <header><div><h2 id="articles-title">Derniers articles créés sur le nouveau site</h2>{(data?.authorIds ?? [id]).map((authorId, index, authors) => <p key={authorId}><Link href={`/admin-v2/articles?auteur=${authorId}`}>{authors.length === 1 ? 'Voir la liste complète' : `Historique des articles · profil ${index + 1}`}</Link></p>)}</div></header>
       <PaginatedList items={data?.articles ?? []}>{(visible) => <table className="v2-table">
         <thead><tr><th>Titre</th><th>Rubrique</th><th>Pays</th><th>Statut</th><th>Publication</th></tr></thead>
         <tbody>{visible.map((article) => <tr key={article.id}>
-          <td data-label="Titre">{article.title}</td><td data-label="Rubrique">{article.category ?? '—'}</td><td data-label="Pays">{article.country_code}</td>
+          <td data-label="Titre"><Link href={'/admin-v2/articles/'+article.id+'/edit'}>{article.title}</Link></td><td data-label="Rubrique">{article.category ?? '—'}</td><td data-label="Pays">{article.country_code}</td>
           <td data-label="Statut">{article.status}</td><td data-label="Publication">{article.published_at ?? '—'}</td>
         </tr>)}</tbody>
       </table>}</PaginatedList>
