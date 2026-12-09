@@ -73,7 +73,7 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
         signal: controller.signal,
       });
       const result = await response.json().catch(()=>null);
-      if (!response.ok || !result?.data) throw new Error(result?.error?.message ?? (response.status===504?'Le serveur a interrompu la génération. Réessayez.':'Le remix a échoué. Réessayez.'));
+      if (!response.ok || !result?.data) throw new Error((typeof result?.error==='string'?result.error:result?.error?.message) ?? (response.status===504?'Le serveur a interrompu la génération. Réessayez.':response.status===429?'Quota temporaire atteint. Réessayez dans un instant.':'Le remix a échoué. Réessayez.'));
       if (!controller.signal.aborted) setDraft(result.data);
     } catch (reason) {
       if (!controller.signal.aborted) setRemixError(reason instanceof Error ? reason.message : 'Le remix a échoué.');
@@ -123,7 +123,7 @@ export default function EditorialWatch({ actorId }: { actorId: string }) {
           <textarea required disabled={generating} value={angle} maxLength={280} onChange={(event) => { setAngle(event.target.value); setDraft(null); }} />
         </label>
         <label className="v2-field"><span>Faits vérifiés / contenu source complémentaire</span>
-          <textarea disabled={generating} required={!!selected.aggregator} minLength={selected.aggregator?100:undefined} rows={7} placeholder="Ajoutez les faits vérifiés, avec attribution, dates et chiffres. Au moins 25 mots si la source ne fournit pas de corps exploitable." value={notes} maxLength={16000} onChange={(event) => {setNotes(event.target.value);setDraft(null);setReviewed(false);}} />
+          <textarea disabled={generating} required={!!selected.aggregator} rows={7} placeholder="Ajoutez les faits vérifiés, avec attribution, dates et chiffres. Au moins 25 mots si la source ne fournit pas de corps exploitable." value={notes} maxLength={16000} onChange={(event) => {setNotes(event.target.value);setDraft(null);setReviewed(false);}} />
         </label>
         <button type="submit" className="admin-btn admin-btn-primary" disabled={generating || angle.trim().length < 8 || (!!selected.aggregator && wordCount(notes)<25)}>
           <Sparkles size={16} aria-hidden="true" />{generating ? 'Réécriture en cours…' : 'Rédiger une proposition avec Groq'}
