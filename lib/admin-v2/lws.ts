@@ -37,8 +37,9 @@ async function lwsFetch<T>(operation: string, data: Record<string, unknown> = {}
   }
   if (!response.ok) {
     if (buildPhase) return { error: 'LWS error' } as T;
-    const text = await response.text().catch(() => '');
-    throw new Error(`Catalogue MySQL indisponible: ${response.status} ${text}`);
+    await response.body?.cancel().catch(()=>{});
+    console.warn('[legacy-editorial] upstream unavailable',{operation,status:response.status});
+    throw new ApiError('Ce module dépend encore de l’ancien service éditorial, momentanément indisponible.',503,'UNAVAILABLE');
   }
   return await response.json() as T;
 }
