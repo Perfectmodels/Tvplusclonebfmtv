@@ -5,6 +5,7 @@ import { getV2Actor, hasV2Permission } from '../../lib/auth/v2-admin';
 import { redirect } from 'next/navigation';
 import './admin-v2.css';
 import './regie.css';
+import './newsroom-productivity.css';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Administration — TV+ Afrique', robots: { index: false, follow: false } };
 
