@@ -22,7 +22,7 @@ type Article = {
 type ArticleStats = { total: number; counts: Record<string,number> };
 type Productivity = {full_name:string;day_count:number;week_count:number;month_count:number;total:number;published:number;drafts:number;reviewing:number;historical:number};
 type Activity = {day:string;n:number};
-type Scope = 'mine'|'team'|'archive';
+type Scope = 'mine'|'team'|'archive'|'all';
 type Category = {id: string; name:string};
 type Action = 'publish'|'deactivate'|'activate'|'archive'|'restore'|'schedule'|'revert';
 const labels:Record<string,string> = {
@@ -92,7 +92,7 @@ export default function AdminV2Articles() {
     const initial = params.get('status');
     setFilter(initial && filters.some(tab => tab.key === initial) ? initial : '');
     const requested=params.get('scope');
-    setScope(requested==='archive'?'archive':requested==='team'||params.get('auteur')?'team':'mine');
+    setScope(requested==='archive'?'archive':requested==='all'?'all':requested==='team'||params.get('auteur')?'team':'mine');
     setOriginal(params.get('original')??'');
     setAuthor(params.get('auteur') ?? '');
     setPage(1);setReady(true);
@@ -219,13 +219,13 @@ export default function AdminV2Articles() {
         <div className="nr-metrics">{[{label:'Aujourd’hui',value:personal?.day_count},{label:'Cette semaine',value:personal?.week_count},{label:'Ce mois',value:personal?.month_count},{label:'Total rédigé',value:personal?.total}].map(m=><div className="nr-metric" key={m.label}><span>{m.label}</span><strong>{m.value==null?'—':m.value.toLocaleString('fr-FR')}</strong><small>Articles</small></div>)}</div>
         <div className="nr-activity"><div><h3>Activité des 7 derniers jours</h3><p>Créations quotidiennes · heure du Gabon</p></div>{daily.length>0?<div className="nr-bars" role="list" aria-label="Articles créés par jour">{daily.map(d=><div key={d.day} role="listitem" className="nr-bar-item"><strong>{d.n}</strong><div className="nr-bar-track"><div style={{height:Math.max(3,Number(d.n)/Math.max(1,...daily.map(x=>Number(x.n)))*100)+'%'}}/></div><small>{d.day.slice(8,10)}/{d.day.slice(5,7)}</small></div>)}</div>:<p className="v2-note">Activité non chargée.</p>}</div>
       </section>
-      <div className="nr-scope" role="group" aria-label="Périmètre des articles">{([{id:'mine',label:'Mes articles'},{id:'team',label:'Toute la rédaction'},{id:'archive',label:'Archives importées'}] as const).map(t=><button type="button" key={t.id} className={scope===t.id?'is-active':''} aria-pressed={scope===t.id} onClick={()=>{setScope(t.id);setAuthor('');setOriginal('');setFilter('');setPage(1);}}>{t.label}</button>)}</div>
+      <div className="nr-scope" role="group" aria-label="Périmètre des articles">{([{id:'mine',label:'Mes articles'},{id:'team',label:'Toute la rédaction'},{id:'archive',label:'Archives importées'},{id:'all',label:'Bibliothèque complète'}] as const).map(t=><button type="button" key={t.id} className={scope===t.id?'is-active':''} aria-pressed={scope===t.id} onClick={()=>{setScope(t.id);setAuthor('');setOriginal('');setFilter('');setPage(1);}}>{t.label}</button>)}</div>
       {scope==='archive'&&<p className="v2-note">Les archives conservent leur signature d’origine et ne sont pas comptabilisées dans votre productivité.{original?' Signature : '+original:''}</p>}
       {statsError&&<p className="v2-error">{statsError}</p>}
       <div className="v2-newsroom-stats" aria-label="Indicateurs des articles">
         <button type="button" className="v2-newsroom-stat" aria-pressed={!filter}
           onClick={()=>{setFilter('');setPage(1)}}>
-          <span>{scope==='mine'?'Mes articles':scope==='archive'?'Archives':'Production de l’équipe'}</span><strong>{!statsReady?'—':stats.total.toLocaleString('fr-FR')}</strong>
+          <span>{scope==='mine'?'Mes articles':scope==='archive'?'Archives':scope==='all'?'Bibliothèque complète':'Production de l’équipe'}</span><strong>{!statsReady?'—':stats.total.toLocaleString('fr-FR')}</strong>
           <small>Tous les contenus enregistrés</small>
         </button>
         {statsCards.map(card=>{const Icon=card.icon;return (
@@ -268,7 +268,7 @@ export default function AdminV2Articles() {
               <option value="">Toutes les rubriques</option>
               {categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          {scope==='team'&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
+          {(scope==='team'||scope==='all')&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
             <select aria-label="Filtrer par auteur" value={author}
               onChange={e=>{setAuthor(e.target.value);setPage(1)}}>
               <option value="">Tous les auteurs</option>
