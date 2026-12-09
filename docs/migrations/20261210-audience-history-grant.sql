@@ -1,0 +1,1 @@
+grant select (article_id, reads, last_recorded_at) on public.article_read_stats to authenticated;
