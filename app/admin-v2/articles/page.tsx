@@ -63,6 +63,7 @@ export default function AdminV2Articles() {
   const [daily,setDaily]=useState<Activity[]>([]);
   const [personalError,setPersonalError]=useState('');
   const [statsError,setStatsError]=useState('');
+  const [statsReady,setStatsReady]=useState(false);
   const [ready,setReady]=useState(false);
   const [items,setItems]=useState<Article[]>([]);
   const [stats,setStats]=useState<ArticleStats>({total:0,counts:{}});
@@ -121,9 +122,9 @@ export default function AdminV2Articles() {
   useEffect(()=>{
     if(!ready)return;
     const controller=new AbortController();
-    setStatsError('');setStats({total:0,counts:{}});
+    setStatsError('');setStatsReady(false);setStats({total:0,counts:{}});
     const p=new URLSearchParams({scope,author,original});
-    fetch('/api/admin-v2/articles/stats?'+p,{cache:'no-store',signal:controller.signal}).then(async r=>{const j=await r.json();if(!r.ok||!j.data)throw Error(j.error?.message??'Indicateurs indisponibles');if(!controller.signal.aborted)setStats(j.data);}).catch(()=>{if(!controller.signal.aborted)setStatsError('Indicateurs de la liste indisponibles.');});
+    fetch('/api/admin-v2/articles/stats?'+p,{cache:'no-store',signal:controller.signal}).then(async r=>{const j=await r.json();if(!r.ok||!j.data)throw Error(j.error?.message??'Indicateurs indisponibles');if(!controller.signal.aborted){setStats(j.data);setStatsReady(true);}}).catch(()=>{if(!controller.signal.aborted)setStatsError('Indicateurs de la liste indisponibles.');});
     return ()=>controller.abort();
   },[ready,scope,author,original,version]);
 
@@ -224,7 +225,7 @@ export default function AdminV2Articles() {
       <div className="v2-newsroom-stats" aria-label="Indicateurs des articles">
         <button type="button" className="v2-newsroom-stat" aria-pressed={!filter}
           onClick={()=>{setFilter('');setPage(1)}}>
-          <span>{scope==='mine'?'Mes articles':scope==='archive'?'Archives':'Production de l’équipe'}</span><strong>{statsError?'—':stats.total.toLocaleString('fr-FR')}</strong>
+          <span>{scope==='mine'?'Mes articles':scope==='archive'?'Archives':'Production de l’équipe'}</span><strong>{!statsReady?'—':stats.total.toLocaleString('fr-FR')}</strong>
           <small>Tous les contenus enregistrés</small>
         </button>
         {statsCards.map(card=>{const Icon=card.icon;return (
@@ -232,7 +233,7 @@ export default function AdminV2Articles() {
             aria-pressed={filter===card.key} className="v2-newsroom-stat"
             onClick={()=>{setFilter(card.key);setPage(1)}}>
             <span><Icon size={15}/>{card.label}</span>
-            <strong>{statsError?'—':number(card.key).toLocaleString('fr-FR')}</strong>
+            <strong>{!statsReady?'—':number(card.key).toLocaleString('fr-FR')}</strong>
             <small>{card.key==='published'?'Visibles sur le site':'Dans cet état éditorial'}</small>
           </button>
         )})}
@@ -267,7 +268,7 @@ export default function AdminV2Articles() {
               <option value="">Toutes les rubriques</option>
               {categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label>
-          {scope!=='mine'&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
+          {scope==='team'&&<label className="v2-newsroom-select"><FileText size={16} aria-hidden="true"/>
             <select aria-label="Filtrer par auteur" value={author}
               onChange={e=>{setAuthor(e.target.value);setPage(1)}}>
               <option value="">Tous les auteurs</option>
