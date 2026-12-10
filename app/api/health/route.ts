@@ -1,4 +1,15 @@
-import {readLwsResource} from '../../../lib/db/lws-public';
-import {ok,fail} from '../../../lib/api/response';
-export const dynamic='force-dynamic';
-export async function GET(){try{const r=await readLwsResource<{status:string}>('health');if(r.status!=='ok')throw Error('health');return ok({status:'ok',database:'ready',provider:'mysql-lws',schema:'tvplus-v3'});}catch{return fail('Service éditorial MySQL indisponible.',503,'UNAVAILABLE');}}
+import { getTvplusV2PublicClient } from '../../../lib/db/v2-public';
+import { ok, fail } from '../../../lib/api/response';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const db = getTvplusV2PublicClient();
+    const { error } = await db.from('categories').select('id', { head: true }).limit(1);
+    if (!error) return ok({ status: 'ok', database: 'ready', provider: 'supabase' });
+  } catch {
+    // Configuration absente ou connexion interrompue.
+  }
+  return fail('Base éditoriale indisponible.', 503, 'UNAVAILABLE');
+}

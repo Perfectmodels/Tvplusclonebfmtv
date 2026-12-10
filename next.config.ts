@@ -1,9 +1,10 @@
 import type {NextConfig} from 'next';
 
 const nextConfig:NextConfig={
+  ...(process.env.TVPLUS_LWS_BUILD === '1' ? { output: 'standalone' as const } : {}),
   outputFileTracingRoot:process.cwd(),
   typescript:{
-    ignoreBuildErrors:true,
+    ignoreBuildErrors:false,
   },
   eslint:{
     ignoreDuringBuilds:true,

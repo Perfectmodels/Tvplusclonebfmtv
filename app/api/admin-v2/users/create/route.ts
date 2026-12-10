@@ -9,7 +9,7 @@ const schema=z.object({email:emailSchema,fullName:z.string().trim().min(2).max(1
 export const POST=handleRoute(async(req:NextRequest)=>{
  if(req.headers.get('origin')!==req.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  const {actor,db}=await requireV2Api('users.manage');
- rateLimit(req,{prefix:'admin-create-account',subject:actor.id,limit:20,windowMs:600000});
+ rateLimit(req,{prefix:'admin-create-account',identity:actor.id,limit:20,windowMs:600000});
  const p=parseJson(schema,await req.json());
  if(p.role==='super_admin'||(p.role==='admin'&&actor.role!=='super_admin'))throw new ApiError('Attribution interdite.',403,'UNAUTHORIZED');
  const {data:{session}}=await db.auth.getSession();

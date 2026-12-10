@@ -47,7 +47,7 @@ export default function ToastProvider({children}:{children:ReactNode}){
  const [unread,setUnread]=useState(0),[connected,setConnected]=useState(false),[confirmRequest,setConfirmRequest]=useState<ConfirmRequest|null>(null);
  const lastPoll=useRef(0),retryAfter=useRef(0);
  const seen=useRef(new Set<string>()),initialized=useRef(false),polling=useRef(false);
- const timers=useRef(new Map<string,ReturnType<typeof setTimeout>>()),confirmRef=useRef<ConfirmRequest|null>(null),dialog=useRef<HTMLDialogElement>(null);
+ const timers=useRef(new Map<string,number>()),confirmRef=useRef<ConfirmRequest|null>(null),dialog=useRef<HTMLDialogElement>(null);
  const push=useCallback((kind:Kind,title:string,message:string,href?:string,id?:string)=>{
   const toastId=id||'local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
   setToasts(current=>[...current.slice(-3),{id:toastId,kind,title,message,href}]);

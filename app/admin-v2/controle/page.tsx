@@ -100,7 +100,7 @@ export default function ControlePage() {
       <PaginatedList items={data.audit}>{(rows) => <table className="v2-table">
         <thead><tr><th>Action</th><th>Acteur</th><th>Date</th></tr></thead>
         <tbody>{rows.map((entry) => <tr key={entry.id}>
-          <td data-label="Action">{entry.action}</td><td data-label="Acteur">{entry.actor_email ?? 'Automatisation'}</td>
+          <td data-label="Action">{entry.action}</td><td data-label="Acteur">{entry.actor_name ?? 'Automatisation'}</td>
           <td data-label="Date">{entry.created_at ?? '—'}</td>
         </tr>)}</tbody>
       </table>}</PaginatedList>

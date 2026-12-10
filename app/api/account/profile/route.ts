@@ -11,7 +11,7 @@ export const PATCH=handleRoute(async(req:NextRequest)=>{
  if(req.headers.get('origin')!==req.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  const profile=await getProfile();
  if(!profile)throw new ApiError('Reconnectez-vous.',401,'UNAUTHORIZED');
- rateLimit(req,{prefix:'self-profile',subject:profile.id,limit:20,windowMs:600000});
+ rateLimit(req,{prefix:'self-profile',identity:profile.id,limit:20,windowMs:600000});
  const length=Number(req.headers.get('content-length')??0);
  if(length>3_400_000)throw new ApiError('Image trop volumineuse (3 Mo maximum).',413);
  const form=await req.formData().catch(()=>null);
