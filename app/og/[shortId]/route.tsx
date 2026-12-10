@@ -6,6 +6,7 @@ import { getArticleByShortId } from '../../../lib/db/repository';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+const cacheHeaders={'Cache-Control':'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800'};
 const size = { width: 1200, height: 630 };
 
 type Props = { params: Promise<{shortId: string}> };
@@ -25,17 +26,22 @@ async function getCoverImage(url: string): Promise<string | undefined> {
     if (!response.ok) return;
     const type = response.headers.get('content-type') || '';
     if (!/^image\/(jpeg|png|webp|avif)/i.test(type)) return;
+    const declared=Number(response.headers.get('content-length')||0);if(declared>4_500_000){await response.body?.cancel();return;}
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > 4_500_000) return;
-    return `data:${type.split(';')[0]};base64,${Buffer.from(bytes).toString('base64')}`;
+    const small=await sharp(bytes,{limitInputPixels:20000000}).rotate().resize(1200,630,{fit:'cover'}).jpeg({quality:76}).toBuffer();
+    return 'data:image/jpeg;base64,'+small.toString('base64');
   } catch {
     return;
   }
 }
 
-export async function GET(_request: Request, { params }: Props) {
+export async function GET(request: Request, { params }: Props) {
+ try{
   const { shortId } = await params;
+  if(!/^[A-Za-z0-9_-]{1,120}$/.test(shortId))return new Response(null,{status:404});
   const { item } = await getArticleByShortId(shortId);
+  if(!item)return new Response(null,{status:404,headers:{'Cache-Control':'public, s-maxage=60'}});
   const photo = item?.image ? await getCoverImage(item.image) : undefined;
   const logo = 'data:image/png;base64,' + (await sharp(Buffer.from(officialLogoBase64,'base64')).resize(96,96,{fit:'contain',background:'#ffffff'}).png().toBuffer()).toString('base64');
   const headline = (item?.title ?? 'L’actualité du Gabon et de l’Afrique').trim();
@@ -43,7 +49,7 @@ export async function GET(_request: Request, { params }: Props) {
     .replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
   const category = (item?.category || 'Actualité').toLocaleUpperCase('fr-FR');
 
-  return new ImageResponse(
+  const image=new ImageResponse(
     <div style={{
       width: '100%', height: '100%', display: 'flex', position: 'relative',
       backgroundColor: '#071d3a', color: '#fff', fontFamily: 'Arial, sans-serif',
@@ -89,6 +95,9 @@ export async function GET(_request: Request, { params }: Props) {
         display:'flex',
       }} />
     </div>,
-    { ...size, headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } },
+    { ...size, headers: cacheHeaders },
   );
+  const bytes=await image.arrayBuffer();
+  return new Response(bytes,{headers:{...cacheHeaders,'Content-Type':'image/png'}});
+ }catch{return new Response(null,{status:302,headers:{Location:new URL('/brand/social-v4.png',request.url).toString(),'Cache-Control':'public, s-maxage=300'}});}
 }
