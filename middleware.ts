@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 const RATE_LIMIT_WINDOW = 60_000;
 const MAX_BUCKETS=12000;
 let lastSweep=0;
-const CACHEABLE_PUBLIC_APIS=new Set(['/api/public/fil-actu','/api/articles','/api/news-24-7']);
+const CACHEABLE_PUBLIC_APIS=new Set(['/api/public/fil-actu','/api/articles','/api/news-24-7','/api/public/alerts']);
 
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 
@@ -101,6 +101,8 @@ export async function middleware(request: NextRequest) {
   }
 
   const path=request.nextUrl.pathname;
+  // Reject only obvious bulk scanners, not legitimate search engines or social previews.
+  if(/^(?:\/wp-(?:admin|login\.php|content)|\/xmlrpc\.php|\/phpmyadmin|\/\.aws|\/\.ssh|\/vendor\/phpunit)(?:\/|$)/i.test(path))return new NextResponse('Not found',{status:404});
   const method=request.method.toUpperCase();
   const read=method==='GET'||method==='HEAD';
   const publicCache=read&&CACHEABLE_PUBLIC_APIS.has(path);
