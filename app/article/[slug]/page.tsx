@@ -6,7 +6,7 @@ import ArticleView from '../../../components/article/ArticleView';
 import {getV2ArticleReadCount} from '../../../lib/db/v2-public';
 import {relatedBySeo} from '../../../lib/articles/related';
 
-export const revalidate = 60;
+export const revalidate = 120;
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -35,7 +35,7 @@ export default async function ArticlePage({ params }: Params) {
   const {item}=await getArticleBySlug(slug);
   if (!item) notFound();
   if (item.shortId) permanentRedirect(`/a/${item.shortId}`);
-  const [{items},siteUrl,initialReadCount]=await Promise.all([listArticles({category:item.category,pageSize:24}).catch(()=>({items:[]})),getSiteUrl(),item.reads??(item.articleId?getV2ArticleReadCount(item.articleId).catch(()=>0):0)]);
+  const [{items},siteUrl,initialReadCount]=await Promise.all([listArticles({category:item.category,pageSize:24,countTotal:false}).catch(()=>({items:[]})),getSiteUrl(),item.reads??(item.articleId?getV2ArticleReadCount(item.articleId).catch(()=>0):0)]);
   const related=relatedBySeo(item,items,4);
   return (
     <ArticleView
