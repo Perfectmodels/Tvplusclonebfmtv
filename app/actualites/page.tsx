@@ -5,7 +5,7 @@ import StoryCard from '../../components/StoryCard';
 import ArticlePagination from '../../components/ArticlePagination';
 import {listArticles} from '../../lib/db/repository';
 
-export const revalidate = 60;
+export const revalidate = 180;
 const PAGE_SIZE=10;
 
 function normalizePage(raw?: string) {
