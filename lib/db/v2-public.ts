@@ -144,10 +144,10 @@ function mapFull(a: V2Article, index: Awaited<ReturnType<typeof lookups>>): Publ
 }
 
 async function fetchV2Articles({
-  category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12,
-}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number} = {}) {
+  category, country, province, excludeSlugs = [], videoOnly = false, search, page = 1, pageSize = 12, countTotal = true,
+}: {category?: string; country?: string; province?: string; excludeSlugs?: string[]; videoOnly?: boolean; search?: string; page?: number; pageSize?: number; countTotal?: boolean} = {}) {
   const db = client();
-  let q = db.from('articles').select(SELECT_ARTICLE_LIST, { count: 'exact' }).eq('status', 'published').lte('published_at',new Date().toISOString());
+  let q = db.from('articles').select(SELECT_ARTICLE_LIST, countTotal ? { count: 'exact' } : {}).eq('status', 'published').lte('published_at',new Date().toISOString());
   if(country&&/^[A-Z]{2}$/.test(country)) q=q.or('country_code.eq.'+country+',source_country_codes.cs.{'+country+'}');
   if(province) q=q.eq('province_slug',province);
   for(const slug of excludeSlugs)q=q.neq('slug',slug);
@@ -171,10 +171,10 @@ async function fetchV2Articles({
 }
 
 type ArticleOptions=NonNullable<Parameters<typeof fetchV2Articles>[0]>;
-const cachedArticleList=unstable_cache(fetchV2Articles,['v2-public-article-list-v3'],{revalidate:60,tags:['public-articles','public-categories','public-article-visibility']});
+const cachedArticleList=unstable_cache(fetchV2Articles,['v2-public-article-list-v4'],{revalidate:180,tags:['public-articles','public-categories','public-article-visibility']});
 export async function listV2Articles(options:ArticleOptions={}){
  const integer=(value:number|undefined,fallback:number,max:number)=>Number.isFinite(value)?Math.max(1,Math.min(max,Math.floor(value!))):fallback;
- const normalized:ArticleOptions={page:integer(options.page,1,10000),pageSize:integer(options.pageSize,12,120),category:options.category?categorySlug(options.category).slice(0,80):undefined,country:options.country&&/^[A-Za-z]{2}$/.test(options.country)?options.country.toUpperCase():undefined,province:options.province?.slice(0,100),videoOnly:!!options.videoOnly,excludeSlugs:[...new Set(options.excludeSlugs??[])].filter(s=>/^[a-zA-Z0-9_-]{1,120}$/.test(s)).slice(0,2).sort(),search:options.search?.trim().slice(0,120)};
+ const normalized:ArticleOptions={page:integer(options.page,1,10000),pageSize:integer(options.pageSize,12,120),countTotal:options.countTotal!==false,category:options.category?categorySlug(options.category).slice(0,80):undefined,country:options.country&&/^[A-Za-z]{2}$/.test(options.country)?options.country.toUpperCase():undefined,province:options.province?.slice(0,100),videoOnly:!!options.videoOnly,excludeSlugs:[...new Set(options.excludeSlugs??[])].filter(s=>/^[a-zA-Z0-9_-]{1,120}$/.test(s)).slice(0,2).sort(),search:options.search?.trim().slice(0,120)};
  // Avoid unbounded cache cardinality for arbitrary searches and exclusions.
  const categoryKnown=!normalized.category||(await categoryIndex()).some(c=>c.slug===normalized.category);
  const cacheable=categoryKnown&&!normalized.search&&!normalized.excludeSlugs?.length&&!normalized.province&&normalized.page!<=100;
@@ -195,7 +195,7 @@ async function readPublicVersion(kind:'slug'|'code',key:string):Promise<{id:stri
   return null;
 }
 
-const publicDetail=cache(async(kind:'slug'|'code',key:string)=>{
+const cachedPublicDetail=unstable_cache(async(kind:'slug'|'code',key:string)=>{
   const empty={item:null as PublicArticle|null,source:'supabase' as const};
   const v=await readPublicVersion(kind,key);
   if(!v)return empty;
@@ -206,7 +206,8 @@ const publicDetail=cache(async(kind:'slug'|'code',key:string)=>{
    return {item:mapFull(article,index),source:'supabase' as const};
   };
   return await load(v);
-});
+},['v2-public-article-detail-v1'],{revalidate:120,tags:['public-article-visibility','public-categories']});
+const publicDetail=cache(cachedPublicDetail);
 
 export async function getV2ArticleBySlug(slug:string){return publicDetail('slug',slug);}
 export async function getV2ArticleByShortCode(code:string){return /^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const});}
@@ -301,7 +302,7 @@ export async function getV2Schedule() {
 }
 
 export async function searchV2(query: string) {
-  const { items } = await listV2Articles({ search: query, pageSize: 40 });
+  const { items } = await listV2Articles({ search: query, pageSize: 40, countTotal:false });
   return { items: items.map((s) => ({
     title: s.title, category: s.category, description: s.summary,
     href: s.shortId ? '/a/' + s.shortId : '/article/' + s.slug, type: 'Article',
