@@ -15,15 +15,16 @@ type ContextValue={
  confirm:(message:string,options?:ConfirmOptions)=>Promise<boolean>;
  notifications:ServerNotice[];unread:number;connected:boolean;
  markRead:(ids?:string[])=>Promise<void>;
+ refresh:()=>void;
 };
 const Context=createContext<ContextValue|null>(null);
 export function useToast(){const value=useContext(Context);if(!value)throw new Error('useToast doit être utilisé dans ToastProvider.');return value;}
 function formatDate(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('fr-FR',{timeZone:'Africa/Libreville',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 export function NotificationBell(){
- const {notifications,unread,connected,markRead}=useToast();
+ const {notifications,unread,connected,markRead,refresh}=useToast();
  const [open,setOpen]=useState(false);
  return <div className={styles.bellWrap}>
-  <button type="button" className={styles.bellButton} aria-label={'Notifications'+(unread?' : '+unread+' non lue(s)':'')} aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+  <button type="button" className={styles.bellButton} aria-label={'Notifications'+(unread?' : '+unread+' non lue(s)':'')} aria-expanded={open} onClick={()=>{if(!open)refresh();setOpen(v=>!v)}}>
    <Bell size={19}/>{unread>0&&<span className={styles.badge}>{unread>99?'99+':unread}</span>}
   </button>
   {open&&<section className={styles.panel} role="dialog" aria-label="Centre de notifications">
@@ -44,6 +45,7 @@ export function NotificationBell(){
 export default function ToastProvider({children}:{children:ReactNode}){
  const [toasts,setToasts]=useState<Toast[]>([]),[notifications,setNotifications]=useState<ServerNotice[]>([]);
  const [unread,setUnread]=useState(0),[connected,setConnected]=useState(false),[confirmRequest,setConfirmRequest]=useState<ConfirmRequest|null>(null);
+ const lastPoll=useRef(0),retryAfter=useRef(0);
  const seen=useRef(new Set<string>()),initialized=useRef(false),polling=useRef(false);
  const timers=useRef(new Map<string,ReturnType<typeof setTimeout>>()),confirmRef=useRef<ConfirmRequest|null>(null),dialog=useRef<HTMLDialogElement>(null);
  const push=useCallback((kind:Kind,title:string,message:string,href?:string,id?:string)=>{
@@ -53,8 +55,8 @@ export default function ToastProvider({children}:{children:ReactNode}){
   timers.current.set(toastId,timer);
  },[]);
  const poll=useCallback(async(announce=true)=>{
-  if(polling.current||document.visibilityState==='hidden')return;
-  polling.current=true;
+  if(polling.current||document.visibilityState==='hidden'||(announce&&Date.now()<Math.max(lastPoll.current+10000,retryAfter.current)))return;
+  polling.current=true;lastPoll.current=Date.now();
   try{
    const response=await fetch('/api/admin-v2/notifications',{cache:'no-store',credentials:'same-origin'});
    if(!response.ok)throw new Error('Notification service unavailable');
@@ -65,8 +67,8 @@ export default function ToastProvider({children}:{children:ReactNode}){
     fresh.slice().reverse().forEach(item=>{seen.current.add(item.id);push(item.kind,item.title,item.message,item.href,item.id);});
    }
    items.forEach(item=>seen.current.add(item.id));
-   setNotifications(items);setUnread(Number(body?.data?.unread)||0);setConnected(true);
-  }catch{setConnected(false);}
+   setNotifications(items);setUnread(Number(body?.data?.unread)||0);setConnected(true);retryAfter.current=0;
+  }catch{setConnected(false);retryAfter.current=Date.now()+120000;}
   finally{polling.current=false;}
  },[push]);
  const markRead=useCallback(async(ids?:string[])=>{
@@ -89,7 +91,7 @@ export default function ToastProvider({children}:{children:ReactNode}){
  },[]);
  useEffect(()=>{
   void poll(false);
-  const interval=window.setInterval(()=>void poll(true),5000);
+  const interval=window.setInterval(()=>void poll(true),60000);
   const onVisibility=()=>{if(document.visibilityState==='visible')void poll(true);};
   document.addEventListener('visibilitychange',onVisibility);
   return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',onVisibility);timers.current.forEach(timer=>window.clearTimeout(timer));timers.current.clear();confirmRef.current?.resolve(false);confirmRef.current=null;};
@@ -100,7 +102,7 @@ export default function ToastProvider({children}:{children:ReactNode}){
   error:(message)=>push('error','Action non effectuée',message),
   info:(message)=>push('info','Information',message),
   warning:(message)=>push('warning','Attention',message),
-  confirm,notifications,unread,connected,markRead,
+  refresh:()=>void poll(true),confirm,notifications,unread,connected,markRead,
  }),[push,confirm,notifications,unread,connected,markRead]);
  return <Context.Provider value={value}>
   {children}
