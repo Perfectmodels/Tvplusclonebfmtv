@@ -20,7 +20,7 @@ const MAX_ROTATING = 6;
 const TIMEOUT_MS = 3500;
 const MAX_ITEMS_PER_SOURCE = 15;
 const MAX_OUTPUT = 120;
-const CACHE_SECONDS = 180;
+const CACHE_SECONDS = 600;
 
 function selectSources(): Source[] {
   // Les sources nationales prioritaires sont toujours interrogées.
@@ -62,8 +62,8 @@ async function collectSources(): Promise<FeedItem[]> {
   const fetched: NormalizedItem[][] = Array.from({ length: sources.length }, () => []);
   let cursor = 0;
 
-  // Concurrence bornée : 9 téléchargements au maximum, indépendamment du trafic.
-  await Promise.all(Array.from({ length: Math.min(9, sources.length) }, async () => {
+  // Concurrence bornée : 5 téléchargements au maximum, indépendamment du trafic.
+  await Promise.all(Array.from({ length: Math.min(5, sources.length) }, async () => {
     while (cursor < sources.length) {
       const index = cursor++;
       fetched[index] = await readSource(sources[index]);
