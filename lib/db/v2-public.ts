@@ -195,19 +195,18 @@ async function readPublicVersion(kind:'slug'|'code',key:string):Promise<{id:stri
   return null;
 }
 
-const cachedPublicDetail=unstable_cache(async(kind:'slug'|'code',key:string)=>{
+const publicDetail=cache(async(kind:'slug'|'code',key:string)=>{
   const empty={item:null as PublicArticle|null,source:'supabase' as const};
   const v=await readPublicVersion(kind,key);
   if(!v)return empty;
-  const load=async(version:{id:string;updated_at:string;published_at:string})=>{
+  const load=unstable_cache(async(version:{id:string;updated_at:string;published_at:string})=>{
    const {data,error}=await client().from('articles').select(SELECT_ARTICLE_DETAIL).eq('id',version.id).eq('updated_at',version.updated_at).eq('status','published').lte('published_at',new Date().toISOString()).maybeSingle();
    if(error)throw Error(error.message);if(!data)return empty;
    const article=data as V2Article;const index=await lookups([article.cover_media_id]);
    return {item:mapFull(article,index),source:'supabase' as const};
-  };
+  },['v2-public-article-content-v1'],{revalidate:600,tags:['public-article-visibility','public-categories']});
   return await load(v);
-},['v2-public-article-detail-v1'],{revalidate:120,tags:['public-article-visibility','public-categories']});
-const publicDetail=cache(cachedPublicDetail);
+});
 
 export async function getV2ArticleBySlug(slug:string){return publicDetail('slug',slug);}
 export async function getV2ArticleByShortCode(code:string){return /^[A-Za-z0-9_-]{1,120}$/.test(code)?publicDetail('code',code):Promise.resolve({item:null as PublicArticle|null,source:'supabase' as const});}
