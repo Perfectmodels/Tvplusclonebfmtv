@@ -25,13 +25,13 @@ export default function ArticleReadCounter({shortCode,initial}:{shortCode?:strin
     };
     // One POST per actual entry, including reloads, not per render or prefetch.
     // StrictMode replays subscribe to the original response instead of posting again.
-    if(sent.current?.code!==shortCode)sent.current={code:shortCode,promise:recordView(shortCode)};
-    display(sent.current.promise);
+    const recordVisible=()=>{if(document.visibilityState!=='visible')return;if(sent.current?.code!==shortCode)sent.current={code:shortCode,promise:recordView(shortCode)};display(sent.current.promise);};
+    recordVisible();document.addEventListener('visibilitychange',recordVisible);
     const restored=(event:PageTransitionEvent)=>{
-      if(event.persisted){sent.current={code:shortCode,promise:recordView(shortCode)};display(sent.current.promise);}
+      if(event.persisted){sent.current=null;recordVisible();}
     };
     window.addEventListener('pageshow',restored);
-    return()=>{mounted=false;window.removeEventListener('pageshow',restored);};
+    return()=>{mounted=false;window.removeEventListener('pageshow',restored);document.removeEventListener('visibilitychange',recordVisible);};
   },[shortCode]);
   return <span className="article-read-counter" aria-label={reads.toLocaleString('fr-FR')+' vues enregistrées'}>
     <Eye size={16} aria-hidden="true"/> {reads.toLocaleString('fr-FR')} vue{reads!==1?'s':''}
