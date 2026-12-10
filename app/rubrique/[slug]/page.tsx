@@ -8,7 +8,7 @@ import ArticlePagination from '../../../components/ArticlePagination';
 import {categories as staticCategories} from '../../../lib/data';
 import {categorySlug} from '../../../lib/categories';
 import {getCategories,listArticles} from '../../../lib/db/repository';
-export const revalidate=60;
+export const revalidate=180;
 const PAGE_SIZE=12;
 export async function generateMetadata({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{page?:string}>}):Promise<Metadata>{
  const slug=categorySlug((await params).slug);
