@@ -6,7 +6,7 @@ import {relatedBySeo} from '../../../lib/articles/related';
 import { getArticleByShortId, listArticles } from '../../../lib/db/repository';
 import { getSiteUrl } from '../../../lib/articles/site-url';
 
-export const revalidate = 60;
+export const revalidate = 120;
 
 type Params = { params: Promise<{ shortId: string }> };
 
@@ -14,7 +14,7 @@ export async function generateStaticParams() {
   // Le catalogue MySQL peut être indisponible pendant le build (variable d'environnement
   // absente ou API LWS non joignable). Avec `revalidate`, Next génère les pages à la demande.
   try {
-    const { items } = await listArticles({ pageSize: 48 });
+    const { items } = await listArticles({ pageSize: 12, countTotal:false });
     return items.filter((item) => item.shortId).map((item) => ({ shortId: item.shortId! }));
   } catch {
     return [];
@@ -65,7 +65,7 @@ export default async function ShortArticlePage({ params }: Params) {
   const { shortId } = await params;
   const {item}=await getArticleByShortId(shortId);
   if(!item)notFound();
-  const [{items},siteUrl,initialReadCount]=await Promise.all([listArticles({category:item.category,pageSize:24}).catch(()=>({items:[]})),getSiteUrl(),item.reads??(item.articleId?getV2ArticleReadCount(item.articleId).catch(()=>0):0)]);
+  const [{items},siteUrl,initialReadCount]=await Promise.all([listArticles({category:item.category,pageSize:24,countTotal:false}).catch(()=>({items:[]})),getSiteUrl(),item.reads??(item.articleId?getV2ArticleReadCount(item.articleId).catch(()=>0):0)]);
   const related=relatedBySeo(item,items,4);
   return <ArticleView story={item} related={related} initialReadCount={initialReadCount} shortUrl={`${siteUrl}/a/${shortId}`} />;
 }
