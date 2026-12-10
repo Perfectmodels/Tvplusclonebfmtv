@@ -29,10 +29,10 @@ async function HomeWireTicker(){
  return <NewsTicker items={wire.items.map(({id,time,title})=>({id,time,title}))} variant="rail" limit={20}/>;
 }
 
-export const revalidate=60;
+export const revalidate=180;
 export async function generateMetadata():Promise<Metadata>{return {alternates:{canonical:await getSiteUrl(),types:{'application/rss+xml':'/rss.xml'}}};}
 export default async function Home(){
- const articlePromise=listArticles({pageSize:80});
+ const articlePromise=listArticles({pageSize:80,countTotal:false});
  const [result,cats,ads,media,programs,layout,redLine]=await Promise.all([
   articlePromise,
   getCategories().catch(()=>({data:[]})),getHomepageAds(),homeMediaCatalog(),getPrograms().catch(()=>({data:[]})),readHomeConfig(),listRedLine(8).catch(()=>({items:[],total:0}))
