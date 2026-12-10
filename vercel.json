@@ -15,7 +15,8 @@
       "fix/sprout-replay-uploads": false,
       "fix/external-live-player": false,
       "fix/editorial-watch-remix": false,
-      "fix/public-news-companion": false
+      "fix/public-news-companion": false,
+      "fix/vercel-quota-performance-20261210": false
     }
   },
   "regions": [
