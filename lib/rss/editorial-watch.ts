@@ -65,4 +65,4 @@ async function collect(region: WatchRegion): Promise<WatchItem[]> {
   return [...unique.values()].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')).slice(0, 250);
 }
 
-export const getEditorialWatch = unstable_cache(collect, ['editorial-watch-v2'], { revalidate: 600, tags:['editorial-watch'] });
+export const getEditorialWatch = unstable_cache(collect, ['editorial-watch-v2'], { revalidate: 1800, tags:['editorial-watch'] });
