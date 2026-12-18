@@ -25,11 +25,22 @@ export async function POST(request:NextRequest){
     }catch{return NextResponse.json({error:'Compteur indisponible'},{status:503,headers:{'Cache-Control':'no-store'}});}
   }
   try{
-    const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;
-    if(!url||!key)throw Error('Missing Supabase server configuration');
-    const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(6000),cache:'no-store'})}});
-    const {data,error}=await db.rpc('record_article_view_v2',{p_short_code:shortCode});
-    if(error)throw error;
+    const url=process.env.SUPABASE_URL?.trim();
+    const keys=[...new Set([process.env.SUPABASE_SECRET_KEY,process.env.SUPABASE_SERVICE_ROLE_KEY]
+      .map(key=>key?.trim()).filter((key):key is string=>!!key&&!key.startsWith('sb_publishable_')))];
+    if(!url||!keys.length)throw Error('Missing Supabase server configuration');
+    const record=(key:string)=>{
+      const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(6000),cache:'no-store'})}});
+      return db.rpc('record_article_view_v2',{p_short_code:shortCode});
+    };
+    let result=await record(keys[0]);
+    // Only an authentication rejection guarantees the write never ran.
+    if(result.status===401&&keys[1])result=await record(keys[1]);
+    if(result.error){
+      console.error('[article-reads] RPC failed',{status:result.status});
+      throw result.error;
+    }
+    const data=result.data;
     if(data===null)return NextResponse.json({error:'Article introuvable'},{status:404,headers:{'Cache-Control':'no-store'}});
     const reads=Number(data);
     if(!Number.isSafeInteger(reads)||reads<1)throw Error('Invalid counter response');
