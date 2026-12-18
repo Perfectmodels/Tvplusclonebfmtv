@@ -43,7 +43,9 @@ async function increment(path: string, limit: number, message: string, signal: A
     if (used >= limit) throw new ApiError(message, 429, 'RATE_LIMITED');
     try {
       await put(path, '1'.repeat(used + 1), {
-        access: 'public',
+        // Le store Vercel Blob de TV+ est privé : les compteurs HMAC ne doivent
+        // jamais être exposés publiquement. `head(path)` fonctionne en privé.
+        access: 'private',
         addRandomSuffix: false,
         contentType: 'text/plain',
         ttlDays: 2,

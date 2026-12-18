@@ -9,6 +9,7 @@ import { getEpisodes, getPrograms, listArticles } from '../../lib/db/repository'
 import { listRedLine } from '../../lib/media/red-line';
 import {replayPath} from '../../lib/video/replay-urls';
 import { articlePath } from '../../lib/articles/urls';
+import {AvPageHeader} from '../../components/AvCatalog';
 import './videos-hub.css';
 
 export const revalidate = 120;
@@ -38,10 +39,7 @@ export default async function VideosPage(){
  const featured=reports[0];
  return <main className="shell listing-page av-public tv-video-hub">
   <Breadcrumb items={[{label:'Accueil',href:'/'},{label:'Vidéos'}]}/>
-  <header className="tv-video-header">
-   <div><span className="tv-video-eyebrow">TV+ AFRIQUE</span><h1>Vidéos</h1><p>Retrouvez les reportages, émissions et formats audiovisuels de la rédaction.</p></div>
-   <Link href="/direct" prefetch={false} className="tv-video-direct"><Radio size={19} aria-hidden="true"/> Accéder au direct <ArrowRight size={16} aria-hidden="true"/></Link>
-  </header>
+  <AvPageHeader current="/videos" title="Vidéos" description="Tous les formats audiovisuels de TV+ Afrique : reportages, replays, réels, articles vidéo, Ligne Rouge et podcasts."/>
   <nav className="tv-video-nav" aria-label="Explorer les formats">{sections.map(([href,label])=><a key={href} href={href}>{label}</a>)}</nav>
   <section className="tv-video-feature" id="reportages" aria-labelledby="tv-video-feature-title">
    <header className="tv-video-section-head"><h2 id="tv-video-feature-title">À la une en vidéo</h2><Link href="/videos/reportages" prefetch={false}>Tous les reportages <ArrowRight size={16}/></Link></header>
