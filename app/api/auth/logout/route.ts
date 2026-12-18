@@ -1,3 +1,4 @@
+import {validAuthOrigin} from '../../../../lib/auth/origin';
 import {NextRequest} from 'next/server';
 import {handleRoute,ok,ApiError} from '../../../../lib/api/response';
 import {clearSession} from '../../../../lib/auth/session';
@@ -5,8 +6,7 @@ import {createAuthClient} from '../../../../lib/auth/server';
 import {cookies} from 'next/headers';
 export const dynamic='force-dynamic';
 export const POST=handleRoute(async(req:NextRequest)=>{
- const origin=req.headers.get('origin');
- if(origin&&origin!==req.nextUrl.origin)throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
+ if(!validAuthOrigin(req))throw new ApiError('Origine refusée.',403,'UNAUTHORIZED');
  const store=await cookies();
  const names=store.getAll().map(c=>c.name).filter(n=>/^sb-[a-z0-9]+-auth-token(?:\.\d+|-code-verifier)?$/i.test(n));
  let revoked=true;
