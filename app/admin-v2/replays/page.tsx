@@ -2,6 +2,7 @@
 
 import SproutVideoPicker from '../../../components/admin/SproutVideoPicker';
 import PaginatedList from '../../../components/admin/PaginatedList';
+import ReplayStats from '../../../components/admin/ReplayStats';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {replayPath} from '../../../lib/video/replay-urls';
@@ -77,7 +78,8 @@ export default function ReplaysV2(){
     {loading?<p>Chargement…</p>:!filtered.length?<p className="v2-note">Aucun replay ne correspond aux filtres.</p>:<div className="v2-regie-channels">
      <PaginatedList key={showFilter + filter + query} items={filtered} pageSize={6}>{(entries) => entries.map(item => <div className="v2-regie-channel" key={item.id}><div>
       <strong>{item.title}</strong><span>{shows.find(s=>s.id===item.show_id)?.title||'Émission'} · {item.platform||parseVideoUrl(item.source_url)?.platform||'Sans vidéo'} · {item.status==='published'?'En ligne':item.publish_at?'Programmé le '+display(item.publish_at):'Brouillon'}</span>
-      {item.source_url&&<a href={item.source_url} target="_blank" rel="noopener noreferrer">Voir la vidéo source <ExternalLink size={13}/></a>}</div>
+      {item.source_url&&<a href={item.source_url} target="_blank" rel="noopener noreferrer">Voir la vidéo source <ExternalLink size={13}/></a>}
+      {item.status==='published'&&<ReplayStats episodeId={item.id}/>}</div>
       <div className="v2-actions">{item.status==='published'&&!item.is_paid&&item.short_code&&<button type="button" className="admin-btn admin-btn-ghost" onClick={async()=>{try{await navigator.clipboard.writeText('https://www.tvplusafrique.com'+replayPath(item));setMessage('Lien court copié.');}catch{setError('Impossible de copier le lien.');}}}><Copy size={15}/> Copier le lien</button>}<button type="button" className="admin-btn admin-btn-ghost" onClick={()=>edit(item)}>Modifier</button>
        <button type="button" className="admin-btn admin-btn-ghost" disabled={busy} onClick={()=>void remove(item.id)} aria-label={'Supprimer '+item.title}><Trash2 size={16}/></button></div>
      </div>)}</PaginatedList></div>}

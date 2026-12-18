@@ -5,7 +5,7 @@ type Gtag=(...args:unknown[])=>void;
 type AnalyticsWindow=Window & {gtag?:Gtag;dataLayer?:unknown[];tvplusGaReady?:boolean;tvplusGaAllowed?:boolean};
 const measurement=process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID??'';
 const choiceKey='tvplus-analytics-choice-v1';
-const safePath=(path:string)=>/^\/(?:$|a\/[A-Za-z0-9_-]+$|article(?:s)?\/[a-z0-9-]+$|rubrique\/[a-z0-9-]+$|pays\/[a-z0-9-]+$|(?:actualites|replays|reels|videos|podcasts|programme-tv|rubriques|ligne-rouge|articles-video)(?:\/[a-z0-9-]+)?$)/i.test(path);
+const safePath=(path:string)=>/^\/(?:$|a\/[A-Za-z0-9_-]+$|r\/[0-9a-f]{8}$|article(?:s)?\/[a-z0-9-]+$|rubrique\/[a-z0-9-]+$|pays\/[a-z0-9-]+$|(?:actualites|replays|reels|videos|podcasts|programme-tv|rubriques|ligne-rouge|articles-video)(?:\/[a-z0-9-]+)?$)/i.test(path);
 export function audienceEvent(name:string,params:Record<string,string|number>={}){
  if(typeof window==='undefined')return;
  const w=window as AnalyticsWindow;

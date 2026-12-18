@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import {unstable_cache} from 'next/cache';
 import { ApiError } from '../api/response';
 import { videoEmbedUrl } from './providers';
 import type {
@@ -225,3 +226,12 @@ export async function createSproutUploadToken(kind?: 'replay'|'reel'|'reportage'
       : null,
   };
 }
+
+const countsSchema=z.object({play_count:z.number().int().nonnegative(),impression_count:z.number().int().nonnegative(),unique_play_count:z.number().int().nonnegative(),unique_impression_count:z.number().int().nonnegative()});
+export const getSproutReplayCounts=unstable_cache(async (videoId:string)=>{
+ if(!/^[a-f0-9]{6,64}$/i.test(videoId))throw new ApiError('Identifiant de vidéo invalide.',400);
+ const raw=await request('/stats/counts/'+encodeURIComponent(videoId));
+ const parsed=countsSchema.safeParse(raw);if(!parsed.success)throw unavailable();
+ const c=parsed.data;
+ return {plays:c.play_count,impressions:c.impression_count,uniquePlays:c.unique_play_count,uniqueImpressions:c.unique_impression_count,playRate:c.impression_count?Math.round(1000*c.play_count/c.impression_count)/10:null};
+},['tvplus-sprout-replay-counts-v1'],{revalidate:300});

@@ -5,6 +5,7 @@ import {getEpisodeByShortCode,getPrograms,getEpisodes,type PublicEpisode} from '
 import {getSiteUrl} from '../../../lib/articles/site-url';
 import {replayPath} from '../../../lib/video/replay-urls';
 import ReplayShare from '../../../components/video/ReplayShare';
+import ReplayLike from '../../../components/video/ReplayLike';
 import {videoSeo} from '../../../lib/seo/video';
 import ReplayEmbed from '../../../components/video/ReplayEmbed';
 import ReplayWatchLayout from '../../../components/video/ReplayWatchLayout';
@@ -65,6 +66,7 @@ export default async function ReplayPage({params}:Props){
       <div className="replay-watch-episode-label"><span className="replay-watch-pill">REPLAY</span>{program&&<Link href={showHref} prefetch={false}>{program.name}</Link>}</div>
       <h1 id="replay-title">{episode.title}</h1>
       <div className="replay-watch-meta">{date&&<span><CalendarDays size={16}/><time dateTime={episode.publishedAt}>{date}</time></span>}{episode.duration&&<span><Clock size={16}/>{episode.duration}</span>}</div>
+      <ReplayLike episodeId={episode.id}/>
       <ReplayShare url={base+replayPath(episode)} title={episode.title}/>
       {description&&description.toLowerCase()!==episode.title.trim().toLowerCase()&&<div className="replay-watch-description"><h2>À propos de cet épisode</h2><p>{description}</p></div>}
       {program&&<Link href={showHref} prefetch={false} className="replay-watch-program">{program.image?<img src={program.image} alt="" loading="lazy"/>:<span className="replay-watch-program-fallback"><Film size={28}/></span>}<div><span className="replay-watch-eyebrow">VOTRE ÉMISSION</span><strong>{program.name}</strong><span>Retrouvez tous les épisodes</span></div><ArrowRight size={20}/></Link>}

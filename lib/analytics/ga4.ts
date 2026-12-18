@@ -45,3 +45,26 @@ async function collect(period:Period){
  return {visitors:number(row),visits:sessions,views:number(row,2),avgEngagement:sessions?number(row,3)/sessions:0,engagementRate:number(row,4),realtime:live?number(live.rows?.[0]):null,daily:(daily.rows??[]).map(r=>({day:r.dimensionValues?.[0]?.value??'',visitors:number(r),views:number(r,1)})),sources:pairs(sources),pages:pairs(pages),countries:pairs(countries),cities:pairs(cities),devices:pairs(devices),events:pairs(events),updated:new Date().toISOString()};
 }
 export const getGa4Report=unstable_cache(collect,['tvplus-ga4-audience-v1'],{revalidate:60});
+
+type ReplayAudience={pageViews:number;visitors:number;shareActions:number};
+async function collectReplayAudience():Promise<Record<string,ReplayAudience>|null>{
+ const c=credentials();if(!c||!/^G-[A-Z0-9]+$/.test(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID??''))return null;
+ const access=await token(c);
+ const startDate='29daysAgo',dates=[{startDate,endDate:'today'}];
+ const filter={filter:{fieldName:'pagePath',stringFilter:{matchType:'FULL_REGEXP',value:'^/r/[0-9a-f]{8}/?$'}}};
+ const request=async(metrics:string[],dimensions:string[],dimensionFilter:object):Promise<Report>=>{
+  const response=await fetch('https://analyticsdata.googleapis.com/v1beta/properties/'+c.property+':runReport',{method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({dateRanges:dates,metrics:metrics.map(name=>({name})),dimensions:dimensions.map(name=>({name})),dimensionFilter,limit:10000}),cache:'no-store',signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error('Audience replay indisponible');return response.json();
+ };
+ const [views,shares]=await Promise.all([
+  request(['screenPageViews','activeUsers'],['pagePath'],filter),
+  request(['eventCount'],['pagePath'],{andGroup:{expressions:[filter,{filter:{fieldName:'eventName',stringFilter:{matchType:'EXACT',value:'tvplus_replay_share'}}}]}})
+ ]);
+ const stats:Record<string,ReplayAudience>={};
+ const value=(r:Row,i:number)=>Math.max(0,Number(r.metricValues?.[i]?.value??0)||0);
+ const code=(r:Row)=>r.dimensionValues?.[0]?.value.match(/^\/r\/([0-9a-f]{8})\/?$/)?.[1];
+ for(const r of views.rows??[]){const id=code(r);if(id)stats[id]={pageViews:value(r,0),visitors:value(r,1),shareActions:0};}
+ for(const r of shares.rows??[]){const id=code(r);if(id){stats[id]??={pageViews:0,visitors:0,shareActions:0};stats[id].shareActions+=value(r,0);}}
+ return stats;
+}
+export const getGa4ReplayAudience=unstable_cache(collectReplayAudience,['tvplus-ga4-replays-v1'],{revalidate:300});
