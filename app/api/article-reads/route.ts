@@ -26,12 +26,13 @@ export async function POST(request:NextRequest){
   }
   try{
     const url=process.env.SUPABASE_URL?.trim();
-    const keys=[...new Set([process.env.SUPABASE_SECRET_KEY,process.env.SUPABASE_SERVICE_ROLE_KEY]
+    const viewKey=process.env.TVPLUS_VIEW_KEY?.trim();
+    const keys=viewKey?[process.env.SUPABASE_PUBLISHABLE_KEY?.trim()||""]:[...new Set([process.env.SUPABASE_SECRET_KEY,process.env.SUPABASE_SERVICE_ROLE_KEY]
       .map(key=>key?.trim()).filter((key):key is string=>!!key&&!key.startsWith('sb_publishable_')))];
-    if(!url||!keys.length)throw Error('Missing Supabase server configuration');
+    if(!url||!keys[0])throw Error('Missing Supabase server configuration');
     const record=(key:string)=>{
-      const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(6000),cache:'no-store'})}});
-      return db.rpc('record_article_view_v2',{p_short_code:shortCode});
+      const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{headers:viewKey?{'x-tvplus-view':viewKey}:{},fetch:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(6000),cache:'no-store'})}});
+      return db.rpc(viewKey?'record_lws_article_view':'record_article_view_v2',{p_short_code:shortCode});
     };
     let result=await record(keys[0]);
     // Only an authentication rejection guarantees the write never ran.
