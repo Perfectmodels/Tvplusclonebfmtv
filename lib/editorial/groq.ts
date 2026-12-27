@@ -6,14 +6,16 @@ export function requireGroqKey(){
  if(!key)throw new ApiError('Clé GROQ_API_KEY absente de la configuration du serveur. Contactez un administrateur.',503,'UNAVAILABLE');
  return key;
 }
-export async function completeGroq(key:string,messages:Message[],maxTokens:number,json=false):Promise<string>{
+export async function completeGroq(key:string,messages:Message[],maxTokens:number,json=false,schemaOrTimeout?:Record<string,unknown>|number):Promise<string>{
+ const schema=typeof schemaOrTimeout==='number'?undefined:schemaOrTimeout;
+ const timeoutMs=typeof schemaOrTimeout==='number'?schemaOrTimeout:65000;
  const model=process.env.GROQ_MODEL?.trim()||'openai/gpt-oss-120b';
  const started=Date.now();
  let response:Response;
  try{
  response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
- method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(65000),
- body:JSON.stringify({model,messages,max_completion_tokens:maxTokens,...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:'low'}:{}),...(json?{response_format:{type:'json_object'}}:{})})
+ method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(timeoutMs),
+ body:JSON.stringify({model,messages,max_completion_tokens:maxTokens,...(model.startsWith('openai/gpt-oss-')?{reasoning_effort:schema?'low':'medium'}:{}),...(json?{response_format:schema&&/^openai\/gpt-oss-(?:20b|120b)$/.test(model)?{type:'json_schema',json_schema:{name:'tvplus_article_analysis',strict:true,schema}}:{type:'json_object'}}:{})})
  });
  }catch(e){console.warn('[editorial-ai] network/timeout',{model,elapsed:Date.now()-started});throw new ApiError('Le délai de réponse Groq est dépassé ou la connexion a échoué. Réessayez.',503,'UNAVAILABLE');}
  const result=await response.json().catch(()=>null);
