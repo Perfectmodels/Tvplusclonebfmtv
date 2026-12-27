@@ -3,30 +3,16 @@ import {useEffect,useId,useRef,useState,type PointerEvent} from 'react';
 
 type Mood='idle'|'thinking'|'answer'|'error';
 const ART='/tvplus-robot-reference.svg';
-export default function RobotAvatar({mood='idle',interactive=false,onGreet,speechText}:{mood?:Mood;interactive?:boolean;onGreet?:()=>void;speechText?:string}){
+export default function RobotAvatar({mood='idle',interactive=false,onGreet,welcome=false}:{mood?:Mood;interactive?:boolean;onGreet?:()=>void;welcome?:boolean}){
  const id=useId().replace(/[^a-zA-Z0-9_-]/g,'');
- const stage=useRef<HTMLDivElement>(null),speech=useRef<SpeechSynthesisUtterance|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- const [greeting,setGreeting]=useState(false),[speaking,setSpeaking]=useState(false),[voice,setVoice]=useState(false);
- useEffect(()=>{const synth='speechSynthesis' in window?window.speechSynthesis:null;const update=()=>setVoice(!!synth&&'SpeechSynthesisUtterance' in window&&synth.getVoices().some(v=>/^fr[-_]/i.test(v.lang)&&v.localService));update();synth?.addEventListener('voiceschanged',update);
-  return()=>{synth?.removeEventListener('voiceschanged',update);if(timer.current)clearTimeout(timer.current);if(speech.current){speech.current.onend=null;speech.current.onerror=null;window.speechSynthesis.cancel();speech.current=null;}};
- },[]);
- useEffect(()=>{if(mood==='thinking'&&speech.current){speech.current.onend=null;speech.current.onerror=null;window.speechSynthesis.cancel();speech.current=null;setSpeaking(false);}},[mood]);
- function look(e:PointerEvent<HTMLDivElement>){if(e.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const box=e.currentTarget.getBoundingClientRect();stage.current?.style.setProperty('--robot-look', Math.max(-5,Math.min(5,((e.clientX-box.left)/box.width-.5)*10))+'deg');}
+ const stage=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [greeting,setGreeting]=useState(false);
+ useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
+ function look(e:PointerEvent<HTMLDivElement>){if(e.pointerType!=='mouse'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const box=e.currentTarget.getBoundingClientRect();stage.current?.style.setProperty('--robot-look', Math.max(-9,Math.min(9,((e.clientX-box.left)/box.width-.5)*18))+'deg');}
  function resetLook(){stage.current?.style.setProperty('--robot-look','0deg');}
- function greet(){setGreeting(true);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setGreeting(false),1800);onGreet?.();}
- function speak(){
-  if(!voice)return;
-  if(speech.current){window.speechSynthesis.cancel();speech.current=null;setSpeaking(false);return;}
-  const utterance=new SpeechSynthesisUtterance(speechText?.trim()||'Bonjour, je suis votre assistant TV Plus Afrique. Que souhaitez-vous savoir ?');
-  utterance.lang='fr-FR';utterance.rate=.96;
-  const preferred=window.speechSynthesis.getVoices().find(v=>/^fr[-_]/i.test(v.lang)&&v.localService);
-  // Only device-local French voices, after a deliberate click.
-  if(!preferred){greet();return;}utterance.voice=preferred;
-  speech.current=utterance;utterance.onstart=()=>setSpeaking(true);
-  utterance.onend=utterance.onerror=()=>{if(speech.current===utterance){speech.current=null;setSpeaking(false);}};
-  window.speechSynthesis.speak(utterance);greet();
- }
- return <div className={'tv-robot tv-robot-rig tv-robot--'+mood+(interactive?' tv-robot--interactive':'')+(greeting?' is-greeting':'')+(speaking?' is-speaking':'')} onPointerMove={look} onPointerLeave={resetLook}>
+ function greet(){setGreeting(true);if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>setGreeting(false),2400);onGreet?.();}
+
+ return <div className={'tv-robot tv-robot-rig tv-robot--'+mood+(interactive?' tv-robot--interactive':'')+(greeting?' is-greeting':'')+(welcome?' is-welcoming':'')} onPointerMove={look} onPointerLeave={resetLook}>
   <div ref={stage} className="tv-robot-stage tv-robot-rig-stage" aria-hidden="true">
    <svg viewBox="0 0 960 1080" className="tv-robot-rig-svg" focusable="false" aria-hidden="true">
     <defs>
@@ -62,6 +48,5 @@ export default function RobotAvatar({mood='idle',interactive=false,onGreet,speec
    </svg>
   </div>
   {interactive&&<button type="button" className="tv-robot-rig-greet" onClick={greet} title="Saluer le robot" aria-label="Saluer le robot"><span aria-hidden="true">✦</span></button>}
-  {interactive&&voice&&<button type="button" className="tv-robot-rig-speech" onClick={speak} disabled={mood==='thinking'} aria-pressed={speaking} aria-label={speaking?'Arrêter la lecture':'Écouter le robot'} title={speaking?'Arrêter la lecture':'Écouter le robot'}>{speaking?'■':'▶'}</button>}
  </div>;
 }
