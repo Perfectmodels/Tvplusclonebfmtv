@@ -8,3 +8,13 @@ export function selectBrief<T extends {title:string;publishedAt?:string|null;cou
  const seen=new Set<string>();return sorted.filter(s=>{const k=normalizeAssistant(s.title);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,4);
 }
 export const starters=['Que faut-il retenir de l’actualité ?','Explique-moi les dernières infos du Gabon','Que regarder sur TV+ ?'];
+
+/** Plain, readable chat typography; model Markdown markers are presentation only. */
+export function cleanAssistantText(text:string){
+ return text.replace(/(?:\*\*|__)([^\n]+?)(?:\*\*|__)/g,'$1')
+  .replace(/(^|\n)\s*#{1,6}\s+/g,'$1')
+  .replace(/(^|\n)\s*[*+\-]\s+/g,'$1• ')
+  .replace(/[✦✧✨★☆🌟]/gu,'')
+  .replace(/(?<!\w)\*([^*\n]+)\*(?!\w)/g,'$1')
+  .replace(/\n{3,}/g,'\n\n').trim();
+}
