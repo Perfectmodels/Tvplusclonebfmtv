@@ -45,3 +45,43 @@
 .tv-news-companion .tv-chat-suggestions button{min-height:38px;font-size:13px;border-color:#d4e2f3}.tv-chat-source-label{margin-top:13px}.tv-chat-followups{margin-top:13px}.tv-chat-explain{background:transparent;border:0;color:#154f99;font-size:12px!important;text-align:left;padding:5px 3px;text-decoration:underline}.tv-news-companion .tv-chat-note{font-size:10px;padding:6px 10px 10px}.tv-news-companion .tv-chat-send{background:#0a2449}
 @media(max-width:600px){.tv-news-companion .tv-chat-panel{width:min(390px,calc(100vw - 24px));height:min(570px,75dvh)}.tv-news-companion .tv-chat-launch{width:52px;height:52px}.tv-chat-welcome{width:258px}.tv-news-companion .tv-chat-message,.tv-news-companion .tv-chat-user{font-size:13px}.tv-news-companion .tv-chat-results{padding:10px}.tv-news-companion .tv-chat-header{padding:11px}.tv-news-companion .tv-chat-robotbar{padding:7px 10px}.tv-chat-welcome-cta,.tv-chat-welcome-close{min-height:36px}}
 @media(prefers-reduced-motion:reduce){.tv-news-companion *{animation:none!important;transition:none!important}}
+
+/* TV+ Afrique: the supplied mascot, articulated as an inline SVG rig. */
+.tv-news-companion .tv-robot-rig{--robot-look:0deg;overflow:visible;isolation:isolate;touch-action:pan-y}
+.tv-news-companion .tv-robot-rig-stage{width:100%;height:100%;overflow:hidden;border-radius:18px;background:#000;transform-origin:50% 85%;box-shadow:inset 0 0 0 1px #6ab7ff30}
+.tv-robot-rig-svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 84%;animation:tv-rig-breathe 5s ease-in-out infinite}
+.tv-robot-rig-head{transform-origin:535px 526px;transform:rotate(var(--robot-look));transition:transform .25s ease-out}
+.tv-robot-rig-arm{transform-origin:336px 602px}
+.tv-robot-rig-blink{opacity:0;animation:tv-rig-blink 6.2s infinite}
+.tv-robot-rig-thought,.tv-robot-rig-talk{opacity:0}
+.tv-robot--thinking .tv-robot-rig-head{animation:tv-rig-think 1.8s ease-in-out infinite}
+.tv-robot--thinking .tv-robot-rig-thought{opacity:1}
+.tv-robot--answer .tv-robot-rig-head{animation:tv-rig-nod .85s ease-out}
+.tv-robot--error .tv-robot-rig-head{transform:rotate(-7deg)}
+.tv-robot-rig.is-greeting .tv-robot-rig-arm{animation:tv-rig-wave 1.5s ease-in-out}
+.tv-robot-rig.is-greeting .tv-robot-rig-head{animation:tv-rig-nod .85s ease-out}
+.tv-robot-rig.is-speaking .tv-robot-rig-talk{opacity:1}
+.tv-robot-rig.is-speaking .tv-robot-rig-mouth{transform-origin:556px 406px;animation:tv-rig-talk .27s ease-in-out infinite alternate}
+.tv-news-companion .tv-chat-launch{background:#030c21;border:1px solid #88c8ff;box-shadow:0 3px 20px #145cc04d;overflow:hidden;padding:3px;width:68px;height:68px}
+.tv-news-companion .tv-chat-launch .tv-robot-rig-stage{border-radius:50%;box-shadow:none}
+.tv-news-companion .tv-chat-launch .tv-robot-rig-svg{transform:scale(1.36) translateY(12%);transform-origin:50% 29%;animation:none}
+.tv-news-companion .tv-chat-launch:hover .tv-robot-rig-head{transform:rotate(-5deg)}
+.tv-news-companion .tv-chat-launch-dot{background:#32cbea;border-color:#071f48;box-shadow:0 0 8px #36dfff}
+.tv-news-companion .tv-chat-robotbar{padding:8px 14px;gap:14px;background:linear-gradient(115deg,#031027,#092b58);border-bottom:1px solid #2c5c91;color:#fff}
+.tv-news-companion .tv-chat-robotbar .tv-robot-rig{width:116px;height:125px;flex:0 0 116px}
+.tv-news-companion .tv-chat-robotbar .tv-robot-rig-stage{border:1px solid #327bc1;border-radius:15px}
+.tv-news-companion .tv-chat-robotbar .tv-chat-intro strong{color:#fff;font-size:18px}
+.tv-news-companion .tv-chat-robotbar .tv-chat-intro small{color:#b9d9f6}
+.tv-news-companion .tv-chat-robotbar .tv-chat-intro small::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#4de1ff;margin-right:6px;box-shadow:0 0 8px #4de1ff}
+.tv-robot-rig-greet,.tv-robot-rig-speech{position:absolute;bottom:3px;z-index:3;display:grid;place-items:center;width:26px;height:26px;border:1px solid #60bcff;border-radius:50%;background:#091d3e;color:#e4f8ff;font-size:13px!important;line-height:1;box-shadow:0 2px 9px #0007}
+.tv-robot-rig-greet{left:3px}.tv-robot-rig-speech{right:3px}.tv-robot-rig-speech:disabled{opacity:.4}
+.tv-robot-rig-greet:hover,.tv-robot-rig-speech:hover{background:#1268aa}
+@keyframes tv-rig-blink{0%,49%,53%,90%,94%,100%{opacity:0}50%,52%,91%,93%{opacity:1}}
+@keyframes tv-rig-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1%) scale(1.008)}}
+@keyframes tv-rig-think{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg) translateY(5px)}}
+@keyframes tv-rig-nod{0%,100%{transform:rotate(0)}35%{transform:translateY(12px) rotate(-4deg)}70%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes tv-rig-wave{0%,100%{transform:rotate(0)}25%,65%{transform:rotate(7deg)}45%,85%{transform:rotate(-3deg)}}
+@keyframes tv-rig-talk{0%{transform:scaleY(.27)}100%{transform:scaleY(1)}}
+@media(max-width:600px){.tv-news-companion .tv-chat-launch{width:56px;height:56px}.tv-news-companion .tv-chat-robotbar{padding:7px 10px;gap:10px}.tv-news-companion .tv-chat-robotbar .tv-robot-rig{width:88px;height:96px;flex:0 0 88px}.tv-news-companion .tv-chat-robotbar .tv-chat-intro strong{font-size:15px}.tv-robot-rig-greet,.tv-robot-rig-speech{width:24px;height:24px}}
+@media(max-height:460px){.tv-news-companion .tv-chat-robotbar .tv-robot-rig{height:67px;width:60px;flex-basis:60px}}
+@media(prefers-reduced-motion:reduce){.tv-news-companion .tv-robot-rig *{animation:none!important;transition:none!important;transform:none!important}}
