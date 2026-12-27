@@ -47,6 +47,6 @@ export default function RobotAvatar({mood='idle',interactive=false,onGreet,welco
     </g>
    </svg>
   </div>
-  {interactive&&<button type="button" className="tv-robot-rig-greet" onClick={greet} title="Saluer le robot" aria-label="Saluer le robot"><span aria-hidden="true">✦</span></button>}
+  {interactive&&<button type="button" className="tv-robot-rig-greet" onClick={greet} title="Saluer le robot" aria-label="Saluer le robot"></button>}
  </div>;
 }
