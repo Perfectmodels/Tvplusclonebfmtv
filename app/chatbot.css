@@ -85,3 +85,31 @@
 @media(max-width:600px){.tv-news-companion .tv-chat-launch{width:56px;height:56px}.tv-news-companion .tv-chat-robotbar{padding:7px 10px;gap:10px}.tv-news-companion .tv-chat-robotbar .tv-robot-rig{width:88px;height:96px;flex:0 0 88px}.tv-news-companion .tv-chat-robotbar .tv-chat-intro strong{font-size:15px}.tv-robot-rig-greet,.tv-robot-rig-speech{width:24px;height:24px}}
 @media(max-height:460px){.tv-news-companion .tv-chat-robotbar .tv-robot-rig{height:67px;width:60px;flex-basis:60px}}
 @media(prefers-reduced-motion:reduce){.tv-news-companion .tv-robot-rig *{animation:none!important;transition:none!important;transform:none!important}}
+
+/* La mascotte accueille le visiteur par un geste complet, sans audio. */
+.tv-news-companion .tv-chat-launch-stack{gap:12px}
+.tv-news-companion .tv-chat-launch{width:116px;height:130px;padding:5px;border-radius:24px;overflow:visible;background:#030c21;border:1px solid #4b86bd;box-shadow:0 8px 28px #0a244944}
+.tv-news-companion .tv-chat-launch .tv-robot-rig-stage{border-radius:19px;background:#000}
+.tv-news-companion .tv-chat-launch .tv-robot-rig-svg{transform:none;transform-origin:50% 85%;animation:tv-rig-arrive 3.9s cubic-bezier(.25,.7,.25,1) both}
+.tv-news-companion .tv-chat-launch-dot{width:12px;height:12px;bottom:6px;right:6px}
+.tv-news-companion .tv-chat-launch:hover .tv-robot-rig-svg{animation:tv-rig-arrive 3.9s ease-in-out both}
+.tv-robot-rig.is-welcoming .tv-robot-rig-arm,.tv-robot-rig.is-greeting .tv-robot-rig-arm,.tv-chat-launch:hover .tv-robot-rig-arm{animation:tv-rig-big-wave 2.3s ease-in-out both}
+.tv-robot-rig.is-welcoming .tv-robot-rig-head,.tv-robot-rig.is-greeting .tv-robot-rig-head{animation:tv-rig-welcome-head 2.3s ease-in-out both}
+.tv-robot-rig.is-welcoming .tv-robot-rig-talk,.tv-robot-rig.is-greeting .tv-robot-rig-talk{animation:tv-rig-text-hello 2.3s both}
+.tv-robot-rig.is-welcoming .tv-robot-rig-mouth,.tv-robot-rig.is-greeting .tv-robot-rig-mouth{transform-origin:556px 406px;animation:tv-rig-talk .36s ease-in-out 5 alternate}
+.tv-news-companion .tv-chat-robotbar .tv-robot-rig{width:146px;height:160px;flex-basis:146px}
+.tv-news-companion .tv-chat-robotbar .tv-robot-rig-svg{animation:tv-rig-arrive 3.9s ease-in-out both}
+.tv-chat-welcome{width:264px;max-width:min(264px,calc(100vw - 36px));padding:15px 16px 12px;border-radius:17px 17px 5px 17px;box-shadow:0 6px 22px #0a244926}
+.tv-chat-welcome>strong{font-size:16px;padding-right:23px;line-height:1.25}
+.tv-chat-welcome p{margin:7px 0 12px;color:#324c68;font-size:13px;line-height:1.4}
+.tv-chat-welcome:after{right:46px}
+.tv-chat-welcome-cta{background:#154f99}
+.tv-chat-welcome-cta:hover{background:#0a2449}
+.tv-robot-rig.is-greeting .tv-robot-rig-greet{background:#1465a9}
+@keyframes tv-rig-arrive{0%{transform:translateY(0) rotate(0)}16%{transform:translateY(-3%) rotate(-3deg) scale(1.02)}40%{transform:translateY(0) rotate(2deg)}63%{transform:translateY(-2%) rotate(-2deg)}100%{transform:none}}
+@keyframes tv-rig-big-wave{0%,100%{transform:rotate(0)}15%,47%,78%{transform:rotate(12deg) translate(-4px,-8px)}32%,63%{transform:rotate(-6deg)}}
+@keyframes tv-rig-welcome-head{0%,100%{transform:rotate(0)}20%,48%{transform:rotate(-6deg) translateY(5px)}36%,75%{transform:rotate(5deg) translateY(-4px)}}
+@keyframes tv-rig-text-hello{0%,100%{opacity:0}10%,88%{opacity:1}}
+@media(max-width:600px){.tv-news-companion .tv-chat-launch{width:88px;height:100px;border-radius:19px;padding:4px}.tv-news-companion .tv-chat-launch .tv-robot-rig-stage{border-radius:15px}.tv-chat-welcome{width:238px;padding:12px 13px}.tv-chat-welcome:after{right:35px}.tv-news-companion .tv-chat-robotbar .tv-robot-rig{width:104px;height:116px;flex-basis:104px}.tv-chat-welcome>strong{font-size:15px}.tv-chat-welcome-close{width:32px;height:32px}}
+@media(max-height:460px){.tv-news-companion .tv-chat-robotbar .tv-robot-rig{height:67px;width:60px;flex-basis:60px}.tv-news-companion .tv-chat-launch{width:72px;height:82px}.tv-chat-welcome{max-height:calc(100dvh - 120px);overflow-y:auto}}
+@media(prefers-reduced-motion:reduce){.tv-news-companion .tv-robot-rig *{animation:none!important;transition:none!important;transform:none!important}}
