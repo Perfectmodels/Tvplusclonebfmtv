@@ -6,6 +6,9 @@ import {getSiteUrl} from '../../../lib/articles/site-url';
 import {replayPath} from '../../../lib/video/replay-urls';
 import ReplayShare from '../../../components/video/ReplayShare';
 import ReplayLike from '../../../components/video/ReplayLike';
+import ReplayYoutubeViews from '../../../components/video/ReplayYoutubeViews';
+import {getYoutubeReplayViewCount} from '../../../lib/video/youtube-view-counts';
+import {parseVideoUrl} from '../../../lib/video/providers';
 import {videoSeo} from '../../../lib/seo/video';
 import ReplayEmbed from '../../../components/video/ReplayEmbed';
 import ReplayWatchLayout from '../../../components/video/ReplayWatchLayout';
@@ -35,10 +38,12 @@ export default async function ReplayPage({params}:Props){
  const episode=await getEpisode((await params).code);
  if(!episode)notFound();
  // Reuse public catalog caches; never fetch individual players or provider data for recommendations.
- const [base,programs,similar,latest]=await Promise.all([
+ const source = parseVideoUrl(episode.videoUrl);
+ const [base,programs,similar,latest,youtubeViews]=await Promise.all([
   getSiteUrl(),getPrograms().catch(()=>null),
   episode.programId?getEpisodes(7,episode.programId).catch(()=>null):Promise.resolve(null),
   getEpisodes(12).catch(()=>null),
+  source?.platform==='youtube'?getYoutubeReplayViewCount(episode.id,source.externalId):Promise.resolve(null),
  ]);
  const programIndex=new Map((programs?.data??[]).map(p=>[p.id,p]));
  const program=episode.programId?programIndex.get(episode.programId):undefined;
@@ -66,6 +71,7 @@ export default async function ReplayPage({params}:Props){
       <div className="replay-watch-episode-label"><span className="replay-watch-pill">REPLAY</span>{program&&<Link href={showHref} prefetch={false}>{program.name}</Link>}</div>
       <h1 id="replay-title">{episode.title}</h1>
       <div className="replay-watch-meta">{date&&<span><CalendarDays size={16}/><time dateTime={episode.publishedAt}>{date}</time></span>}{episode.duration&&<span><Clock size={16}/>{episode.duration}</span>}</div>
+      {source?.platform==='youtube'&&<div className="replay-watch-meta"><ReplayYoutubeViews snapshot={youtubeViews}/></div>}
       <ReplayLike episodeId={episode.id}/>
       <ReplayShare url={base+replayPath(episode)} title={episode.title}/>
       {description&&description.toLowerCase()!==episode.title.trim().toLowerCase()&&<div className="replay-watch-description"><h2>À propos de cet épisode</h2><p>{description}</p></div>}
